@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { draw_presets_schema, type DrawPreset, type DrawResult } from "$kit/utils/draws";
-import { RITUALS, type Ritual } from "./seed";
+import { draw_presets_schema, type DrawPreset } from "$kit/utils/draws";
+import { RITUALS, type Ritual, type SetDraw } from "./seed";
 
 export const MAX_HISTORY = 50;
 
@@ -9,12 +9,11 @@ export interface Cast {
   at: number;
   ritual: Ritual;
   seed: string;
-  set: DrawPreset;
-  result: DrawResult;
+  draws: SetDraw[];
 }
 
 export interface LuckyStorage {
-  version: 1;
+  version: 2;
   sets: DrawPreset[];
   history: Cast[];
 }
@@ -40,23 +39,44 @@ export const STARTER_SETS: DrawPreset[] = [
   },
 ];
 
-const cast_schema = z.object({
+const cast_fields = {
   id: z.string(),
   at: z.number(),
   ritual: z.enum(RITUALS),
   seed: z.string().regex(/^[0-9a-f]{64}$/),
+};
+const set_draw_fields = {
   set: draw_presets_schema.element,
   result: z.array(z.array(z.number().int())),
-});
+};
 
-export const storage_schema = z.object({
-  version: z.literal(1),
-  sets: draw_presets_schema.catch(() => []),
+const cast_schema = z.object({ ...cast_fields, draws: z.array(z.object(set_draw_fields)).min(1) });
+
+// Version 1 cast one picked set; it reads as a cast of that one set.
+const cast_v1_schema = z
+  .object({ ...cast_fields, ...set_draw_fields })
+  .transform(({ set, result, ...cast }): Cast => ({ ...cast, draws: [{ set, result }] }));
+
+const sets_schema = draw_presets_schema.catch(() => []);
+
+const storage_v2_schema = z.object({
+  version: z.literal(2),
+  sets: sets_schema,
   history: z.array(cast_schema).catch(() => []),
 });
 
+const storage_v1_schema = z
+  .object({
+    version: z.literal(1),
+    sets: sets_schema,
+    history: z.array(cast_v1_schema).catch(() => []),
+  })
+  .transform(({ sets, history }): LuckyStorage => ({ version: 2, sets, history }));
+
+export const storage_schema = z.union([storage_v2_schema, storage_v1_schema]);
+
 export function empty_storage(): LuckyStorage {
-  return { version: 1, sets: STARTER_SETS.map(clone_set), history: [] };
+  return { version: 2, sets: STARTER_SETS.map(clone_set), history: [] };
 }
 
 export function clone_set(set: DrawPreset): DrawPreset {

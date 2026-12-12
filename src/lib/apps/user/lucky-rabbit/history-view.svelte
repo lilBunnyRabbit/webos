@@ -1,35 +1,36 @@
 <script lang="ts">
   import { get_app_context } from "$lib/core/contexts/app";
-  import { Button, CopyButton, EmptyState, Input, Section, Select } from "$lib/core/components/ui";
+  import { Button, CopyButton, EmptyState, Input, Section } from "$lib/core/components/ui";
   import { format_datetime } from "$lib/core/utils";
-  import { check_preset, to_draft, type DrawPreset, type DrawResult } from "$kit/utils/draws";
+  import { check_preset, to_draft } from "$kit/utils/draws";
   import { ArrowCounterClockwise as ArrowCounterClockwiseIcon, ClockCounterClockwise as ClockCounterClockwiseIcon } from "phosphor-svelte";
   import NumbersView from "./numbers-view.svelte";
   import { ritual_info } from "./rituals";
-  import { cast_numbers, parse_seed } from "./seed";
+  import { cast_sets, parse_seed, type SetDraw } from "./seed";
   import { MAX_HISTORY, type LuckyStorage } from "./storage";
 
   interface Props {
     data: { value: LuckyStorage };
-    set_id: string | null;
   }
 
-  let { data, set_id = $bindable() }: Props = $props();
+  let { data }: Props = $props();
 
   const { window: win } = get_app_context();
 
   let seed_text = $state("");
-  let replay = $state.raw<{ set: DrawPreset; result: DrawResult } | null>(null);
+  let replay = $state.raw<SetDraw[] | null>(null);
 
   const sets = $derived(data.value.sets);
-  const set = $derived(sets.find((item) => item.id === set_id) ?? sets[0] ?? null);
   const seed = $derived(parse_seed(seed_text));
-  const checked = $derived(set ? check_preset(to_draft(set), "set") : null);
+  const valid = $derived(sets.flatMap((set) => {
+    const checked = check_preset(to_draft(set), "set");
+    return checked.ok ? [checked.value] : [];
+  }));
   const seed_error = $derived(seed_text.trim() !== "" && seed === null ? "A seed is 64 characters of 0–9 and a–f." : null);
 
   function run_replay() {
-    if (!seed || !checked?.ok) return;
-    replay = { set: checked.value, result: cast_numbers(checked.value, seed) };
+    if (!seed || valid.length === 0) return;
+    replay = cast_sets(valid, seed);
   }
 
   async function clear() {
@@ -42,7 +43,7 @@
   }
 </script>
 
-<Section title="Replay a seed" description="Paste a seed to draw its numbers again. The same seed and set always give the same numbers.">
+<Section title="Replay a seed" description="Paste a seed to draw its numbers again. It draws every set you have now; the same seed and set always give the same numbers.">
   <div class="flex flex-col gap-3 px-4 py-3">
     <div class="flex flex-col gap-2 @md:flex-row @md:items-center">
       <Input
@@ -55,22 +56,16 @@
         aria-invalid={seed_error !== null}
         bind:value={() => seed_text, (value) => ((seed_text = String(value ?? "")), (replay = null))}
       />
-      <div class="flex items-center gap-2">
-        {#if set}
-          <Select
-            size="sm"
-            class="min-w-0 flex-1 @md:w-40 @md:flex-none"
-            aria-label="Set"
-            options={sets.map((item) => ({ value: item.id, label: item.name }))}
-            bind:value={() => set.id, (id) => ((set_id = id), (replay = null))}
-          />
-        {/if}
-        <Button size="sm" disabled={!seed || !checked?.ok} onclick={run_replay}><ArrowCounterClockwiseIcon weight="bold" />Replay</Button>
-      </div>
+      <Button size="sm" disabled={!seed || valid.length === 0} onclick={run_replay}><ArrowCounterClockwiseIcon weight="bold" />Replay</Button>
     </div>
     {#if seed_error}<p role="alert" class="text-ui text-error">{seed_error}</p>{/if}
     {#if replay}
-      <NumbersView set={replay.set} result={replay.result} />
+      {#each replay as draw (draw.set.id)}
+        <div class="flex flex-col gap-1.5">
+          <p class="text-ui font-medium">{draw.set.name}</p>
+          <NumbersView set={draw.set} result={draw.result} />
+        </div>
+      {/each}
     {/if}
   </div>
 </Section>
@@ -86,10 +81,15 @@
     <div class="flex flex-col gap-2 px-4 py-3">
       <div class="flex items-center gap-2">
         <by.icon class="size-4 shrink-0 text-foreground/65" weight="duotone" />
-        <p class="min-w-0 flex-1 truncate text-ui"><span class="font-medium">{cast.set.name}</span> <span class="text-foreground/65">· {by.label} · {format_datetime(cast.at)}</span></p>
+        <p class="min-w-0 flex-1 truncate text-ui text-foreground/65">{by.label} · {format_datetime(cast.at)}</p>
         <CopyButton text={cast.seed} label="Copy seed" />
       </div>
-      <NumbersView set={cast.set} result={cast.result} size="sm" />
+      {#each cast.draws as draw (draw.set.id)}
+        <div class="flex flex-col gap-1">
+          <p class="text-ui font-medium">{draw.set.name}</p>
+          <NumbersView set={draw.set} result={draw.result} size="sm" />
+        </div>
+      {/each}
       <code class="truncate font-mono text-2xs text-foreground/65">{cast.seed}</code>
     </div>
   {:else}

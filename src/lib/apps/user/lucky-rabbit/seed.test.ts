@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cast_numbers, encode_act, parse_seed, seed_of_act, seeded_source, sha256_hex, xoshiro128 } from "./seed";
+import { cast_numbers, cast_sets, encode_act, format_draws, parse_seed, seed_of_act, seeded_source, sha256_hex, xoshiro128 } from "./seed";
 import { STARTER_SETS, add_cast, empty_storage, missing_starters, storage_schema, type Cast } from "./storage";
 
 describe("xoshiro128**", () => {
@@ -43,10 +43,27 @@ describe("seeds", () => {
     expect(new Set(result[0]).size).toBe(5);
     expect(cast_numbers(euro, "40".repeat(32))).not.toEqual(result);
   });
+
+  test("each set draws the same numbers alone, in any order and beside its copy", () => {
+    const seed = "5c".repeat(32);
+    const [loto, euro, viking] = STARTER_SETS;
+    const copy = { ...loto, id: "copy", name: "Loto again" };
+    const all = cast_sets([loto, euro, viking, copy], seed);
+    expect(cast_sets([viking, euro], seed).map((draw) => draw.result)).toEqual([all[2].result, all[1].result]);
+    expect(all[0].result).toEqual(cast_numbers(loto, seed));
+    expect(all[3].result).toEqual(all[0].result);
+  });
+
+  test("copied numbers name each set and list with its range", () => {
+    const [loto, euro] = STARTER_SETS;
+    expect(format_draws([{ set: loto, result: [[1, 2, 3, 4, 5, 6]] }, { set: euro, result: [[7, 8, 9, 10, 11], [2, 9]] }])).toBe(
+      "Loto\n6 of 1–44: 1, 2, 3, 4, 5, 6\n\nEurojackpot\n5 of 1–50: 7, 8, 9, 10, 11\n2 of 1–12: 2, 9"
+    );
+  });
 });
 
 describe("storage", () => {
-  const cast = (id: string): Cast => ({ id, at: 0, ritual: "type", seed: "a".repeat(64), set: STARTER_SETS[0], result: [[1, 2, 3, 4, 5, 6]] });
+  const cast = (id: string): Cast => ({ id, at: 0, ritual: "type", seed: "a".repeat(64), draws: [{ set: STARTER_SETS[0], result: [[1, 2, 3, 4, 5, 6]] }] });
 
   test("history keeps the newest 50", () => {
     let history: Cast[] = [];
@@ -63,8 +80,17 @@ describe("storage", () => {
   });
 
   test("a broken history falls back to empty without losing the sets", () => {
-    const parsed = storage_schema.parse({ version: 1, sets: STARTER_SETS, history: [{ id: 1 }] });
+    const parsed = storage_schema.parse({ version: 2, sets: STARTER_SETS, history: [{ id: 1 }] });
     expect(parsed.history).toEqual([]);
     expect(parsed.sets).toHaveLength(3);
+  });
+
+  test("a version 1 file loads as version 2 with one-set casts", () => {
+    const old = { id: "x", at: 5, ritual: "tap", seed: "b".repeat(64), set: STARTER_SETS[1], result: [[1, 2, 3, 4, 5], [6, 7]] };
+    const parsed = storage_schema.parse({ version: 1, sets: STARTER_SETS, history: [old] });
+    expect(parsed.version).toBe(2);
+    expect(parsed.sets).toHaveLength(3);
+    expect(parsed.history).toEqual([{ id: "x", at: 5, ritual: "tap", seed: "b".repeat(64), draws: [{ set: STARTER_SETS[1], result: [[1, 2, 3, 4, 5], [6, 7]] }] }]);
+    expect(storage_schema.parse(parsed)).toEqual(parsed);
   });
 });

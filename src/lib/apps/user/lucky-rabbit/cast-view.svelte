@@ -1,8 +1,8 @@
 <script lang="ts">
   import { get_app_context } from "$lib/core/contexts/app";
-  import { Button, CopyButton, EmptyState, Select } from "$lib/core/components/ui";
+  import { Button, CopyButton, EmptyState } from "$lib/core/components/ui";
   import { format_datetime } from "$lib/core/utils";
-  import { check_preset, format_draw, to_draft } from "$kit/utils/draws";
+  import { check_preset, to_draft, type DrawPreset } from "$kit/utils/draws";
   import { Clover as CloverIcon, Plus as PlusIcon, Ticket as TicketIcon } from "phosphor-svelte";
   import { z } from "zod";
   import NumbersView from "./numbers-view.svelte";
@@ -13,17 +13,16 @@
   import TapRitual from "./rituals/tap-ritual.svelte";
   import TypeRitual from "./rituals/type-ritual.svelte";
   import { RITUAL_INFO, ritual_info } from "./rituals";
-  import { RITUALS, cast_numbers, seed_of_act, type Ritual } from "./seed";
+  import { RITUALS, cast_sets, format_draws, seed_of_act, type Ritual } from "./seed";
   import { add_cast, clone_set, missing_starters, type Cast, type LuckyStorage } from "./storage";
   import { CHECKING, check_support, type Support } from "./support";
 
   interface Props {
     data: { value: LuckyStorage };
-    set_id: string | null;
     onsets: () => void;
   }
 
-  let { data, set_id = $bindable(), onsets }: Props = $props();
+  let { data, onsets }: Props = $props();
 
   const STAGES = {
     draw: DrawRitual,
@@ -45,8 +44,13 @@
   let shown = $state.raw<Cast | null>(null);
 
   const sets = $derived(data.value.sets);
-  const set = $derived(sets.find((item) => item.id === set_id) ?? sets[0] ?? null);
-  const checked = $derived(set ? check_preset(to_draft(set), "set") : null);
+  const checked = $derived(sets.map((set) => check_preset(to_draft(set), "set")));
+  const valid = $derived(checked.flatMap((result) => (result.ok ? [result.value] : [])));
+  const broken = $derived.by(() => {
+    for (const [index, result] of checked.entries()) if (!result.ok) return `${sets[index].name || "A set"}: ${result.error}`;
+    return null;
+  });
+  const ready = $derived(sets.length > 0 && broken === null);
   const info = $derived(ritual_info(ritual.value));
   const reason = $derived(support[ritual.value]);
   const Stage = $derived(STAGES[ritual.value]);
@@ -86,12 +90,12 @@
   }
 
   async function cast() {
-    if (!stage || !checked?.ok || charge < 1 || casting) return;
+    if (!stage || !ready || charge < 1 || casting) return;
     casting = true;
     try {
       const seed = await seed_of_act(ritual.value, stage.collect());
-      const snapshot = clone_set(checked.value);
-      const entry: Cast = { id: crypto.randomUUID(), at: Date.now(), ritual: ritual.value, seed, set: snapshot, result: cast_numbers(snapshot, seed) };
+      const snapshots: DrawPreset[] = valid.map(clone_set);
+      const entry: Cast = { id: crypto.randomUUID(), at: Date.now(), ritual: ritual.value, seed, draws: cast_sets(snapshots, seed) };
       data.value.history = add_cast(data.value.history, entry);
       shown = entry;
     } finally {
@@ -104,11 +108,15 @@
   {@const by = ritual_info(shown.ritual)}
   <section aria-labelledby="lucky-result" class="flex flex-col gap-5 rounded-xl bg-background-light p-5 ring-1 ring-foreground/8 @md:p-6">
     <header class="flex flex-col gap-1">
-      <p class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">Your lucky numbers</p>
-      <h2 id="lucky-result" class="text-lg font-semibold">{shown.set.name}</h2>
+      <p id="lucky-result" class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">Your lucky numbers</p>
       <p class="flex items-center gap-1.5 text-ui text-foreground/65"><by.icon class="size-3.5" />{by.label} · {format_datetime(shown.at)}</p>
     </header>
-    <NumbersView set={shown.set} result={shown.result} size="lg" />
+    {#each shown.draws as draw (draw.set.id)}
+      <div class="flex flex-col gap-2">
+        <h2 class="text-lg font-semibold">{draw.set.name}</h2>
+        <NumbersView set={draw.set} result={draw.result} size="lg" />
+      </div>
+    {/each}
     <div class="flex flex-col gap-1 rounded-lg bg-foreground/5 px-3 py-2">
       <div class="flex items-center justify-between gap-2">
         <p class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">Seed</p>
@@ -118,10 +126,10 @@
     </div>
     <div class="flex flex-wrap items-center gap-3">
       <Button variant="primary" onclick={again}><CloverIcon weight="bold" />Cast again</Button>
-      <CopyButton text={format_draw(shown.result)} label="Copy numbers" size="md" />
+      <CopyButton text={format_draws(shown.draws)} label="Copy numbers" size="md" />
     </div>
   </section>
-{:else if !set}
+{:else if sets.length === 0}
   <EmptyState icon={TicketIcon} title="No sets to draw from" description="A set is one or more lists of numbers, like a lottery ticket. Make one, or bring back the starter games.">
     {#snippet actions()}
       <Button variant="primary" onclick={onsets}><PlusIcon weight="bold" />New set</Button>
@@ -131,17 +139,10 @@
     {/snippet}
   </EmptyState>
 {:else}
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="text-ui text-foreground/80">Draw for</span>
-    <Select
-      size="sm"
-      class="w-44"
-      aria-label="Set"
-      options={sets.map((item) => ({ value: item.id, label: item.name }))}
-      bind:value={() => set.id, (id) => (set_id = id)}
-    />
-    <span class="min-w-0 truncate font-mono text-2xs text-foreground/65 tabular-nums">{set.lists.map((list) => `${list.count} of ${list.min}–${list.max}`).join(" + ")}</span>
-  </div>
+  <p class="text-ui text-foreground/80">
+    Draws for {sets.map((item) => item.name).join(", ")}
+    <button type="button" class="text-foreground/65 underline" onclick={onsets}>Edit sets</button>
+  </p>
 
   <div role="group" aria-label="Ritual" class="grid grid-cols-3 gap-1.5 @lg:grid-cols-6">
     {#each RITUAL_INFO as item (item.value)}
@@ -170,8 +171,8 @@
     {/if}
   </div>
 
-  {#if checked && !checked.ok}
-    <p role="alert" class="text-ui text-error">{checked.error} <button type="button" class="underline" onclick={onsets}>Edit the set</button></p>
+  {#if broken}
+    <p role="alert" class="text-ui text-error">{broken} <button type="button" class="underline" onclick={onsets}>Edit the set</button></p>
   {/if}
 
   <div class="flex flex-wrap items-center gap-3">
@@ -186,6 +187,6 @@
       <div class="h-full rounded-full bg-primary transition-[width] duration-150" style:width="{charge * 100}%"></div>
     </div>
     <Button variant="quiet" disabled={charge === 0 || reason !== null} onclick={start_over}>Start over</Button>
-    <Button variant="primary" disabled={charge < 1 || casting || reason !== null || !checked?.ok} onclick={cast}><CloverIcon weight="bold" />Cast</Button>
+    <Button variant="primary" disabled={charge < 1 || casting || reason !== null || !ready} onclick={cast}><CloverIcon weight="bold" />Cast</Button>
   </div>
 {/if}

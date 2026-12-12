@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DrawPreset, DrawResult } from "$kit/utils/draws";
   import { cn } from "$lib/core/utils";
+  import { format_range } from "./seed";
 
   let { set, result, size = "md" }: { set: DrawPreset; result: DrawResult; size?: "sm" | "md" | "lg" } = $props();
 </script>
@@ -8,10 +9,8 @@
 <div class={cn("flex flex-col", size === "sm" ? "gap-1.5" : "gap-3")}>
   {#each set.lists as list, index (list.id)}
     {@const values = result[index] ?? []}
-    <div class="flex flex-col gap-1">
-      {#if size !== "sm" && set.lists.length > 1}
-        <p class="font-mono text-2xs text-foreground/65 tabular-nums">{list.count} of {list.min}–{list.max}</p>
-      {/if}
+    <div class={cn("flex", size === "sm" ? "flex-wrap items-center gap-x-2 gap-y-1" : "flex-col gap-1")}>
+      <p class={cn("font-mono text-2xs text-foreground/65 tabular-nums", size === "sm" && "min-w-20")}>{format_range(list)}</p>
       <output class={cn("flex flex-wrap", size === "lg" ? "gap-2" : "gap-1.5")}>
         {#each values as value (value)}
           <span

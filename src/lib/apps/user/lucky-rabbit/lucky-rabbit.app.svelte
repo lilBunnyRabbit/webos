@@ -18,7 +18,6 @@
   const { storage } = get_app_context();
   const data = storage.file("storage.json", empty_storage(), storage_schema);
   const view = storage.window<View>("view", "cast", z.enum(VIEWS.map((item) => item.value)));
-  const set_id = storage.window<string | null>("set", null, z.string().nullable());
 </script>
 
 <div class="flex h-full flex-col">
@@ -33,9 +32,9 @@
         {#if view.value === "sets"}
           <SetsView {data} />
         {:else if view.value === "history"}
-          <HistoryView {data} bind:set_id={set_id.value} />
+          <HistoryView {data} />
         {:else}
-          <CastView {data} bind:set_id={set_id.value} onsets={() => (view.value = "sets")} />
+          <CastView {data} onsets={() => (view.value = "sets")} />
         {/if}
       </div>
     {/if}

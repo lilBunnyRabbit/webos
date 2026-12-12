@@ -1,4 +1,4 @@
-import { draw_preset, type DrawPreset, type DrawResult, type RandomSource } from "$kit/utils/draws";
+import { draw_preset, type DrawList, type DrawPreset, type DrawResult, type RandomSource } from "$kit/utils/draws";
 
 export const Ritual = {
   DRAW: "draw",
@@ -75,4 +75,24 @@ export function seeded_source(seed: string): RandomSource {
 
 export function cast_numbers(set: DrawPreset, seed: string): DrawResult {
   return draw_preset(set, seeded_source(seed));
+}
+
+export interface SetDraw {
+  set: DrawPreset;
+  result: DrawResult;
+}
+
+// Each set starts its own generator, so its numbers never depend on the other sets or their order.
+export function cast_sets(sets: readonly DrawPreset[], seed: string): SetDraw[] {
+  return sets.map((set) => ({ set, result: cast_numbers(set, seed) }));
+}
+
+export function format_range(list: DrawList): string {
+  return `${list.count} of ${list.min}–${list.max}`;
+}
+
+export function format_draws(draws: readonly SetDraw[]): string {
+  return draws
+    .map(({ set, result }) => [set.name, ...set.lists.map((list, index) => `${format_range(list)}: ${(result[index] ?? []).join(", ")}`)].join("\n"))
+    .join("\n\n");
 }

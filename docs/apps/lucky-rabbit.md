@@ -4,7 +4,7 @@ Id `lucky-rabbit` · Source: `src/lib/apps/user/lucky-rabbit/` · [ADR-103](../a
 
 ## What it does
 
-Turns a human act into lottery numbers. Pick a set (Loto, Eurojackpot, Vikinglotto to start, or your own), pick one of six rituals, perform it until the charge bar is full, press Cast. The act and its timing hash to a seed, the seed seeds a generator, the generator draws the set. The seed is shown and can be copied; pasting it under History › Replay a seed with the same set draws the same numbers again. The last 50 casts are kept with their seeds. A port of the owner's unfinished Svelte 4 `e-loterija` (canvas drawing, md5, an LCG and three fixed games).
+Turns a human act into lottery numbers. Pick one of six rituals, perform it until the charge bar is full, press Cast. The act and its timing hash to a seed, the seed seeds a generator per set, and every set you have (Loto, Eurojackpot, Vikinglotto to start, or your own) is drawn. Each list shows its range (`6 of 1–44`) beside its numbers. The seed is shown and can be copied; pasting it under History › Replay a seed draws the same numbers again for every set whose lists are unchanged. The last 50 casts are kept with their seeds. A port of the owner's unfinished Svelte 4 `e-loterija` (canvas drawing, md5, an LCG and three fixed games).
 
 No shell commands and no props (ADR-103); `app launch lucky-rabbit` opens it.
 
@@ -14,13 +14,13 @@ No shell commands and no props (ADR-103); `app launch lucky-rabbit` opens it.
 
 | File | Does |
 |------|------|
-| `seed.ts` | `Ritual`, `encode_act`, `sha256_hex`, `seed_of_act`, xoshiro128\*\*, `seeded_source`, `cast_numbers`, `parse_seed`, `now`, `record` (Node-tested in `seed.test.ts`) |
-| `storage.ts` | `storage.json` schema, `STARTER_SETS`, `add_cast` (cap 50), `missing_starters` |
+| `seed.ts` | `Ritual`, `encode_act`, `sha256_hex`, `seed_of_act`, xoshiro128\*\*, `seeded_source`, `cast_numbers`, `cast_sets`, `format_range`, `format_draws`, `parse_seed`, `now`, `record` (Node-tested in `seed.test.ts`) |
+| `storage.ts` | `storage.json` schema (version 2, reads version 1), `STARTER_SETS`, `add_cast` (cap 50), `missing_starters` |
 | `support.ts` | Which rituals this device can do and why not; motion permission; microphone and camera error sentences |
 | `rituals.ts` | Label, icon and hint per ritual |
 | `rituals/*-ritual.svelte` | One component per ritual: captures the act, reports `charge` (0–1), `collect()` returns the samples |
 | `cast-view.svelte`, `sets-view.svelte`, `history-view.svelte` | The three views under the toolbar's Cast · Sets · History |
-| `numbers-view.svelte` | The drawn numbers as balls, one row per list; later lists in `foreground/8` so a bonus list reads apart |
+| `numbers-view.svelte` | One set's drawn numbers as balls, one row per list with its range (`count of min–max`) from the set it was drawn with; later lists in `foreground/8` so a bonus list reads apart |
 
 Sets use the kit: `$kit/utils/draws` (the `DrawPreset` model, `check_preset(draft, "set")`, `draw_preset(preset, source)` with rejection-sampled `random_int`) and `$kit/components/draw-presets` (`DrawPresetEditor`), shared with RNG Tools › Draws. Each app keeps its own sets.
 
@@ -47,6 +47,8 @@ Samples stop growing at 200 000 numbers (`MAX_SAMPLES`), so a ritual left runnin
 
 The first 128 bits (hex digits 0–31) become four big-endian uint32 words, the state of **xoshiro128\*\*** (Blackman and Vigna), which yields uint32s. An all-zero state would stay zero, so its first word becomes 1 (one seed in 2^128). The generator feeds `draw_preset(set, source)` from the kit: per list, a partial Fisher–Yates over the range for spans up to 100 000, and above that repeated `random_int` draws into a `Set` that skips repeats, both on `random_int`'s rejection sampling (unbiased for any span), then sorted. The same seed and the same lists always give the same numbers; another set (or an edited one) gives other numbers. `seed.test.ts` pins the generator to the reference outputs for state 1, 2, 3, 4 (11520, 0, 5927040).
 
+A cast draws every set (`cast_sets`), each with a fresh generator from the same seed. A set's numbers depend only on the seed and its lists: adding, removing or reordering sets never changes another set's numbers, and two sets with identical lists draw identical numbers (owner: "the same seed should produce the same values. it doesnt matter the order of sets"). Cast stays off while any set is invalid; the error names the set and links to Sets.
+
 ### Availability
 
 `check_support()` runs once per Cast view:
@@ -63,7 +65,7 @@ An unavailable ritual stays selectable but dimmed; the stage shows the reason in
 
 ```ts
 interface LuckyStorage {
-  version: 1;
+  version: 2;
   sets: DrawPreset[];
   history: Cast[]; // newest first, capped at 50
 }
@@ -72,16 +74,17 @@ interface Cast {
   at: number; // epoch ms
   ritual: "draw" | "type" | "tap" | "shake" | "breathe" | "look";
   seed: string; // sha-256 hex
-  set: DrawPreset; // snapshot, so a later edit doesn't rewrite the ticket
-  result: number[][];
+  draws: { set: DrawPreset; result: number[][] }[]; // one per set, in set order; the set is a snapshot, so a later edit doesn't rewrite the ticket
 }
 ```
 
-A missing file starts with the three starter sets (`STARTER_SETS`, ids `starter-loto`, `starter-eurojackpot`, `starter-vikinglotto`). **Add starter sets** (Sets, and the empty Cast view) adds back only the ones whose id is gone, so it never duplicates. A broken `sets` or `history` falls back to empty on its own (zod `.catch`). The raw act is never stored, only its hash. Per window (`storage.window`): the open view, the ritual and the chosen set.
+A missing file starts with the three starter sets (`STARTER_SETS`, ids `starter-loto`, `starter-eurojackpot`, `starter-vikinglotto`). **Add starter sets** (Sets, and the empty Cast view) adds back only the ones whose id is gone, so it never duplicates. A broken `sets` or `history` falls back to empty on its own (zod `.catch`). A version 1 file (4.19.0, one picked set per cast with `set` and `result` on the cast) loads as version 2, each cast wrapped as a one-set cast, and is written back as version 2 on the next save. The raw act is never stored, only its hash. Per window (`storage.window`): the open view and the ritual.
 
 ### Replay
 
-History › Replay a seed takes 64 hex digits (trimmed, any case) and a set from the current list, and draws with `cast_numbers`. Replays aren't added to history. A cast's own row keeps the set snapshot it was drawn from.
+History › Replay a seed takes 64 hex digits (trimmed, any case) and draws every current valid set with `cast_sets`; invalid sets are skipped. Replays aren't added to history. A cast's own row lists every set it drew, each from the snapshot it was drawn with.
+
+**Copy numbers** (result card) copies every set as its name, then one `6 of 1–44: 3, 12, …` line per list, with a blank line between sets (`format_draws`).
 
 ## Limits
 
