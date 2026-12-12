@@ -1,6 +1,6 @@
 # ADR-103: Lucky Rabbit
 **Date:** 2026-12-12
-**Status:** Accepted
+**Status:** Implemented
 
 ## Context
 The owner wants to "materialize luck into a value": a human act turns into a seed, and the seed draws lottery numbers. The owner's unfinished Svelte 4 repo `e-loterija` did this with a canvas drawing, an md5 of its pixels and three fixed games. RNG Tools › Draws already keeps user-defined draw presets and draws them through a pluggable uint32 source (`src/lib/apps/user/rng-tools/draws.ts`). Discussion: [brainstorm](../brainstorm/2026-12-12_luck-app.md).
@@ -49,3 +49,11 @@ A new user app, **Lucky Rabbit** (`lucky-rabbit`), for desktop and mobile.
 - RNG Tools changes only through the kit move, and its behaviour stays the same.
 - Motion, microphone and camera need compat entries and permission prompts. Shake is mostly a phone ritual.
 - A seed replays only with the same set lists. The history keeps a snapshot of the set for that reason.
+
+## Revision 2026-12-12 (build)
+- **Kit move.** `draws.ts` needs `check_numbers` and `generate_numbers`, so `numbers.ts` moved with it, and `as_number` (the editor's number fields) came along: all four files are `$kit/utils/draws`. The editor is `DrawPresetEditor` in `$kit/components/draw-presets`; `check_preset` and the editor take a `noun` so Lucky Rabbit says "set" where RNG Tools says "preset".
+- **Generator.** xoshiro128\*\*, state from the seed's first 32 hex digits as four big-endian words; an all-zero state gets 1 in its first word.
+- **Storage.** The file carries `version: 1` (the schema's literal), beside `sets` and `history`.
+- **Unavailable rituals** stay selectable but dimmed: the stage shows the reason, so it reads on touch too, and Cast stays off.
+- **Compat.** Only device motion got an entry (`device-motion`); `getUserMedia` and Web Audio's analyser are Baseline widely available, so microphone and camera need none.
+- **Charge.** Each ritual fills a charge bar before Cast enables (thresholds in [the app page](../apps/lucky-rabbit.md#the-act)). Replays aren't added to the history.

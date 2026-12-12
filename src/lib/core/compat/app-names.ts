@@ -26,6 +26,7 @@ export const APP_NAMES: Record<string, string> = {
   "image-editor": "Image Editor",
   "image-tools": "Image Tools",
   kanban: "Kanban",
+  "lucky-rabbit": "Lucky Rabbit",
   "lunar-lander": "Lunar Lander",
   "markdown-pdf": "Markdown to PDF",
   moonrabbit: "Moonrabbit",

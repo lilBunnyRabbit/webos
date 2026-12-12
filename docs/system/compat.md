@@ -175,6 +175,7 @@ Generated from `FEATURES` on 2026-10-23. The code is the source of truth.
 | `passkey-prf` | Passkey encryption (PRF) | Unlocking Moonrabbit with a passkey. PIN, pattern and phrase still work. | `moonrabbit` | 133 | 139 | 18 |
 | `webhid` | WebHID | The HID device inspector. | `hid-lab` | 89 | no | no |
 | `eyedropper` | EyeDropper | Picking a colour from the screen; Color Tools still picks from a picture or the camera. | `paint`, `color-tools` | 95 | no | no |
+| `device-motion` | Device motion | Lucky Rabbit's Shake ritual, and Glimpse turning photos to the way the phone is held. | `lucky-rabbit` `glimpse` | 31 | 6 | 13 |
 
 ### Cosmetic (`cosmetic`)
 

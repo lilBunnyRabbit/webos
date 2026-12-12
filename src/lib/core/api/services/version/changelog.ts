@@ -5,6 +5,19 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.19.0",
+    date: "2026-12-12",
+    title: "Lucky Rabbit",
+    introduces: ["lucky-rabbit"],
+    changes: [
+      {
+        kind: NEW,
+        apps: ["lucky-rabbit"],
+        text: "Lucky Rabbit turns a scribble, a word, a tapped rhythm, a shake, a breath or a look into lottery numbers, with a seed you can copy to draw the same numbers again.",
+      },
+    ],
+  },
+  {
     version: "4.18.0",
     date: "2026-11-15",
     title: "Clips that fit",

@@ -504,6 +504,7 @@ Agreed with the owner on 2026-10-12 ([brainstorm](brainstorm/2026-10-12_roadmap-
 - [x] wget (owner's ideas notes, 2026-10-17): download a URL into OPFS as a task with progress, Cancel and Retry, `wget <url> [--to] [-o name]`. Only CORS-enabled hosts work. Owned by API Client (2026-10-17)
 - [x] API Client (app wave 7, 2026-10-17): request builder (method, query, headers, JSON/text/form body), response view (status, time, size, headers, pretty/raw, images), Cancel, `.http` files (REST Client format) with Open with, download to files as a task, `http` and `wget` in the shell
 - [x] RNG Tools — number, dice, coin, list, password (2026-10-12)
+- [x] Lucky Rabbit ([ADR-103](adrs/103-lucky-rabbit.md), [brainstorm](brainstorm/2026-12-12_luck-app.md), [internals](apps/lucky-rabbit.md), 2026-12-12): one ritual per cast (Draw, Type, Tap, Shake, Breathe, Look) hashed with its timing to a SHA-256 seed, xoshiro128** into the kit's draws, copy a seed and replay it, editable sets with Loto, Eurojackpot and Vikinglotto to start, last 50 casts. RNG Tools' draw presets and editor moved to `$kit`. Next: charging one seed from several rituals
 - [x] Dev Tools — base64, hashes, URL, UUID, regex, JSON (2026-10-12)
 - [x] Unit Converter (2026-10-12)
 - [x] QR Code Scanner — camera + image file scanning (QR Reader, static-utils port)

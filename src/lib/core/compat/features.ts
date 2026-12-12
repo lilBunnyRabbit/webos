@@ -480,6 +480,16 @@ export const FEATURES: Feature[] = [
     probe: () => global("EyeDropper"),
   },
   {
+    // Safari is iOS's: 13 is where `DeviceMotionEvent.requestPermission` arrived, the path WebOS takes there. A desktop with the API but no sensor fires nothing; Lucky Rabbit checks for that itself.
+    id: "device-motion",
+    name: "Device motion",
+    lost: "Lucky Rabbit's Shake ritual, and Glimpse turning photos to the way the phone is held.",
+    level: Level.APPS,
+    apps: ["lucky-rabbit", "glimpse"],
+    min: min("31", "6", "13"),
+    probe: () => global("DeviceMotionEvent"),
+  },
+  {
     id: "camera-controls",
     name: "Camera torch and zoom",
     lost: "No torch, zoom or tap to focus in the camera.",
