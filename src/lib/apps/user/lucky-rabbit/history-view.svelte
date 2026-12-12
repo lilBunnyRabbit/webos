@@ -22,10 +22,9 @@
 
   const sets = $derived(data.value.sets);
   const seed = $derived(parse_seed(seed_text));
-  const valid = $derived(sets.flatMap((set) => {
-    const checked = check_preset(to_draft(set), "set");
-    return checked.ok ? [checked.value] : [];
-  }));
+  const checked = $derived(sets.map((set) => ({ set, result: check_preset(to_draft(set), "set") })));
+  const valid = $derived(checked.flatMap(({ result }) => (result.ok ? [result.value] : [])));
+  const skipped = $derived(checked.filter(({ result }) => !result.ok).map(({ set }) => set.name || "A set without a name"));
   const seed_error = $derived(seed_text.trim() !== "" && seed === null ? "A seed is 64 characters of 0–9 and a–f." : null);
 
   function run_replay() {
@@ -43,7 +42,7 @@
   }
 </script>
 
-<Section title="Replay a seed" description="Paste a seed to draw its numbers again. It draws every set you have now; the same seed and set always give the same numbers.">
+<Section title="Replay a seed" description="Paste a seed to draw its numbers again. It draws your current sets; the same seed and set always give the same numbers.">
   <div class="flex flex-col gap-3 px-4 py-3">
     <div class="flex flex-col gap-2 @md:flex-row @md:items-center">
       <Input
@@ -59,6 +58,9 @@
       <Button size="sm" disabled={!seed || valid.length === 0} onclick={run_replay}><ArrowCounterClockwiseIcon weight="bold" />Replay</Button>
     </div>
     {#if seed_error}<p role="alert" class="text-ui text-error">{seed_error}</p>{/if}
+    {#if skipped.length > 0}
+      <p class="text-ui text-foreground/65">Not drawn, needs fixing in Sets: {skipped.join(", ")}.</p>
+    {/if}
     {#if replay}
       {#each replay as draw (draw.set.id)}
         <div class="flex flex-col gap-1.5">

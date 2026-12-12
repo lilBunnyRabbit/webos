@@ -52,6 +52,19 @@ const set_draw_fields = {
 
 const cast_schema = z.object({ ...cast_fields, draws: z.array(z.object(set_draw_fields)).min(1) });
 
+// One broken cast drops only itself, never the rest of the history.
+function casts_of<T extends z.ZodType>(schema: T) {
+  return z
+    .array(z.unknown())
+    .catch(() => [])
+    .transform((items) =>
+      items.flatMap((item) => {
+        const parsed = schema.safeParse(item);
+        return parsed.success ? [parsed.data] : [];
+      })
+    );
+}
+
 // Version 1 cast one picked set; it reads as a cast of that one set.
 const cast_v1_schema = z
   .object({ ...cast_fields, ...set_draw_fields })
@@ -62,14 +75,14 @@ const sets_schema = draw_presets_schema.catch(() => []);
 const storage_v2_schema = z.object({
   version: z.literal(2),
   sets: sets_schema,
-  history: z.array(cast_schema).catch(() => []),
+  history: casts_of(cast_schema),
 });
 
 const storage_v1_schema = z
   .object({
     version: z.literal(1),
     sets: sets_schema,
-    history: z.array(cast_v1_schema).catch(() => []),
+    history: casts_of(cast_v1_schema),
   })
   .transform(({ sets, history }): LuckyStorage => ({ version: 2, sets, history }));
 

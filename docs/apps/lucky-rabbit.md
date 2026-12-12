@@ -78,16 +78,17 @@ interface Cast {
 }
 ```
 
-A missing file starts with the three starter sets (`STARTER_SETS`, ids `starter-loto`, `starter-eurojackpot`, `starter-vikinglotto`). **Add starter sets** (Sets, and the empty Cast view) adds back only the ones whose id is gone, so it never duplicates. A broken `sets` or `history` falls back to empty on its own (zod `.catch`). A version 1 file (4.19.0, one picked set per cast with `set` and `result` on the cast) loads as version 2, each cast wrapped as a one-set cast, and is written back as version 2 on the next save. The raw act is never stored, only its hash. Per window (`storage.window`): the open view and the ritual.
+A missing file starts with the three starter sets (`STARTER_SETS`, ids `starter-loto`, `starter-eurojackpot`, `starter-vikinglotto`). **Add starter sets** (Sets, and the empty Cast view) adds back only the ones whose id is gone, so it never duplicates. A broken `sets` falls back to empty (zod `.catch`); in `history` each cast is parsed on its own and only broken ones are dropped. A file that fails the schema as a whole (a newer version, a corrupt file) shows "Couldn't read your sets and casts" instead of the views, so nothing writes until it's fixed or removed: the file is never overwritten. A version 1 file (4.19.0, one picked set per cast with `set` and `result` on the cast) loads as version 2, each cast wrapped as a one-set cast, and is written back as version 2 on the next save. The raw act is never stored, only its hash. Per window (`storage.window`): the open view and the ritual.
 
 ### Replay
 
-History › Replay a seed takes 64 hex digits (trimmed, any case) and draws every current valid set with `cast_sets`; invalid sets are skipped. Replays aren't added to history. A cast's own row lists every set it drew, each from the snapshot it was drawn with.
+History › Replay a seed takes 64 hex digits (trimmed, any case) and draws every current valid set with `cast_sets`; invalid sets are skipped and named under the field ("Not drawn, needs fixing in Sets: …"). Replays aren't added to history. A cast's own row lists every set it drew, each from the snapshot it was drawn with.
 
 **Copy numbers** (result card) copies every set as its name, then one `6 of 1–44: 3, 12, …` line per list, with a blank line between sets (`format_draws`).
 
 ## Limits
 
+- A tab still running 4.19.0 reads a version 2 file as broken and keeps its own starter data; a cast there overwrites the file. Reload old tabs after the update.
 - A seed replays only with the same lists: edit a set and old seeds draw other numbers for it. History rows show their own snapshot.
 - Shake on a desktop browser that fakes motion events (DevTools sensors) works; on a real desktop it says there's no sensor.
 - Breathe's 0.02 RMS threshold is a guess, unmeasured across microphones; a quiet room still charges, about 6.7 times slower than breath (0.15×).

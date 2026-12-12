@@ -79,10 +79,16 @@ describe("storage", () => {
     expect(missing_starters(data.sets.slice(1)).map((set) => set.name)).toEqual(["Loto"]);
   });
 
-  test("a broken history falls back to empty without losing the sets", () => {
-    const parsed = storage_schema.parse({ version: 2, sets: STARTER_SETS, history: [{ id: 1 }] });
-    expect(parsed.history).toEqual([]);
+  test("a broken cast drops only itself, without losing the sets", () => {
+    const good = cast("good");
+    const parsed = storage_schema.parse({ version: 2, sets: STARTER_SETS, history: [{ id: 1 }, good, { ...cast("empty"), draws: [] }] });
+    expect(parsed.history).toEqual([good]);
     expect(parsed.sets).toHaveLength(3);
+    expect(storage_schema.parse({ version: 2, sets: STARTER_SETS, history: "nope" }).history).toEqual([]);
+  });
+
+  test("a newer version doesn't parse, so it's never overwritten", () => {
+    expect(storage_schema.safeParse({ version: 3, sets: STARTER_SETS, history: [] }).success).toBe(false);
   });
 
   test("a version 1 file loads as version 2 with one-set casts", () => {
