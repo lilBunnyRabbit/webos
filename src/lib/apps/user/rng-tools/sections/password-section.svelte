@@ -2,7 +2,7 @@
   import { get_app_context } from "$lib/core/contexts/app";
   import { Badge, CopyButton, IconButton, Input, Section, SettingRow, Switch } from "$lib/core/components/ui";
   import { ArrowsClockwise as ArrowsClockwiseIcon } from "phosphor-svelte";
-  import { as_number } from "../form";
+  import { as_number } from "$kit/utils/draws";
   import {
     CHARACTERS,
     CHARACTER_SETS,

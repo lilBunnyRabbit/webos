@@ -3,7 +3,7 @@
   import { Button, CopyButton, Input, Section, Segmented, Textarea } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { Shuffle as ShuffleIcon } from "phosphor-svelte";
-  import { as_number } from "../form";
+  import { as_number } from "$kit/utils/draws";
   import {
     ListMode,
     check_list,

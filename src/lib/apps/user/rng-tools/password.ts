@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { crypto_source, random_int, shuffle, type Checked, type RandomSource } from "./random";
+import { crypto_source, random_int, shuffle, type Checked, type RandomSource } from "$kit/utils/draws";
 
 export const CharacterSet = { LOWER: "lower", UPPER: "upper", DIGITS: "digits", SYMBOLS: "symbols" } as const;
 export type CharacterSet = (typeof CharacterSet)[keyof typeof CharacterSet];

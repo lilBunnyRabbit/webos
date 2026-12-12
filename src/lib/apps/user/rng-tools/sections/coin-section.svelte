@@ -3,7 +3,7 @@
   import { Button, Section } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { ArrowCounterClockwise as ResetIcon, Coin as CoinIcon } from "phosphor-svelte";
-  import { random_bool } from "../random";
+  import { random_bool } from "$kit/utils/draws";
   import { empty_storage, storage_schema } from "../storage";
 
   const RECENT_LIMIT = 30;

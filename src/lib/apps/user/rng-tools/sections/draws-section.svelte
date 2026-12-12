@@ -1,7 +1,8 @@
 <script lang="ts">
   import kernel, { type DialogsService, type MenuItem } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
-  import { Button, CopyButton, EmptyState, IconButton, Input, Section, SettingRow } from "$lib/core/components/ui";
+  import { Button, CopyButton, EmptyState, IconButton, Section } from "$lib/core/components/ui";
+  import { DrawPresetEditor } from "$kit/components/draw-presets";
   import {
     ArrowDown as ArrowDownIcon,
     ArrowUp as ArrowUpIcon,
@@ -13,24 +14,20 @@
     Trash as TrashIcon,
   } from "phosphor-svelte";
   import {
-    MAX_DRAW_LISTS,
     MAX_DRAW_PRESETS,
-    MAX_PRESET_NAME,
     check_preset,
     draw_preset,
     draw_results_schema,
     format_draw,
     move,
     new_draft,
-    new_list,
     same_lists,
     to_draft,
     type DrawPreset,
     type DrawPresetDraft,
     type DrawResult,
-  } from "../draws";
+  } from "$kit/utils/draws";
   import { empty_storage, storage_schema } from "../storage";
-  import { as_number } from "../form";
 
   const { storage, window: win } = get_app_context();
   const dialogs = $derived(kernel.service<DialogsService>("dialogs"));
@@ -39,15 +36,8 @@
   const results = storage.window<Record<string, DrawResult>>("draws_results", {}, draw_results_schema);
 
   let draft = $state<DrawPresetDraft | null>(null);
-  let name_input = $state<HTMLInputElement | null>(null);
 
   const editing = $derived(draft !== null && data.value.draws.some((preset) => preset.id === draft?.id));
-  const checked_draft = $derived(draft ? check_preset(draft) : null);
-  const draft_error = $derived(checked_draft && !checked_draft.ok ? checked_draft.error : null);
-
-  $effect(() => {
-    name_input?.focus();
-  });
 
   $effect(() => {
     if (!draft) return;
@@ -75,9 +65,7 @@
     results.value = Object.fromEntries(Object.entries(results.value).filter(([key]) => key !== id));
   }
 
-  function save() {
-    if (!checked_draft?.ok) return;
-    const preset = checked_draft.value;
+  function save(preset: DrawPreset) {
     const previous = data.value.draws.find((item) => item.id === preset.id);
     if (previous) {
       data.value.draws = data.value.draws.map((item) => (item.id === preset.id ? preset : item));
@@ -122,70 +110,7 @@
 </script>
 
 {#if draft}
-  {@const lists = draft.lists}
-  <Section title={editing ? "Edit preset" : "New preset"}>
-    <SettingRow label="Name" description="Up to {MAX_PRESET_NAME} characters.">
-      {#snippet children({ id, describedby })}
-        <Input
-          {id}
-          aria-describedby={describedby}
-          size="sm"
-          class="w-full @md:w-56"
-          maxlength={MAX_PRESET_NAME}
-          autocomplete="off"
-          placeholder="Lottery"
-          bind:element={name_input}
-          bind:value={() => draft!.name, (name) => (draft!.name = String(name ?? ""))}
-        />
-      {/snippet}
-    </SettingRow>
-  </Section>
-
-  <Section title="Lists" description="Each list draws different numbers from its own range.">
-    {#snippet actions()}
-      {#if lists.length < MAX_DRAW_LISTS}
-        <Button size="sm" variant="quiet" onclick={() => draft!.lists.push(new_list())}><PlusIcon weight="bold" />Add list</Button>
-      {/if}
-    {/snippet}
-    {#each lists as list, index (list.id)}
-      <div role="group" aria-label="List {index + 1}" class="flex flex-col gap-2 px-4 py-3">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">List {index + 1}</h3>
-          <div class="flex items-center gap-0.5">
-            <IconButton label="Move list up" size="sm" disabled={index === 0} onclick={() => (draft!.lists = move(lists, index, -1))}>
-              <ArrowUpIcon weight="bold" />
-            </IconButton>
-            <IconButton label="Move list down" size="sm" disabled={index === lists.length - 1} onclick={() => (draft!.lists = move(lists, index, 1))}>
-              <ArrowDownIcon weight="bold" />
-            </IconButton>
-            {#if lists.length > 1}
-              <IconButton label="Remove list" size="sm" onclick={() => draft!.lists.splice(index, 1)}><TrashIcon weight="bold" /></IconButton>
-            {/if}
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="flex min-w-0 flex-col gap-1 text-2xs text-foreground/80">
-            Minimum
-            <Input type="number" step="1" size="sm" bind:value={() => list.min, (value) => (list.min = as_number(value))} />
-          </label>
-          <label class="flex min-w-0 flex-col gap-1 text-2xs text-foreground/80">
-            Maximum
-            <Input type="number" step="1" size="sm" bind:value={() => list.max, (value) => (list.max = as_number(value))} />
-          </label>
-          <label class="flex min-w-0 flex-col gap-1 text-2xs text-foreground/80">
-            How many
-            <Input type="number" min="1" step="1" size="sm" bind:value={() => list.count, (value) => (list.count = as_number(value))} />
-          </label>
-        </div>
-      </div>
-    {/each}
-  </Section>
-
-  <div class="flex flex-wrap items-center gap-3">
-    <Button variant="primary" disabled={draft_error !== null} onclick={save}>{editing ? "Save preset" : "Create preset"}</Button>
-    <Button variant="quiet" onclick={() => (draft = null)}>Cancel</Button>
-    {#if draft_error}<p role="alert" class="text-ui text-error">{draft_error}</p>{/if}
-  </div>
+  <DrawPresetEditor bind:draft={() => draft!, (value) => (draft = value)} {editing} onsave={save} oncancel={() => (draft = null)} />
 {:else if data.value.draws.length === 0}
   <Section>
     <EmptyState

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { crypto_source, random_int, type RandomSource } from "./random";
+import { crypto_source, random_int, type RandomSource } from "$kit/utils/draws";
 
 export const MAX_DICE = 100;
 export const MAX_SIDES = 1000;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { crypto_source, sample, shuffle, type Checked, type RandomSource } from "./random";
+import { crypto_source, sample, shuffle, type Checked, type RandomSource } from "$kit/utils/draws";
 
 export const ListMode = { PICK_ONE: "pick-one", PICK_MANY: "pick-many", SHUFFLE: "shuffle", TEAMS: "teams" } as const;
 export type ListMode = (typeof ListMode)[keyof typeof ListMode];

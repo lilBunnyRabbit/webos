@@ -2,12 +2,12 @@
   import { get_app_context } from "$lib/core/contexts/app";
   import { Button, CopyButton, Input, Section, SettingRow, Switch } from "$lib/core/components/ui";
   import { ArrowsClockwise as ArrowsClockwiseIcon } from "phosphor-svelte";
-  import { as_number } from "../form";
+  import { as_number } from "$kit/utils/draws";
   import {
     MAX_NUMBER_COUNT,
     check_numbers,
     generate_numbers,
-  } from "../numbers";
+  } from "$kit/utils/draws";
   import { empty_storage, storage_schema } from "../storage";
 
   const { storage } = get_app_context();

@@ -55,11 +55,13 @@
   import { ai_icon } from "$kit/components/ai-icon";
   import { AiGate } from "$kit/components/ai-gate";
   import { CropFrame } from "$kit/components/crop-frame";
+  import { DrawPresetEditor } from "$kit/components/draw-presets";
   import { DropZone, type SourceFile } from "$kit/components/drop-zone";
   import { DirectionRing, Numpad, type Spoke, type_key } from "$kit/components/length-pad";
   import { KeyHint, Lever, SpeedChip, SteeringWheel } from "$kit/components/play2d";
   import { QuadFrame } from "$kit/components/quad-frame";
   import type { Quad } from "$kit/utils/perspective";
+  import { new_draft, type DrawPresetDraft } from "$kit/utils/draws";
   import { SwipeCompare } from "$kit/components/swipe-compare";
   import { ArtArrow, ArtChecker, ArtPhoto } from "$kit/components/tool-art";
   import { QrFrames } from "$kit/components/qr-transfer";
@@ -152,6 +154,8 @@
   let wave_selection = $state<Span | null>({ start: 0.8, end: 1.1 });
   let pad_text = $state("");
   let pad_pick = $state<string | null>(null);
+  let preset_draft = $state<DrawPresetDraft>({ ...new_draft(), name: "Eurojackpot" });
+  let preset_saved = $state("");
   const PAD_SPOKES: Spoke[] = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"].map((label, i) => ({
     id: label,
     label,
@@ -541,6 +545,21 @@
               <DirectionRing class="aspect-square w-full" spokes={PAD_SPOKES} disabled={false} armed={Number(pad_text) > 0} onpick={(id) => (pad_pick = id)} />
             </div>
             <span class="font-mono text-2xs text-foreground/80 tabular-nums">{pad_text || "0"}{pad_pick ? ` → ${pad_pick}` : ""}</span>
+          </div>
+        </Section>
+        <Section
+          title="Draw preset editor"
+          description="A named set of number lists to draw from, from $kit: name, then up to ten lists of a range and how many, checked as you type. RNG Tools' Draws and Lucky Rabbit's sets use it with the draw model in $kit/utils/draws."
+          flush
+        >
+          <div class="flex flex-col gap-4">
+            <DrawPresetEditor
+              bind:draft={preset_draft}
+              editing={false}
+              onsave={(preset) => (preset_saved = `${preset.name}: ${preset.lists.map((list) => `${list.count} of ${list.min}–${list.max}`).join(" + ")}`)}
+              oncancel={() => ((preset_draft = new_draft()), (preset_saved = ""))}
+            />
+            {#if preset_saved}<span class="font-mono text-2xs text-foreground/80">{preset_saved}</span>{/if}
           </div>
         </Section>
         <Section

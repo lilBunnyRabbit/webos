@@ -61,12 +61,12 @@ export function check_list({ min, max, count }: DrawListDraft): Checked<NumberRe
   return check_numbers({ min, max, count, unique: true });
 }
 
-export function check_preset(draft: DrawPresetDraft): Checked<DrawPreset> {
+export function check_preset(draft: DrawPresetDraft, noun = "preset"): Checked<DrawPreset> {
   const name = draft.name.trim();
-  if (name === "") return { ok: false, error: "Give the preset a name." };
+  if (name === "") return { ok: false, error: `Give the ${noun} a name.` };
   if (name.length > MAX_PRESET_NAME) return { ok: false, error: `Keep the name to ${MAX_PRESET_NAME} characters.` };
   if (draft.lists.length === 0) return { ok: false, error: "Add at least one list." };
-  if (draft.lists.length > MAX_DRAW_LISTS) return { ok: false, error: `A preset holds up to ${MAX_DRAW_LISTS} lists.` };
+  if (draft.lists.length > MAX_DRAW_LISTS) return { ok: false, error: `A ${noun} holds up to ${MAX_DRAW_LISTS} lists.` };
 
   const lists: DrawList[] = [];
   for (const [index, list] of draft.lists.entries()) {
