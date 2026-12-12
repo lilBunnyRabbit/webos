@@ -57,3 +57,6 @@ A new user app, **Lucky Rabbit** (`lucky-rabbit`), for desktop and mobile.
 - **Unavailable rituals** stay selectable but dimmed: the stage shows the reason, so it reads on touch too, and Cast stays off.
 - **Compat.** Only device motion got an entry (`device-motion`); `getUserMedia` and Web Audio's analyser are Baseline widely available, so microphone and camera need none.
 - **Charge.** Each ritual fills a charge bar before Cast enables (thresholds in [the app page](../apps/lucky-rabbit.md#the-act)). Replays aren't added to the history.
+
+## Revision 2026-12-12 (cast for every set)
+A cast draws every defined set, not one picked set (owner, after 4.19.0). Each set gets a fresh xoshiro128\*\* from the same seed, so its numbers depend only on the seed and its lists, never on set order or on other sets. The set picker on Cast goes away. `Cast` becomes `{ id, at, ritual, seed, draws: { set: DrawPreset; result: number[][] }[] }`, the storage `version` becomes 2, and a version 1 cast loads as a one-set cast. Replay draws every current set from a pasted seed. Details: [brainstorm](../brainstorm/2026-12-12_luck-app.md).
