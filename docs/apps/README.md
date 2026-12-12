@@ -7,7 +7,7 @@ An app that's a form over a JSON file doesn't get a page. An app that ships a mo
 ## Keeping it current
 
 - A change under `src/lib/apps/user/{id}/` for an app in the index below updates `docs/apps/{id}.md` in the same commit. A commit that leaves the page stale is incomplete.
-- A change to kit code a page describes (`$kit/utils/p2p`, `$kit/utils/light`, `$kit/utils/codecs`, `$kit/utils/qr`, `$kit/utils/video`, `$kit/utils/perspective`) updates that page too.
+- A change to kit code a page describes (`$kit/utils/p2p`, `$kit/utils/light`, `$kit/utils/codecs`, `$kit/utils/qr`, `$kit/utils/video`, `$kit/utils/perspective`, `$kit/utils/draws`) updates that page too.
 - A new or changed app that gains a model, algorithm, protocol, file or share format, or a non-trivial dependency gets a page, a row in the index below and a row in the "Per-app docs" table in `CLAUDE.md`.
 - Numbers are measured, with what they were measured on. A number nobody measured isn't written down; say it's unmeasured under **Limits**.
 

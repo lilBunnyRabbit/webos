@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { draw_presets_schema } from "$kit/utils/draws";
 import { DEFAULT_LIST_SETTINGS, list_settings_schema } from "./list";
-import { DEFAULT_NUMBER_SETTINGS, number_settings_schema } from "$kit/utils/draws";
+import { DEFAULT_NUMBER_SETTINGS, number_settings_schema } from "./numbers";
 import { DEFAULT_PASSWORD_SETTINGS, password_settings_schema } from "./password";
 import { SECTION_IDS } from "./sections";
 

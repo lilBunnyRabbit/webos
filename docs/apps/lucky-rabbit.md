@@ -30,7 +30,7 @@ Every ritual records a flat list of numbers, each sample led by its time from `n
 
 | Ritual | Per sample | Charge full at |
 |--------|-----------|----------------|
-| Draw | `t, x, y, pressure` per pointer move (x, y as fractions of the pad), `t, -1, -1, 0` at each stroke's end | stroke length of 1.5 pad diagonals |
+| Draw | `t, x, y, pressure` per pointer move (x, y as fractions of the pad), `t, -1, -1, 0` at each stroke's end; only the pointer that started the stroke draws, a second finger is ignored | stroke length of 1.5 pad diagonals |
 | Type | `t, length, …code points of the inserted text` per `input` event; at Cast the whole text's code points are appended | 6 characters (trimmed) |
 | Tap | `t, x, y` per `pointerdown` on the pad; a keyboard press (a click with `detail` 0) is `t, 0.5, 0.5` | 8 taps |
 | Shake | `t, gx, gy, gz, force, α, β, γ` per `devicemotion` (gravity-including acceleration, force = \|acceleration\| without gravity, or \|g\| − 9.81 where that's missing, rotation rate) | 2.5 s at force ≥ 12 m/s², slower when softer |
@@ -45,7 +45,7 @@ Samples stop growing at 200 000 numbers (`MAX_SAMPLES`), so a ritual left runnin
 
 ### Seed to numbers
 
-The first 128 bits (hex digits 0–31) become four big-endian uint32 words, the state of **xoshiro128\*\*** (Blackman and Vigna), which yields uint32s. An all-zero state would stay zero, so its first word becomes 1 (one seed in 2^128). The generator feeds `draw_preset(set, source)` from the kit: per list, a partial Fisher–Yates over the range with `random_int`'s rejection sampling (unbiased for any span), then sorted. The same seed and the same lists always give the same numbers; another set (or an edited one) gives other numbers. `seed.test.ts` pins the generator to the reference outputs for state 1, 2, 3, 4 (11520, 0, 5927040).
+The first 128 bits (hex digits 0–31) become four big-endian uint32 words, the state of **xoshiro128\*\*** (Blackman and Vigna), which yields uint32s. An all-zero state would stay zero, so its first word becomes 1 (one seed in 2^128). The generator feeds `draw_preset(set, source)` from the kit: per list, a partial Fisher–Yates over the range for spans up to 100 000, and above that repeated `random_int` draws into a `Set` that skips repeats, both on `random_int`'s rejection sampling (unbiased for any span), then sorted. The same seed and the same lists always give the same numbers; another set (or an edited one) gives other numbers. `seed.test.ts` pins the generator to the reference outputs for state 1, 2, 3, 4 (11520, 0, 5927040).
 
 ### Availability
 

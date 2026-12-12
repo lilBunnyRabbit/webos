@@ -13,7 +13,8 @@
   let length = $state(0);
   let size = { width: 0, height: 0 };
   let context: CanvasRenderingContext2D | null = null;
-  let drawing = false;
+  // One finger draws; a second one on the pad is ignored instead of splicing its moves into the stroke.
+  let pointer: number | null = null;
 
   export function collect(): number[] {
     return samples;
@@ -67,20 +68,20 @@
   }
 
   function start(event: PointerEvent) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || pointer !== null) return;
     (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId);
-    drawing = true;
+    pointer = event.pointerId;
     strokes.push([]);
     add_point(event);
   }
 
   function move(event: PointerEvent) {
-    if (drawing) add_point(event);
+    if (event.pointerId === pointer) add_point(event);
   }
 
-  function end() {
-    if (!drawing) return;
-    drawing = false;
+  function end(event: PointerEvent) {
+    if (event.pointerId !== pointer) return;
+    pointer = null;
     record(samples, now(), -1, -1, 0);
   }
 </script>

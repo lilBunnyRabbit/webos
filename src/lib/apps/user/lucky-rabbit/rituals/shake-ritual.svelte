@@ -14,16 +14,22 @@
   const samples: number[] = [];
   let status = $state<"idle" | "listening" | "denied" | "silent">("idle");
   let tilt = $state({ x: 0, y: 0 });
+  let alive = true;
   let stop: (() => void) | null = null;
 
-  $effect(() => () => stop?.());
+  $effect(() => () => {
+    alive = false;
+    stop?.();
+  });
 
   export function collect(): number[] {
     return samples;
   }
 
   async function start() {
-    if (!(await request_motion())) {
+    const granted = await request_motion();
+    if (!alive) return;
+    if (!granted) {
       status = "denied";
       return;
     }

@@ -51,7 +51,7 @@ A new user app, **Lucky Rabbit** (`lucky-rabbit`), for desktop and mobile.
 - A seed replays only with the same set lists. The history keeps a snapshot of the set for that reason.
 
 ## Revision 2026-12-12 (build)
-- **Kit move.** `draws.ts` needs `check_numbers` and `generate_numbers`, so `numbers.ts` moved with it, and `as_number` (the editor's number fields) came along: all four files are `$kit/utils/draws`. The editor is `DrawPresetEditor` in `$kit/components/draw-presets`; `check_preset` and the editor take a `noun` so Lucky Rabbit says "set" where RNG Tools says "preset".
+- **Kit move.** `draws.ts` needs `check_numbers` and `generate_numbers`, so `numbers.ts` moved with it (only what those need, `check_numbers` on a neutral `NumberDraft`; RNG Tools keeps its Number section's settings, defaults and schema), and `as_number` (the editor's number fields) came along: all four files are `$kit/utils/draws`. The editor is `DrawPresetEditor` in `$kit/components/draw-presets`; `check_preset` and the editor take a `noun` so Lucky Rabbit says "set" where RNG Tools says "preset".
 - **Generator.** xoshiro128\*\*, state from the seed's first 32 hex digits as four big-endian words; an all-zero state gets 1 in its first word.
 - **Storage.** The file carries `version: 1` (the schema's literal), beside `sets` and `history`.
 - **Unavailable rituals** stay selectable but dimmed: the stage shows the reason, so it reads on touch too, and Cast stays off.

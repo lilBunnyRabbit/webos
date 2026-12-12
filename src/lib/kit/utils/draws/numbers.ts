@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { crypto_source, random_int, type Checked, type RandomSource } from "./random";
 
 export const MAX_NUMBER_COUNT = 1000;
@@ -13,23 +12,14 @@ export interface NumberRequest {
 }
 
 // An empty number field binds as null; storing NaN instead makes Svelte rewrite the input and eat a typed "-".
-export interface NumberSettings {
+export interface NumberDraft {
   min: number | null;
   max: number | null;
   count: number | null;
   unique: boolean;
 }
 
-export const DEFAULT_NUMBER_SETTINGS: NumberSettings = { min: 1, max: 100, count: 1, unique: false };
-
-export const number_settings_schema = z.object({
-  min: z.number().int().nullable(),
-  max: z.number().int().nullable(),
-  count: z.number().int().nullable(),
-  unique: z.boolean(),
-});
-
-export function check_numbers({ min, max, count, unique }: NumberSettings): Checked<NumberRequest> {
+export function check_numbers({ min, max, count, unique }: NumberDraft): Checked<NumberRequest> {
   if (min === null || max === null) return { ok: false, error: "Fill in both bounds." };
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) return { ok: false, error: "Bounds must be whole numbers." };
   if (max < min) return { ok: false, error: "Maximum must be at least the minimum." };
