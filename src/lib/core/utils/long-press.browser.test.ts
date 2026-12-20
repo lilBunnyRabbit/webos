@@ -49,6 +49,18 @@ describe("long_press", () => {
     expect(on_menu).toHaveBeenCalledOnce();
   });
 
+  it("a tap after a long press that fired no click still clicks", () => {
+    const on_click = vi.fn();
+    element.addEventListener("click", on_click);
+    touch("pointerdown");
+    vi.advanceTimersByTime(500);
+    touch("pointerup");
+    touch("pointerdown");
+    touch("pointerup");
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(on_click).toHaveBeenCalledOnce();
+  });
+
   it("a tap opens nothing", () => {
     touch("pointerdown");
     vi.advanceTimersByTime(100);

@@ -20,6 +20,10 @@ export const CHANGELOG: Release[] = [
         apps: ["iou"],
         text: "IOU keeps track of money you lend and borrow, person by person: note what you gave and got, see who owes whom at a glance, settle up in one tap, and keep each currency apart.",
       },
+      {
+        kind: FIXED,
+        text: "On a phone, the first tap after closing a long-press menu works again instead of being ignored.",
+      },
     ],
   },
   {

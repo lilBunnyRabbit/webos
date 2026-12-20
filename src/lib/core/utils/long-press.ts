@@ -52,6 +52,8 @@ export function long_press(options: LongPressOptions): Attachment<HTMLElement> {
 
     function on_pointer_down(event: PointerEvent) {
       if (event.pointerType === "mouse" || !event.isPrimary || ignored(event)) return;
+      // A touch long press often ends without a click, which would leave the flag set to eat the next real tap.
+      swallow_click = false;
       reset();
       start = point(event);
       pressed = start;
