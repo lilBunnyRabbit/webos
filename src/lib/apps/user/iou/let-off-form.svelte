@@ -36,7 +36,7 @@
   }
 </script>
 
-<form class="@container/form grid gap-2" onsubmit={submit} {@attach reveal}>
+<form class="@container/form grid scroll-mb-4 gap-2" onsubmit={submit} {@attach reveal}>
   <p class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">{title}</p>
   <div class="grid gap-2 @sm/form:grid-cols-[10rem_minmax(0,1fr)]">
     <label class="grid gap-1">

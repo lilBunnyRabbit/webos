@@ -243,6 +243,14 @@
   </span>
 {/snippet}
 
+{#snippet subtitle(entry: Entry, link: string)}
+  <span class="flex min-w-0 flex-wrap gap-x-1 text-2xs text-foreground/55 @md:flex-nowrap">
+    <span class="whitespace-nowrap">{day_label(entry.date)}</span>
+    {#if link}<span class="min-w-0 break-words @md:truncate">· {link}</span>{/if}
+    {#if entry.note}<span class="max-w-full min-w-0 truncate">· {entry.note}</span>{/if}
+  </span>
+{/snippet}
+
 {#snippet total(label: string, balances: Balance[], class_name: string)}
   <div class="grid min-w-0 content-start gap-0.5">
     <span class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">{label}</span>
@@ -427,14 +435,10 @@
                               <span class="grid min-w-0 flex-1">
                                 {#if loan}
                                   <span class={cn("truncate text-ui", !entry.purpose && "text-foreground/45")}>{entry.purpose || verb(entry)}</span>
-                                  <span class="truncate text-2xs text-foreground/55">
-                                    {day_label(entry.date)}{covered ? ` · ${format_money(covered, entry.currency)} let off` : ""}{entry.note ? ` · ${entry.note}` : ""}
-                                  </span>
+                                  {@render subtitle(entry, covered ? `${format_money(covered, entry.currency)} let off` : "")}
                                 {:else}
                                   <span class="truncate text-ui">{verb(entry)}<span class="hidden @md:inline">{` ${money_of(entry)}`}</span></span>
-                                  <span class="truncate text-2xs text-foreground/55">
-                                    {day_label(entry.date)}{covers ? ` · on ${loan_label(covers)}` : ""}{entry.note ? ` · ${entry.note}` : ""}
-                                  </span>
+                                  {@render subtitle(entry, covers ? `on ${loan_label(covers)}` : "")}
                                 {/if}
                               </span>
                               <span class="grid shrink-0 justify-items-end">
