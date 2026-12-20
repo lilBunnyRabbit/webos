@@ -1,0 +1,42 @@
+name: OS feature
+description: An idea for WebOS itself (desktop, windows, shell, settings, store…)
+labels: [enhancement, os]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Desktop and taskbar
+        - Windows (move, resize, snap)
+        - Launcher and search
+        - Terminal, command palette and shortcuts
+        - Notifications
+        - Files and storage
+        - Settings and themes
+        - App Store, installs and updates
+        - Backup and restore
+        - Phone layout
+        - Install and offline
+        - Not sure / other
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What should WebOS do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What would it help with?
+  - type: textarea
+    id: example
+    attributes:
+      label: Real example
+      description: One concrete time you'd use it.
+  - type: input
+    id: version
+    attributes:
+      label: Version

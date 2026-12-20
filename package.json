@@ -38,7 +38,8 @@
     "test:unit": "vitest run --project unit",
     "test:slow": "vitest run --project slow",
     "budget": "bun scripts/boot-budget.ts",
-    "og": "bun scripts/og/render.ts"
+    "og": "bun scripts/og/render.ts",
+    "issue-forms": "bun scripts/issue-forms/write.ts"
   },
   "type": "module",
   "dependencies": {

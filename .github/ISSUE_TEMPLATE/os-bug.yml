@@ -1,0 +1,46 @@
+name: OS bug
+description: Something in WebOS itself doesn't work (desktop, windows, shell, settings, store…)
+labels: [bug, os]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Desktop and taskbar
+        - Windows (move, resize, snap)
+        - Launcher and search
+        - Terminal, command palette and shortcuts
+        - Notifications
+        - Files and storage
+        - Settings and themes
+        - App Store, installs and updates
+        - Backup and restore
+        - Phone layout
+        - Install and offline
+        - Not sure / other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: input
+    id: version
+    attributes:
+      label: Version
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Desktop or mobile, and the browser

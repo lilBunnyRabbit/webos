@@ -99,6 +99,10 @@ Agreed with the owner on 2026-10-12 ([brainstorm](brainstorm/2026-10-12_roadmap-
 - **Status:** Done 2026-10-16 ([ADR-038](adrs/038-app-announcements.md#app-authors)): manifest `authors`, owner by default, in the App Library, the announcement, Settings › About › Credits and `app info` / `app list`
 - [x] Credit an app's author (and later contributors) where the app is shown: App Library details, the new-app announcement, maybe About. Needs an ADR: where the author lives (manifest field vs changelog), what it holds (name, GitHub handle, link), and whether OS apps show the owner
 
+### Feedback and issue forms
+- [-] Issue forms by flow kind (2026-12-20): New app, App feature, App bug, OS feature, OS bug, Question or other in `.github/ISSUE_TEMPLATE/`; the app forms' App dropdown is generated (`bun run issue-forms`, a unit test fails when it's stale); Settings › About › Feedback opens the OS forms and the app proposal
+- [ ] Settings › Feedback rework for the new forms, a per-app "Report a problem" in the window menu (app bug form with the app picked), and a `config.yml` chooser (blank issues off, links to the docs and Discord)
+
 ### Showcasing features to new users
 - [x] Done as [ADR-041](adrs/041-getting-started.md) ([brainstorm](brainstorm/2026-10-16_installed-apps-and-showcasing.md)): Getting started system app with Try it cards and `tour [topic]`, sample files on first boot, highlights for ~10 flagship apps. Originally: brainstorm how new users discover what WebOS can do: the shell and palette, shortcuts, tasks, widgets, file associations, deep links, backup and the apps. Ideas to weigh: a richer intro tour, contextual tips the first time a feature is near, a "Getting started" app or desktop widget, feature highlights per app (the manifest `highlights`), sample files on first boot, a demo deep link. Ties into Installed apps (starter set) and the new-app announcements
 

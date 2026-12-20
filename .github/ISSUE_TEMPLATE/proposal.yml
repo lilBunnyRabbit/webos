@@ -1,5 +1,5 @@
-name: App proposal
-description: Pitch a new app, or a big addition to one. Every field is optional; paste or drag pictures straight in.
+name: New app
+description: Pitch a new app. Every field is optional; paste or drag pictures straight in.
 title: "[Proposal] "
 labels: [proposal]
 body:

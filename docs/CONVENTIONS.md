@@ -117,6 +117,7 @@ export default define_app({
 
 - What an app may rely on (frozen at 1.0, stable until 5.0) and what is internal: [system/app-api.md](system/app-api.md).
 - Discovered by folder: the build writes every app into the catalogue, the dev server and tests glob them in `src/lib/apps/index.ts` (ADR-077). No registration.
+- Adding or renaming an app: run `bun run issue-forms`, which regenerates the App dropdown of the GitHub issue forms (`app-bug.yml`, `app-feature.yml`); `scripts/issue-forms/forms.test.ts` fails until it's run.
 - Flat manifest, complex config nested under `defaults` (ADR-001).
 - Explicit `component: () => import(...)`. No convention-based discovery of the component.
 - Display text (`description`, `keywords`, `pitch`, `example`, `authors`) and the `experimental` flag (ADR-097) go in `meta.ts`, never in `index.ts` (ADR-049): the build copies it into the app's catalogue entry, so the OS shows it without loading the app (ADR-077).
