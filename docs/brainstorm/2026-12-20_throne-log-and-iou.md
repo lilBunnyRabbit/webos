@@ -27,6 +27,13 @@ Both are forms over one JSON file, like Work Hours (`src/lib/apps/user/work-hour
 - **Data:** `storage.file()` in `/var/lib/apps/iou/`, a versioned JSON (`version`, `currency`, `people`, `entries`).
 - **Built (2026-12-20):** `ledger.json`. Every entry stores its own currency (the form starts with the usual one), so changing the usual currency later never relabels old entries. Amounts are kept in the currency's major unit and summed in minor units (cents), so balances add up exactly. Settle up confirms first and adds one entry per currency that isn't square, dated today, "Settled up". The overview groups people into owe you, you owe and square, each ordered by its first balance: the usual currency first, then by currency code, then biggest first. Typed amounts are never rounded: a lone separator before exactly three digits groups thousands when the currency has fewer than three decimals (`1,000` yen, `1.234` euros), and more decimals than the currency has is an error on the field. The widget lists the biggest balances first, whichever way they point. Add to desktop toggle in the toolbar, like Work Hours.
 
+### IOU: let off part of a loan (decided, after 4.21.0)
+Owner: "ok i will cover that part of that loan and you don't have to fully give back", same for a loan to me.
+- **Model:** `direction` gains `forgave` (I let them off) and `forgiven` (they let me off). It counts toward zero like a repayment, but no money moves. Old files stay valid: the schema accepts two more values and the file stays `version: 1`. Rejected: a flag on a repayment ("I got 30 €" would be false), a covered amount stored on the loan (that's the loans-as-items model, rejected in round 1).
+- **Where:** directly from the loan item. Every `gave` / `got` row gets "Let off part…", which asks for an amount (pre-filled with the rest of the row's amount) and an optional note. A `gave` row makes a `forgave` entry, a `got` row a `forgiven` one, in the loan's currency.
+- **Link:** the let-off entry stores `covers: <entry id>`. The loan row shows "Lent 100 € · 30 € let off". The let-offs on one loan can't add up to more than its amount. Deleting a loan deletes its let-offs too, after a confirm.
+- **Display:** let-off rows are muted ("Let off 30 €"). The person view shows "You let off X" and "They let you off Y", one per currency. The overview totals stay owed to you / you owe.
+
 ### Both
 - Desktop and mobile, container queries, UI kit only.
 - Owner's own request: no extra credit.
