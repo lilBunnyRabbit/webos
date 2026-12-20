@@ -228,13 +228,14 @@
       aria-label="Usual currency"
       title="Usual currency: new entries start with it"
       class="w-auto max-w-48 font-mono"
+      disabled={!file.ready}
       onchange={(event) => change((current) => set_currency(current, event.currentTarget.value))}
     />
     <span class="flex-1"></span>
     {#if can_pin}
       <IconButton label={widget ? "Remove from desktop" : "Add to desktop"} size="sm" pressed={widget !== undefined} onclick={toggle_widget}><Sticker /></IconButton>
     {/if}
-    <Button variant="primary" size="sm" onclick={ask_person}><Plus weight="bold" />New person</Button>
+    <Button variant="primary" size="sm" disabled={!file.ready} onclick={ask_person}><Plus weight="bold" />New person</Button>
   </Toolbar>
 
   <div class="flex min-h-0 flex-col">

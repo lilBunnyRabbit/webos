@@ -2,7 +2,7 @@
   import kernel, { type AppsService, type WidgetProps } from "$lib/core/api";
   import { app_data_path, json_file } from "$lib/core/contexts/app";
   import { cn } from "$lib/core/utils";
-  import { APP_ID, EMPTY_FILE, LEDGER_FILE, LedgerFileSchema, Standing, format_money, summarize, totals_of, type Balance } from "./ledger";
+  import { APP_ID, EMPTY_FILE, LEDGER_FILE, LedgerFileSchema, Standing, format_money, from_minor, summarize, totals_of, type Balance, type PersonSummary } from "./ledger";
 
   let { size }: WidgetProps = $props();
 
@@ -12,7 +12,12 @@
   $effect(() => () => file.release());
 
   const totals = $derived(totals_of(file.value));
-  const owing = $derived(summarize(file.value).filter((summary) => summary.standing !== Standing.SETTLED));
+  const size_of = (summary: PersonSummary) => Math.abs(from_minor(summary.balances[0].minor, summary.balances[0].currency));
+  const owing = $derived(
+    summarize(file.value)
+      .filter((summary) => summary.standing !== Standing.SETTLED)
+      .sort((a, b) => size_of(b) - size_of(a) || a.person.name.localeCompare(b.person.name))
+  );
   const shown = $derived(owing.slice(0, size.h >= 3 ? (size.w >= 3 ? 5 : 3) : size.h === 2 ? (size.w >= 3 ? 2 : 1) : 0));
   const first = (balances: Balance[]) => (balances.length ? format_money(balances[0].minor, balances[0].currency) : format_money(0, file.value.currency));
   const more = (balances: Balance[]) => (balances.length > 1 ? ` +${balances.length - 1}` : "");

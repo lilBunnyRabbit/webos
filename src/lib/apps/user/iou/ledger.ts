@@ -63,27 +63,49 @@ export function from_minor(minor: number, currency: string): number {
 }
 
 /**
- * A typed amount: `12`, `12.5`, `12,50`, `1 234,50`, `1.234,50` or `1,234.50`. With both separators the last one is the
- * decimal point; a lone comma is a decimal comma. `null` unless it's a positive number in the currency's precision.
+ * A typed amount: `12`, `12.5`, `12,50`, `1 234,50`, `1.234,50`, `1,234.50` or `1.234.567`. With both separators the
+ * last one is the decimal point. A lone separator followed by exactly three digits groups thousands when the currency has
+ * fewer than three decimals (`1,000` yen, `1.234` euros); otherwise it's the decimal point. Never rounded: more decimals
+ * than the currency has is an error.
  */
-export function parse_amount(text: string, currency: string): number | null {
-  let value = text.replace(/[\s  ']/g, "");
-  if (!/^\d[\d.,]*$/.test(value)) return null;
-  const last_dot = value.lastIndexOf(".");
-  const last_comma = value.lastIndexOf(",");
-  const decimal = Math.max(last_dot, last_comma);
-  if (last_dot !== -1 && last_comma !== -1) {
-    value = value.slice(0, decimal).replace(/[.,]/g, "") + "." + value.slice(decimal + 1);
-  } else if (last_comma !== -1) {
-    if (value.indexOf(",") !== last_comma) return null;
-    value = value.replace(",", ".");
-  } else if (last_dot !== -1 && value.indexOf(".") !== last_dot) {
-    return null;
+function read_amount(text: string, currency: string): { amount: number } | { error: string } {
+  const value = text.replace(/[\s\u00a0\u202f']/g, "");
+  const invalid = { error: "Enter an amount above zero" };
+  if (!/^\d[\d.,]*$/.test(value)) return invalid;
+  const digits = fraction_digits(currency);
+  const separators = new Set(value.match(/[.,]/g) ?? []);
+  let whole = value;
+  let fraction = "";
+  if (separators.size === 2) {
+    const decimal = Math.max(value.lastIndexOf("."), value.lastIndexOf(","));
+    if (value.slice(0, decimal).includes(value[decimal])) return invalid;
+    whole = value.slice(0, decimal).replace(/[.,]/g, "");
+    fraction = value.slice(decimal + 1);
+  } else if (separators.size === 1) {
+    const parts = value.split([...separators][0]);
+    if (parts.length > 2) {
+      if (!parts.slice(1).every((part) => part.length === 3)) return invalid;
+      whole = parts.join("");
+    } else if (parts[1].length === 3 && digits < 3) {
+      whole = parts.join("");
+    } else {
+      [whole, fraction] = parts;
+    }
   }
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return null;
-  const minor = to_minor(amount, currency);
-  return minor > 0 ? from_minor(minor, currency) : null;
+  if (fraction.length > digits) return { error: digits === 0 ? `${currency} has no decimals` : `${currency} has at most ${digits} decimals` };
+  const amount = Number(`${whole}.${fraction || "0"}`);
+  return Number.isFinite(amount) && amount > 0 ? { amount } : invalid;
+}
+
+export function parse_amount(text: string, currency: string): number | null {
+  const read = read_amount(text, currency);
+  return "amount" in read ? read.amount : null;
+}
+
+/** What's wrong with a typed amount, or `null` when `parse_amount` takes it. */
+export function amount_error(text: string, currency: string): string | null {
+  const read = read_amount(text, currency);
+  return "error" in read ? read.error : null;
 }
 
 export function format_money(minor: number, currency: string): string {
@@ -148,11 +170,13 @@ export function summarize(file: LedgerFile): PersonSummary[] {
       const by_standing = STANDING_ORDER.indexOf(a.standing) - STANDING_ORDER.indexOf(b.standing);
       if (by_standing) return by_standing;
       if (a.standing === Standing.SETTLED) return a.person.name.localeCompare(b.person.name);
-      const lead = (summary: PersonSummary) => Math.abs(summary.balances[0].minor);
-      const same_currency = a.balances[0].currency === b.balances[0].currency;
-      if (same_currency && lead(a) !== lead(b)) return lead(b) - lead(a);
-      if (!same_currency) return Number(b.balances[0].currency === file.currency) - Number(a.balances[0].currency === file.currency);
-      return a.person.name.localeCompare(b.person.name);
+      const [x, y] = [a.balances[0], b.balances[0]];
+      return (
+        Number(y.currency === file.currency) - Number(x.currency === file.currency) ||
+        x.currency.localeCompare(y.currency) ||
+        Math.abs(y.minor) - Math.abs(x.minor) ||
+        a.person.name.localeCompare(b.person.name)
+      );
     });
 }
 

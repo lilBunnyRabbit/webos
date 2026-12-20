@@ -6,6 +6,7 @@ import {
   Standing,
   add_entry,
   add_person,
+  amount_error,
   balances_of,
   ledger_rows,
   parse_amount,
@@ -31,22 +32,31 @@ function ledger(...entries: Entry[]): LedgerFile {
 
 describe("parse_amount", () => {
   test.each([
-    ["12", 12],
-    ["12,5", 12.5],
-    ["12.50", 12.5],
-    ["1 234,50", 1234.5],
-    ["1.234,50", 1234.5],
-    ["1,234.50", 1234.5],
-    ["0.004", null],
-    ["0", null],
-    ["-3", null],
-    ["1,2,3", null],
-    ["abc", null],
-  ])("%s → %s", (text, amount) => expect(parse_amount(text, "EUR")).toBe(amount));
+    ["12", "EUR", 12],
+    ["12,5", "EUR", 12.5],
+    ["12.50", "EUR", 12.5],
+    ["1 234,50", "EUR", 1234.5],
+    ["1.234,50", "EUR", 1234.5],
+    ["1,234.50", "EUR", 1234.5],
+    ["1.234", "EUR", 1234],
+    ["1,234", "USD", 1234],
+    ["1.234.567", "EUR", 1234567],
+    ["1,000", "JPY", 1000],
+    ["1500", "JPY", 1500],
+    ["1.500", "KWD", 1.5],
+    ["0", "EUR", null],
+    ["-3", "EUR", null],
+    ["1,2,3", "EUR", null],
+    ["1.234,5.6", "EUR", null],
+    ["abc", "EUR", null],
+  ])("%s %s → %s", (text, currency, amount) => expect(parse_amount(text, currency)).toBe(amount));
 
-  test("rounds to the currency's precision", () => {
-    expect(parse_amount("10.126", "EUR")).toBe(10.13);
-    expect(parse_amount("1500.4", "JPY")).toBe(1500);
+  test("more decimals than the currency has is an error, never rounded", () => {
+    expect(parse_amount("10.1234", "EUR")).toBeNull();
+    expect(amount_error("10.1234", "EUR")).toBe("EUR has at most 2 decimals");
+    expect(parse_amount("12.5", "JPY")).toBeNull();
+    expect(amount_error("12.5", "JPY")).toBe("JPY has no decimals");
+    expect(amount_error("12,50", "EUR")).toBeNull();
   });
 });
 
@@ -86,6 +96,13 @@ describe("overview", () => {
       owed_to_you: [{ currency: "EUR", minor: 1500 }],
       you_owe: [{ currency: "EUR", minor: 4000 }],
     });
+  });
+
+  test("order is total across currencies: usual first, then by code, then size", () => {
+    const mixed = [entry("ana", 100, Direction.GAVE, { currency: "USD" }), entry("bor", 5, Direction.GAVE, { currency: "GBP" }), entry("cene", 1, Direction.GAVE, { currency: "USD" })];
+    const ids = summarize(ledger(...mixed)).map((summary) => summary.person.id);
+    expect(ids).toEqual(["bor", "ana", "cene"]);
+    expect(summarize(ledger(...[...mixed].reverse())).map((summary) => summary.person.id)).toEqual(ids);
   });
 
   test("bigger debts sort first within a group", () => {

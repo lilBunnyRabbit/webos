@@ -24,7 +24,7 @@
   import { Button, Input, Segmented, Select } from "$lib/core/components/ui";
   import { ArrowDownLeft, ArrowUpRight } from "phosphor-svelte";
   import { untrack } from "svelte";
-  import { Direction as Directions, parse_amount } from "./ledger";
+  import { Direction as Directions, amount_error, parse_amount } from "./ledger";
 
   interface Props {
     initial: EntryDraft;
@@ -40,7 +40,7 @@
   let draft = $state<EntryDraft>(untrack(() => ({ ...initial })));
   let tried = $state(false);
   const amount = $derived(parse_amount(draft.amount, draft.currency));
-  const error = $derived(amount === null ? "Enter an amount above zero" : !draft.date ? "Pick a date" : "");
+  const error = $derived(amount_error(draft.amount, draft.currency) ?? (!draft.date ? "Pick a date" : ""));
 
   const directions = $derived([
     { value: Directions.GAVE, label: "I gave", icon: ArrowUpRight },
