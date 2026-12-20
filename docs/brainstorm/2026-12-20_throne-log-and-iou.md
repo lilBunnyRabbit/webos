@@ -35,8 +35,18 @@ Both are forms over one JSON file, like Work Hours (`src/lib/apps/user/work-hour
 - Two small productivity apps on the existing tracker pattern; no OS change.
 
 ## Action items
+- [x] Build Throne Log (2026-12-20)
 - Build Throne Log and IOU in parallel (independent files; only `changelog.ts` and `package.json` overlap, resolved at merge).
 - Ship both in one minor release.
+
+## Revision 2026-12-20: Throne Log as built
+Calls the build made inside the decisions above:
+- **Widget profile.** "Add to desktop" (the profile's ⋯ menu, desktop only) pins a widget with `{ profile: id }`, like Time Since's counters. A widget added from the App Library or the phone home has no prop and follows the first profile. The app takes the same `profile` prop, so a widget click opens that profile.
+- **File.** `/var/lib/apps/throne-log/throne-log.json`, `{ version: 1, profiles, visits, running }`. `running` is a list of `{ profile, start }`, one per profile, so several timers run at once. Times are epoch ms; `bristol`, `rating`, `location` are `null` when unset, `note` is `""`. Visits are kept sorted by start.
+- **Colours.** Seven theme tokens to pick from: primary, secondary, tertiary, accent, info, success, warning (no error: it reads as a fault). A new profile starts on the first one nobody uses.
+- **Stop.** In a profile, Stop saves and opens the details form with Skip; in All, Stop saves and toasts. A Cancel timer action discards a running visit, asking first after a minute.
+- **All view.** Visits per day is a 7-day average per profile: raw daily counts overlaid as lines were unreadable. Time of day stays raw counts. A table lists today, week, month, average and streak side by side.
+- **Limits.** A visit can't start in the future or last over four hours.
 
 ## Next session topics
 - Throne Log: export or share with a doctor? Reminders through the scheduler?

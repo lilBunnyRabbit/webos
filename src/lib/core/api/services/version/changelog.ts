@@ -7,9 +7,14 @@ export const CHANGELOG: Release[] = [
   {
     version: "4.21.0",
     date: "2026-12-20",
-    title: "IOU",
-    introduces: ["iou"],
+    title: "Throne Log and IOU",
+    introduces: ["throne-log", "iou"],
     changes: [
+      {
+        kind: NEW,
+        apps: ["throne-log"],
+        text: "Throne Log times trips to the toilet for you, your kids or your pets, with optional Bristol type, rating, place and note, a dashboard per profile, all profiles side by side and a desktop widget.",
+      },
       {
         kind: NEW,
         apps: ["iou"],

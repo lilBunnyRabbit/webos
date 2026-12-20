@@ -233,6 +233,7 @@ Cells, each span 1–8, `min ≤ default ≤ max` on both axes; `define_app` thr
 | Pomodoro | 2×2 | 2×2 | 4×4 | The ring fits the smaller side and its text scales with it |
 | Clock | 2×2 | 3×2 | 6×4 | Analog face fills the height; digital time and date scale to the body |
 | Time Since | 2×1 | 3×1 | 5×3 | 1 row: name, live time, reset. 2+ rows: adds the start date (or run count) and the time scales up |
+| Throne Log | 2×1 | 2×2 | 4×3 | 1 row: emoji, name, today's count (or the running time) and a Start/Stop icon button. 2+ rows: the count or time scales up, the start time, a full Start/Stop button. `{ profile: id }` from the app's Add to desktop; without it, the first profile |
 | Work Hours | 2×1 | 2×2 | 4×3 | 1 row: today's total and a clock in/out icon button. 2+ rows: label, total, session line, full button; the total scales |
 | Calendar | 2×2 | 3×3 | 5×5 | 4+ rows: the next 7 days, grouped under day headers, instead of today only |
 
