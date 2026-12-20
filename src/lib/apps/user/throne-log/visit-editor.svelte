@@ -1,13 +1,14 @@
 <script lang="ts">
   import { Button, Input, Textarea } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
-  import { CheckCircle, Trash } from "phosphor-svelte";
+  import { CheckCircle, Timer, Trash } from "phosphor-svelte";
   import { LOCATION_ICONS, LOCATION_LABELS, RATING_ICONS } from "./icons";
   import { BRISTOL_TYPES, format_duration, from_datetime_local, PLACES, RATINGS, to_datetime_local, visit_error, type VisitDraft } from "./log";
 
   interface Props {
     draft: VisitDraft;
-    mode: "new" | "saved" | "edit";
+    mode: "new" | "saved" | "edit" | "overlong";
+    ran?: number;
     profile_name: string;
     now: number;
     onsave: () => void;
@@ -15,12 +16,13 @@
     oncancel: () => void;
   }
 
-  let { draft = $bindable(), mode, profile_name, now, onsave, ondelete, oncancel }: Props = $props();
+  let { draft = $bindable(), mode, ran = 0, profile_name, now, onsave, ondelete, oncancel }: Props = $props();
 
   let tried = $state(false);
-  const error = $derived(visit_error(draft, now));
-  const minutes = $derived(Math.floor(draft.duration / 60_000));
-  const seconds = $derived(Math.round((draft.duration % 60_000) / 1000));
+  const error = $derived(mode === "overlong" && draft.duration === 0 ? "Enter how long it was." : visit_error(draft, now));
+  const total_seconds = $derived(Math.round(draft.duration / 1000));
+  const minutes = $derived(Math.floor(total_seconds / 60));
+  const seconds = $derived(total_seconds % 60);
   const bristol_label = $derived(draft.bristol ? BRISTOL_TYPES[draft.bristol - 1].label : "Not set");
 
   function set_duration(next_minutes: number, next_seconds: number) {
@@ -48,6 +50,14 @@
           <p class="text-ui text-foreground/80">Add details if you like. Everything below is optional.</p>
         </div>
       </div>
+    {:else if mode === "overlong"}
+      <div class="flex items-start gap-3 rounded-xl bg-warning/10 p-3">
+        <Timer weight="fill" class="mt-0.5 size-5 shrink-0 text-warning" />
+        <div class="grid gap-0.5">
+          <h2 class="text-sm font-semibold">The timer ran {format_duration(ran)}. How long was it?</h2>
+          <p class="text-ui text-foreground/80">Enter the duration and Save to end the timer. Cancel leaves it running.</p>
+        </div>
+      </div>
     {:else}
       <div class="grid gap-0.5">
         <h2 class="text-lg font-semibold">{mode === "new" ? "Add past visit" : "Edit visit"}</h2>
@@ -69,7 +79,7 @@
       <fieldset class="grid gap-1.5">
         <legend class={cn(overline, "mb-1.5")}>Duration</legend>
         <div class="flex items-center gap-1.5">
-          <Input type="number" min={0} max={240} inputmode="numeric" class="w-16 font-mono" aria-label="Minutes" value={minutes} oninput={(event) => set_duration(event.currentTarget.valueAsNumber, seconds)} />
+          <Input type="number" min={0} max={240} inputmode="numeric" class="w-16 font-mono" aria-label="Minutes" autofocus={mode === "overlong"} value={minutes} oninput={(event) => set_duration(event.currentTarget.valueAsNumber, seconds)} />
           <span class="text-ui text-foreground/65">min</span>
           <Input type="number" min={0} max={59} inputmode="numeric" class="w-16 font-mono" aria-label="Seconds" value={seconds} oninput={(event) => set_duration(minutes, event.currentTarget.valueAsNumber)} />
           <span class="text-ui text-foreground/65">s</span>
@@ -141,7 +151,7 @@
     {/if}
 
     <div class="flex flex-wrap items-center gap-2">
-      {#if mode !== "new"}
+      {#if mode === "saved" || mode === "edit"}
         <Button variant="quiet" onclick={ondelete}><Trash />Delete</Button>
       {/if}
       <span class="flex-1"></span>

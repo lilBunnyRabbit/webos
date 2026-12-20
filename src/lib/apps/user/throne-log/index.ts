@@ -3,7 +3,7 @@ import { define_app } from "$lib/core/api";
 import { AppCategory } from "$lib/core/api/services/apps/type";
 import AppIcon from "./icon.svelte";
 
-export const THRONE_LOG_PROPS = z.object({ profile: z.string().optional() });
+export const THRONE_LOG_PROPS = z.object({ profile: z.string().optional(), finish: z.boolean().optional() });
 
 export default define_app({
   id: "throne-log",

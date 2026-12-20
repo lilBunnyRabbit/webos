@@ -9,6 +9,7 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+export const MAX_DURATION = 4 * HOUR;
 
 export const ProfileColor = {
   PRIMARY: "primary",
@@ -125,7 +126,7 @@ export function running_of(file: LogFile, profile: string): Running | null {
 }
 
 export function start_timer(file: LogFile, profile: string, now: number): LogFile {
-  if (running_of(file, profile) || !file.profiles.some((p) => p.id === profile)) return file;
+  if (running_of(file, profile) || !has_profile(file, profile)) return file;
   return { ...file, running: [...file.running, { profile, start: now }] };
 }
 
@@ -133,9 +134,18 @@ export function cancel_timer(file: LogFile, profile: string): LogFile {
   return { ...file, running: file.running.filter((timer) => timer.profile !== profile) };
 }
 
+export function has_profile(file: LogFile, profile: string): boolean {
+  return file.profiles.some((p) => p.id === profile);
+}
+
+// A timer left running for hours was forgotten, not a visit: saving it would store a duration no form can save again.
+export function is_overlong(timer: Running, now: number): boolean {
+  return now - timer.start > MAX_DURATION;
+}
+
 export function stop_timer(file: LogFile, profile: string, now: number, id: string): { file: LogFile; visit: Visit | null } {
   const timer = running_of(file, profile);
-  if (!timer) return { file, visit: null };
+  if (!timer || is_overlong(timer, now)) return { file, visit: null };
   const visit: Visit = { id, profile, start: timer.start, duration: Math.max(0, now - timer.start), bristol: null, rating: null, location: null, note: "" };
   return { file: { ...cancel_timer(file, profile), visits: insert_sorted(file.visits, visit) }, visit };
 }
@@ -152,7 +162,13 @@ export function clean_visit(draft: VisitDraft): VisitDraft {
 }
 
 export function add_visit(file: LogFile, profile: string, draft: VisitDraft, id: string): LogFile {
+  if (!has_profile(file, profile)) return file;
   return { ...file, visits: insert_sorted(file.visits, { id, profile, ...clean_visit(draft) }) };
+}
+
+export function finish_timer(file: LogFile, profile: string, draft: VisitDraft, id: string): LogFile {
+  if (!has_profile(file, profile)) return file;
+  return add_visit(cancel_timer(file, profile), profile, draft, id);
 }
 
 export function update_visit(file: LogFile, id: string, draft: VisitDraft): LogFile {
@@ -175,7 +191,7 @@ export function visit_error(draft: VisitDraft, now: number): string | null {
   if (!Number.isFinite(draft.start)) return "Pick when it started.";
   if (draft.start > now) return "That's in the future.";
   if (!Number.isFinite(draft.duration) || draft.duration < 0) return "The duration can't be negative.";
-  if (draft.duration > 4 * HOUR) return "That's over four hours. Check the duration.";
+  if (draft.duration > MAX_DURATION) return "That's over four hours. Check the duration.";
   return null;
 }
 

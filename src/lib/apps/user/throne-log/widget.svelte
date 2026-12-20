@@ -6,7 +6,7 @@
   import { Ticker } from "$lib/core/utils/ticker.svelte";
   import { Play, Stop } from "phosphor-svelte";
   import { INK, TINT } from "./colors";
-  import { APP_ID, clock_time, EMPTY_FILE, format_clock, LOG_FILE, LogFileSchema, running_of, start_timer, stats_of, stop_timer, visits_of } from "./log";
+  import { APP_ID, clock_time, EMPTY_FILE, format_clock, LOG_FILE, LogFileSchema, is_overlong, running_of, start_timer, stats_of, stop_timer, visits_of } from "./log";
 
   let { props, size }: WidgetProps = $props();
 
@@ -30,6 +30,10 @@
   function toggle() {
     if (!profile || !file.ready) return;
     const now = Date.now();
+    if (running && is_overlong(running, now)) {
+      apps.launch(APP_ID, { profile: profile.id, finish: true });
+      return;
+    }
     file.value = running ? stop_timer(file.value, profile.id, now, crypto.randomUUID()).file : start_timer(file.value, profile.id, now);
   }
 

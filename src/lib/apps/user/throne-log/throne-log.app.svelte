@@ -12,6 +12,9 @@
   import {
     add_profile,
     add_visit,
+    finish_timer,
+    has_profile,
+    is_overlong,
     cancel_timer,
     EMPTY_FILE,
     LOG_FILE,
@@ -45,15 +48,17 @@
     kind: "visit";
     id: string | null;
     profile: string;
-    mode: "new" | "saved" | "edit";
+    mode: "new" | "saved" | "edit" | "overlong";
+    ran: number;
     draft: VisitDraft;
   }
 
   type Editing = ProfileEditing | VisitEditing;
 
   const ALL = "all";
+  const EMPTY_DRAFT: VisitDraft = { start: 0, duration: 0, bristol: null, rating: null, location: null, note: "" };
 
-  const { profile: initial_profile }: { profile?: string } = $props();
+  const { profile: initial_profile, finish }: { profile?: string; finish?: boolean } = $props();
 
   const { app_id, window: win, storage } = get_app_context();
   const notifications = $derived(kernel.service<NotificationsService>("notifications"));
@@ -86,10 +91,18 @@
   }
 
   function stop(profile: Profile) {
-    const { file: next, visit } = stop_timer(file.value, profile.id, Date.now(), crypto.randomUUID());
+    const now = Date.now();
+    const timer = running_of(file.value, profile.id);
+    if (!timer) return;
+    if (is_overlong(timer, now)) {
+      selected_id.value = profile.id;
+      editing = { kind: "visit", id: null, profile: profile.id, mode: "overlong", ran: now - timer.start, draft: { ...EMPTY_DRAFT, start: timer.start, duration: 0 } };
+      return;
+    }
+    const { file: next, visit } = stop_timer(file.value, profile.id, now, crypto.randomUUID());
     if (!visit) return;
     file.value = next;
-    if (!comparing) editing = { kind: "visit", id: visit.id, profile: profile.id, mode: "saved", draft: draft_of(visit) };
+    if (!comparing) editing = { kind: "visit", id: visit.id, profile: profile.id, mode: "saved", ran: 0, draft: draft_of(visit) };
     else notifications.notify(app_id, { type: NotificationType.INFO, title: `Saved for ${profile.name}`, message: "Open the profile to add details." });
   }
 
@@ -110,13 +123,29 @@
 
   function add_past(profile: Profile) {
     const now = Date.now();
-    editing = { kind: "visit", id: null, profile: profile.id, mode: "new", draft: { start: now - 10 * 60_000, duration: 5 * 60_000, bristol: null, rating: null, location: null, note: "" } };
+    editing = { kind: "visit", id: null, profile: profile.id, mode: "new", ran: 0, draft: { ...EMPTY_DRAFT, start: now - 10 * 60_000, duration: 5 * 60_000 } };
   }
 
   function save_visit(edit: VisitEditing) {
-    file.value = edit.id ? update_visit(file.value, edit.id, edit.draft) : add_visit(file.value, edit.profile, edit.draft, crypto.randomUUID());
+    if (!edit.id && !has_profile(file.value, edit.profile)) {
+      notifications.notify(app_id, { type: NotificationType.ERROR, title: "Couldn't save the visit", message: "Its profile was deleted." });
+      editing = null;
+      return;
+    }
+    const id = crypto.randomUUID();
+    if (edit.id) file.value = update_visit(file.value, edit.id, edit.draft);
+    else if (edit.mode === "overlong") file.value = finish_timer(file.value, edit.profile, edit.draft, id);
+    else file.value = add_visit(file.value, edit.profile, edit.draft, id);
     editing = null;
   }
+
+  let finish_handled = false;
+  $effect(() => {
+    if (!file.ready || finish_handled) return;
+    finish_handled = true;
+    const profile = untrack(() => (finish && initial_profile ? profiles.find((p) => p.id === initial_profile) : undefined));
+    if (profile) untrack(() => stop(profile));
+  });
 
   async function delete_visit(edit: VisitEditing) {
     if (!edit.id) return;
@@ -281,6 +310,7 @@
         <VisitEditor
           bind:draft={edit.draft}
           mode={edit.mode}
+          ran={edit.ran}
           profile_name={profiles.find((p) => p.id === edit.profile)?.name ?? ""}
           now={clock.now}
           onsave={() => save_visit(edit)}
@@ -310,7 +340,7 @@
           onstop={() => stop(profile)}
           oncancel={() => cancel(profile)}
           onadd={() => add_past(profile)}
-          onedit={(visit) => (editing = { kind: "visit", id: visit.id, profile: profile.id, mode: "edit", draft: draft_of(visit) })}
+          onedit={(visit) => (editing = { kind: "visit", id: visit.id, profile: profile.id, mode: "edit", ran: 0, draft: draft_of(visit) })}
         />
       {/if}
     </div>

@@ -4,6 +4,7 @@ import {
   add_visit,
   bristol_counts,
   EMPTY_FILE,
+  finish_timer,
   format_clock,
   format_duration,
   next_color,
@@ -57,8 +58,17 @@ describe("timer", () => {
     expect(stop_timer(stopped, "ana", at(1, 8), "x").visit).toBeNull();
   });
 
-  test("a timer only starts for a profile that exists", () => {
+  test("a timer only starts, and a visit is only added, for a profile that exists", () => {
     expect(start_timer(EMPTY_FILE, "ghost", at(1, 7))).toBe(EMPTY_FILE);
+    expect(add_visit(EMPTY_FILE, "ghost", draft(at(1, 7), 3), "v")).toBe(EMPTY_FILE);
+  });
+
+  test("a timer left over four hours isn't saved by Stop; finishing it stores the given duration and ends it", () => {
+    const file = start_timer(with_profile, "ana", at(1, 7));
+    expect(stop_timer(file, "ana", at(1, 11, 1), "x")).toEqual({ file, visit: null });
+    const done = finish_timer(file, "ana", draft(at(1, 7), 6), "v");
+    expect(done.running).toEqual([]);
+    expect(done.visits).toMatchObject([{ id: "v", start: at(1, 7), duration: 6 * 60_000 }]);
   });
 });
 
