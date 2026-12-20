@@ -25,6 +25,7 @@ Both are forms over one JSON file, like Work Hours (`src/lib/apps/user/work-hour
 - **Shell:** no commands (owner's call).
 - **Widget:** totals for owed to you and you owe, plus the top balances.
 - **Data:** `storage.file()` in `/var/lib/apps/iou/`, a versioned JSON (`version`, `currency`, `people`, `entries`).
+- **Built (2026-12-20):** `ledger.json`. Every entry stores its own currency (the form starts with the usual one), so changing the usual currency later never relabels old entries. Amounts are kept in the currency's major unit and summed in minor units (cents), so balances add up exactly. Settle up confirms first and adds one entry per currency that isn't square, dated today, "Settled up". The overview groups people into owe you, you owe and square, ordered by the size of the first balance (the usual currency's when there is one). Add to desktop toggle in the toolbar, like Work Hours.
 
 ### Both
 - Desktop and mobile, container queries, UI kit only.
