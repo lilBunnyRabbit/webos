@@ -1,0 +1,42 @@
+# Throne Log and IOU
+**Date:** 2026-12-20
+**Participants:** owner, Claude
+
+## Context
+Owner: "poop tracker: track duration, count, etc and provide dashboard - tracking for multiple "profiles"" and "loan tracker: simply if i get money from someone for something, or i lend it, etc to have an overview of what i gave and what i got from a person".
+
+Both are forms over one JSON file, like Work Hours (`src/lib/apps/user/work-hours/`, `storage.file()` at `work-hours.app.svelte:51`) and Time Since (`src/lib/apps/user/time-since/`). No new format, algorithm or dependency, so no ADR and no `docs/apps/` page.
+
+## Decisions
+
+### Throne Log (`throne-log`)
+- **Logging:** live timer per profile (Start, Stop saves the visit) plus "Add past visit" with time and duration by hand. Every visit can be edited or deleted. A running timer is saved in the data file, so it survives a reload and shows in every window. Rejected: manual only (duration is a guess), one-tap count (no duration).
+- **Fields per visit:** start time, duration, then all optional: Bristol type 1–7, note, rating 1–5, location tag (home, work, elsewhere). Optional fields never block saving; Stop saves at once and the details can be filled in after.
+- **Profiles:** people or pets, each with a name, emoji and colour. Add, rename, recolour, delete (with confirm).
+- **Dashboard:** per profile: count today, week and month, average duration, visits per day chart, time-of-day spread, Bristol distribution, streak, last visit. An "All" view overlays the profiles on one chart to compare them. Charts are hand-drawn SVG with no dependency.
+- **Shell:** no commands (owner's call).
+- **Widget:** Start/Stop for the current profile and today's count.
+- **Data:** `storage.file()` in `/var/lib/apps/throne-log/`, a versioned JSON (`version`, `profiles`, `visits`, `running`).
+
+### IOU (`iou`)
+- **Model:** person ledger. Each person has entries: date, amount, direction (I gave or I got), what it was for, note. A person's balance is the running sum ("Ana owes you 35 €"). A repayment is an entry in the other direction. "Settle up" adds the balancing entry. Rejected: loans with repayments (more taps per entry), ledger with an optional link (complexity with no clear need yet).
+- **Overview:** people sorted by balance, totals for owed to you and you owe.
+- **Currency:** a default currency set in the app (EUR at first), plus an optional currency per entry. Balances are kept per currency and never converted (no live rates, no network).
+- **Shell:** no commands (owner's call).
+- **Widget:** totals for owed to you and you owe, plus the top balances.
+- **Data:** `storage.file()` in `/var/lib/apps/iou/`, a versioned JSON (`version`, `currency`, `people`, `entries`).
+
+### Both
+- Desktop and mobile, container queries, UI kit only.
+- Owner's own request: no extra credit.
+
+## Key takeaways
+- Two small productivity apps on the existing tracker pattern; no OS change.
+
+## Action items
+- Build Throne Log and IOU in parallel (independent files; only `changelog.ts` and `package.json` overlap, resolved at merge).
+- Ship both in one minor release.
+
+## Next session topics
+- Throne Log: export or share with a doctor? Reminders through the scheduler?
+- IOU: lent objects with no amount, linking a repayment to a loan, shell commands if wanted.
