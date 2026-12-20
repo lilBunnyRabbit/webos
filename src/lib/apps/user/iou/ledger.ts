@@ -138,14 +138,31 @@ export function let_offs_of(entries: Entry[], loan: string): Entry[] {
   return entries.filter((entry) => is_let_off(entry) && entry.covers === loan);
 }
 
-export function let_off_minor(entries: Entry[], loan: Entry, except?: string): number {
-  return let_offs_of(entries, loan.id)
-    .filter((entry) => entry.id !== except)
-    .reduce((sum, entry) => sum + to_minor(entry.amount, loan.currency), 0);
+/** Rounded one by one, the way balances add them up. */
+export function minor_sum(amounts: number[], currency: string): number {
+  return amounts.reduce((sum, amount) => sum + to_minor(amount, currency), 0);
 }
 
+export function let_off_minor(entries: Entry[], loan: Entry, except?: string): number {
+  return minor_sum(
+    let_offs_of(entries, loan.id)
+      .filter((entry) => entry.id !== except)
+      .map((entry) => entry.amount),
+    loan.currency
+  );
+}
+
+/**
+ * The most a let-off on `loan` can be, in minor units: what's left of the loan after its other let-offs, and never more
+ * than the person still owes that way in that currency, so a let-off can't flip a balance.
+ */
 export function let_off_room(entries: Entry[], loan: Entry, except?: string): number {
-  return Math.max(0, to_minor(loan.amount, loan.currency) - let_off_minor(entries, loan, except));
+  const left = to_minor(loan.amount, loan.currency) - let_off_minor(entries, loan, except);
+  const balance = entries
+    .filter((entry) => entry.person === loan.person && entry.currency === loan.currency && entry.id !== except)
+    .reduce((sum, entry) => sum + signed_minor(entry), 0);
+  const owed = loan.direction === Direction.GAVE ? balance : -balance;
+  return Math.max(0, Math.min(left, owed));
 }
 
 export interface LetOffTotals {

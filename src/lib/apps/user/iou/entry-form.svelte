@@ -24,24 +24,24 @@
   import { Button, Input, Segmented, Select } from "$lib/core/components/ui";
   import { ArrowDownLeft, ArrowUpRight } from "phosphor-svelte";
   import { untrack } from "svelte";
-  import { Direction as Directions, amount_error, format_money, parse_amount, to_minor } from "./ledger";
+  import { Direction as Directions, amount_error, format_money, minor_sum, parse_amount, to_minor } from "./ledger";
 
   interface Props {
     initial: EntryDraft;
     name: string;
     currencies: { value: string; label: string }[];
     submit_label: string;
-    let_off?: number;
+    let_offs?: number[];
     onsubmit: (values: EntryValues) => void;
     oncancel?: () => void;
   }
 
-  let { initial, name, currencies, submit_label, let_off = 0, onsubmit, oncancel }: Props = $props();
+  let { initial, name, currencies, submit_label, let_offs = [], onsubmit, oncancel }: Props = $props();
 
   let draft = $state<EntryDraft>(untrack(() => ({ ...initial })));
   let tried = $state(false);
   const amount = $derived(parse_amount(draft.amount, draft.currency));
-  const let_off_minor = $derived(to_minor(let_off, draft.currency));
+  const let_off_minor = $derived(minor_sum(let_offs, draft.currency));
   const error = $derived.by(() => {
     const typed = amount_error(draft.amount, draft.currency);
     if (typed) return typed;

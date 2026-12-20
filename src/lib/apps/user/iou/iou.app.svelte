@@ -396,7 +396,7 @@
                                 name={person.name}
                                 currencies={short_currencies}
                                 submit_label="Save"
-                                let_off={from_minor(covered, loan.currency)}
+                                let_offs={let_offs_of(file.value.entries, loan.id).map((item) => item.amount)}
                                 onsubmit={(values) => save(loan, values)}
                                 oncancel={() => (editing = null)}
                               />
@@ -446,8 +446,8 @@
                                 </span>
                               </span>
                               <span class="flex shrink-0">
-                                {#if loan}
-                                  <IconButton label={room === 0 ? "All of it is let off" : "Let off part…"} size="sm" disabled={room === 0} onclick={() => ((letting_off = entry.id), (editing = null))}><HandHeart /></IconButton>
+                                {#if room > 0}
+                                  <IconButton label="Let off part…" size="sm" onclick={() => ((letting_off = entry.id), (editing = null))}><HandHeart /></IconButton>
                                 {:else}
                                   <span class="w-7 pointer-coarse:w-9" aria-hidden="true"></span>
                                 {/if}
@@ -455,7 +455,7 @@
                                 <IconButton label="Delete entry" size="sm" onclick={() => delete_entry(entry)}><Trash /></IconButton>
                               </span>
                             </div>
-                            {#if letting_off === entry.id && loan}
+                            {#if letting_off === entry.id && loan && room > 0}
                               <div class="mt-1 rounded-lg bg-background-light p-3 ring-1 ring-foreground/8">
                                 <LetOffForm
                                   title={entry.direction === Direction.GAVE ? `Let ${person.name} off part of ${loan_label(loan)}` : `${person.name} lets you off part of ${loan_label(loan)}`}

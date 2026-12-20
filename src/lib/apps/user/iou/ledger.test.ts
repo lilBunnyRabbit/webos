@@ -12,6 +12,7 @@ import {
   let_off,
   let_off_room,
   let_off_totals,
+  minor_sum,
   parse_amount,
   remove_entry,
   remove_person,
@@ -177,6 +178,25 @@ describe("let off", () => {
     const edited = update_entry(file, { ...loan, direction: Direction.GOT, currency: "GBP" });
     expect(edited.entries.find((item) => item.id === "f1")).toMatchObject({ direction: Direction.FORGIVEN, currency: "GBP" });
     expect(edited.entries.find((item) => item.id === "f2")).toMatchObject({ direction: Direction.FORGIVEN, currency: "USD" });
+  });
+
+  test("never more than they still owe, so a let-off can't flip a balance", () => {
+    const repaid = ledger(loan, entry("ana", 100, Direction.GOT, { purpose: "Settled up" }));
+    expect(let_off_room(repaid.entries, loan)).toBe(0);
+    expect(off(repaid, "loan", 1, "f1")).toBe(repaid);
+    const partly = ledger(loan, entry("ana", 70, Direction.GOT));
+    expect(let_off_room(partly.entries, loan)).toBe(3000);
+    const full = off(partly, "loan", 30, "f1");
+    expect(balances_of(full.entries, "EUR")).toEqual([]);
+    expect(let_off_room(full.entries, loan)).toBe(0);
+    expect(let_off_room(full.entries, loan, "f1")).toBe(3000);
+    const big = entry("ana", 150, Direction.GOT);
+    expect(let_off_room(ledger(loan, big).entries, big)).toBe(5000);
+  });
+
+  test("let-offs add up rounded one by one, the way a new currency counts them", () => {
+    expect(minor_sum([10.5, 10.5], "JPY")).toBe(22);
+    expect(minor_sum([10.5, 10.5], "EUR")).toBe(2100);
   });
 
   test("a ledger with let-offs still parses as version 1", () => {

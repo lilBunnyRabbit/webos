@@ -13,7 +13,7 @@
 ## Let off part of a loan
 
 - When you tell someone they don't have to pay all of it back, tap the hand on what you gave and enter how much you let them off. On what you got, it notes how much they let you off.
-- It counts toward the balance like a repayment, but no money changed hands. It starts with what's still open on that loan and can't add up to more than the loan.
+- It counts toward the balance like a repayment, but no money changed hands. It starts with what's still open on that loan: never more than the rest of the loan, nor more than they still owe you (or you owe them), so it can't turn the balance around. Once a loan is repaid or settled, the hand goes away.
 - The loan shows how much of it was let off, and the person's page adds up what you let them off and what they let you off.
 - Deleting a loan deletes what was let off on it too, after you confirm.
 
