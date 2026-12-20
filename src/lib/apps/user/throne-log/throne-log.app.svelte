@@ -252,7 +252,7 @@
 
 <div class="@container grid h-full grid-rows-[auto_1fr_auto]">
   <Toolbar class="flex-nowrap">
-    <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Profiles">
+    <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]" role="group" aria-label="Profiles">
       {#if profiles.length > 1}
         <Button variant="quiet" size="sm" pressed={comparing} onclick={() => ((selected_id.value = ALL), (editing = null))}><UsersThree />All</Button>
       {/if}
