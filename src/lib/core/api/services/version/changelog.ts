@@ -5,6 +5,18 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.22.0",
+    date: "2026-12-20",
+    title: "Let off part of a loan",
+    changes: [
+      {
+        kind: NEW,
+        apps: ["iou"],
+        text: "IOU can let someone off part of a loan, or note that they let you off part of yours: the rest of the balance stays, and the loan shows how much was let off.",
+      },
+    ],
+  },
+  {
     version: "4.21.0",
     date: "2026-12-20",
     title: "Throne Log and IOU",

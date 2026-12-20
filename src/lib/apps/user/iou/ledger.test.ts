@@ -9,11 +9,16 @@ import {
   amount_error,
   balances_of,
   ledger_rows,
+  let_off,
+  let_off_room,
+  let_off_totals,
   parse_amount,
+  remove_entry,
   remove_person,
   settle_up,
   summarize,
   totals_of,
+  update_entry,
   type Entry,
   type LedgerFile,
 } from "./ledger";
@@ -123,6 +128,59 @@ describe("settle up", () => {
     ]);
     expect(summarize(settled).find((summary) => summary.person.id === "ana")?.balances).toEqual([]);
     expect(totals_of(settled).owed_to_you).toEqual([{ currency: "EUR", minor: 900 }]);
+  });
+});
+
+describe("let off", () => {
+  const loan = entry("ana", 100, Direction.GAVE, { id: "loan" });
+  const borrowed = entry("ana", 40, Direction.GOT, { id: "borrowed", currency: "USD" });
+  const base = ledger(loan, borrowed);
+  const off = (file: LedgerFile, id: string, amount: number, key: string) => let_off(file, id, amount, "", "2026-12-20", 50, key);
+
+  test("counts toward zero like a repayment, both ways, in the loan's currency", () => {
+    const file = off(off(base, "loan", 30, "f1"), "borrowed", 10, "f2");
+    const added = file.entries.slice(base.entries.length);
+    expect(added.map((item) => [item.direction, item.currency, item.covers])).toEqual([
+      [Direction.FORGAVE, "EUR", "loan"],
+      [Direction.FORGIVEN, "USD", "borrowed"],
+    ]);
+    expect(balances_of(file.entries, "EUR")).toEqual([
+      { currency: "EUR", minor: 7000 },
+      { currency: "USD", minor: -3000 },
+    ]);
+    expect(let_off_totals(file.entries, "EUR")).toEqual({ given: [{ currency: "EUR", minor: 3000 }], received: [{ currency: "USD", minor: 1000 }] });
+  });
+
+  test("never more than the loan's amount, only on a loan", () => {
+    const file = off(base, "loan", 60, "f1");
+    expect(let_off_room(file.entries, loan)).toBe(4000);
+    expect(off(file, "loan", 40.01, "f2")).toBe(file);
+    expect(off(file, "f1", 1, "f3")).toBe(file);
+    const full = off(file, "loan", 40, "f2");
+    expect(let_off_room(full.entries, loan)).toBe(0);
+    expect(let_off_room(full.entries, loan, "f1")).toBe(6000);
+  });
+
+  test("settle up and the overview treat let-offs like repayments", () => {
+    const file = off(ledger(loan), "loan", 100, "f1");
+    expect(summarize(file)[0].standing).toBe(Standing.SETTLED);
+    const partly = off(ledger(loan), "loan", 25, "f1");
+    expect(totals_of(partly).owed_to_you).toEqual([{ currency: "EUR", minor: 7500 }]);
+    const settled = settle_up(partly, "ana", "2026-12-20", 99, () => "s1");
+    expect(settled.entries.at(-1)?.amount).toBe(75);
+    expect(balances_of(settled.entries, "EUR")).toEqual([]);
+  });
+
+  test("deleting a loan deletes its let-offs; editing it carries currency and direction over", () => {
+    const file = off(off(base, "loan", 10, "f1"), "borrowed", 5, "f2");
+    expect(remove_entry(file, "loan").entries.map((item) => item.id)).toEqual(["borrowed", "f2"]);
+    const edited = update_entry(file, { ...loan, direction: Direction.GOT, currency: "GBP" });
+    expect(edited.entries.find((item) => item.id === "f1")).toMatchObject({ direction: Direction.FORGIVEN, currency: "GBP" });
+    expect(edited.entries.find((item) => item.id === "f2")).toMatchObject({ direction: Direction.FORGIVEN, currency: "USD" });
+  });
+
+  test("a ledger with let-offs still parses as version 1", () => {
+    expect(LedgerFileSchema.safeParse(off(base, "loan", 10, "f1")).success).toBe(true);
   });
 });
 

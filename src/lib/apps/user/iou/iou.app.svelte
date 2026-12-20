@@ -5,10 +5,11 @@
   import { cn, format_date } from "$lib/core/utils";
   import { day_key } from "$lib/core/utils/date";
   import { long_press } from "$lib/core/utils/long-press";
-  import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Handshake, PencilSimple, Plus, Sticker, Trash, UsersThree, Warning } from "phosphor-svelte";
+  import { ArrowDownLeft, ArrowLeft, ArrowUpRight, HandHeart, Handshake, PencilSimple, Plus, Sticker, Trash, UsersThree, Warning } from "phosphor-svelte";
   import { untrack } from "svelte";
   import { z } from "zod";
   import EntryForm, { type EntryDraft, type EntryValues } from "./entry-form.svelte";
+  import LetOffForm from "./let-off-form.svelte";
   import {
     Direction,
     EMPTY_FILE,
@@ -23,7 +24,14 @@
     currency_name,
     entries_of,
     format_money,
+    from_minor,
+    is_loan,
     ledger_rows,
+    let_off,
+    let_off_minor,
+    let_off_room,
+    let_off_totals,
+    let_offs_of,
     name_taken,
     remove_entry,
     remove_person,
@@ -37,6 +45,7 @@
     update_entry,
     type Balance,
     type Entry,
+    type LoanDirection,
     type LedgerFile,
     type Person,
   } from "./ledger";
@@ -55,6 +64,7 @@
   const selected_entries = $derived(selected ? entries_of(file.value, selected.id) : []);
   const selected_balances = $derived(balances_of(selected_entries, file.value.currency));
   const rows = $derived(ledger_rows(selected_entries));
+  const selected_let_offs = $derived(let_off_totals(selected_entries, file.value.currency));
 
   const codes = $derived(currency_codes([file.value.currency, ...file.value.entries.map((entry) => entry.currency)]));
   const named_currencies = $derived(codes.map((code) => ({ value: code, label: `${code} · ${currency_name(code)}` })));
@@ -128,6 +138,7 @@
 
   let add_key = $state(0);
   let editing = $state<string | null>(null);
+  let letting_off = $state<string | null>(null);
 
   function add(person: Person, values: EntryValues) {
     change((current) => add_entry(current, { id: crypto.randomUUID(), person: person.id, created_at: Date.now(), ...values }));
@@ -139,20 +150,46 @@
     editing = null;
   }
 
+  function add_let_off(loan: Entry, values: { amount: number; note: string }) {
+    change((current) => let_off(current, loan.id, values.amount, values.note, day_key(), Date.now(), crypto.randomUUID()));
+    letting_off = null;
+  }
+
+  function save_let_off(entry: Entry, values: { amount: number; note: string }) {
+    change((current) => update_entry(current, { ...entry, ...values }));
+    editing = null;
+  }
+
   async function delete_entry(entry: Entry) {
-    const ok = await win.confirm("Delete this entry?", {
-      detail: `${entry.direction === Direction.GAVE ? "You gave" : "You got"} ${money_of(entry)} on ${day_label(entry.date)}.`,
+    const let_offs = let_offs_of(file.value.entries, entry.id).length;
+    const what = `${verb(entry)} ${money_of(entry)} on ${day_label(entry.date)}.`;
+    const ok = await win.confirm(let_offs ? "Delete this entry and its let-offs?" : "Delete this entry?", {
+      detail: let_offs ? `${what} ${let_offs === 1 ? "The let-off on it is" : `The ${let_offs} let-offs on it are`} deleted too.` : what,
       confirm_label: "Delete",
       danger: true,
     });
     if (ok) change((current) => remove_entry(current, entry.id));
   }
 
+  function verb(entry: Entry): string {
+    if (entry.direction === Direction.GAVE) return "You gave";
+    if (entry.direction === Direction.GOT) return "You got";
+    return entry.direction === Direction.FORGAVE ? "You let off" : `${selected?.name ?? "They"} let you off`;
+  }
+
+  function loan_of(entry: Entry): Entry | undefined {
+    return entry.covers === undefined ? undefined : file.value.entries.find((item) => item.id === entry.covers);
+  }
+
+  function loan_label(loan: Entry): string {
+    return loan.purpose || `${loan.direction === Direction.GAVE ? "lent" : "borrowed"} ${money_of(loan)} on ${day_label(loan.date)}`;
+  }
+
   function money_of(entry: Entry): string {
     return format_money(signed_minor(entry), entry.currency);
   }
 
-  function draft_of(entry: Entry): EntryDraft {
+  function draft_of(entry: Entry & { direction: LoanDirection }): EntryDraft {
     return { direction: entry.direction, amount: amount_text(entry.amount, entry.currency), currency: entry.currency, date: entry.date, purpose: entry.purpose, note: entry.note };
   }
 
@@ -329,6 +366,12 @@
                     {:else}
                       <span class="font-mono text-3xl leading-tight font-medium text-foreground/45 tabular-nums @md:text-4xl">{format_money(0, file.value.currency)}</span>
                     {/if}
+                    {#each selected_let_offs.given as balance (balance.currency)}
+                      <span class="text-2xs text-foreground/65">You let off <span class="font-mono tabular-nums">{format_money(balance.minor, balance.currency)}</span></span>
+                    {/each}
+                    {#each selected_let_offs.received as balance (balance.currency)}
+                      <span class="text-2xs text-foreground/65">{person.name} let you off <span class="font-mono tabular-nums">{format_money(balance.minor, balance.currency)}</span></span>
+                    {/each}
                   </div>
 
                   <div class="grid gap-2 rounded-xl bg-background-light p-3 ring-1 ring-foreground/8">
@@ -341,46 +384,90 @@
                   {#if rows.length}
                     <ul class="grid gap-1">
                       {#each rows as { entry, after } (entry.id)}
+                        {@const loan = is_loan(entry) ? entry : null}
+                        {@const covered = loan ? let_off_minor(file.value.entries, loan) : 0}
+                        {@const room = loan ? let_off_room(file.value.entries, loan) : 0}
+                        {@const covers = loan ? undefined : loan_of(entry)}
                         <li class="rounded-lg">
-                          {#if editing === entry.id}
+                          {#if editing === entry.id && loan}
                             <div class="rounded-lg bg-background-light p-3 ring-1 ring-foreground/8">
                               <EntryForm
-                                initial={draft_of(entry)}
+                                initial={draft_of(loan)}
                                 name={person.name}
                                 currencies={short_currencies}
                                 submit_label="Save"
-                                onsubmit={(values) => save(entry, values)}
+                                let_off={from_minor(covered, loan.currency)}
+                                onsubmit={(values) => save(loan, values)}
+                                oncancel={() => (editing = null)}
+                              />
+                            </div>
+                          {:else if editing === entry.id}
+                            <div class="rounded-lg bg-background-light p-3 ring-1 ring-foreground/8">
+                              <LetOffForm
+                                title={covers ? `Let off on ${loan_label(covers)}` : "Let off"}
+                                currency={entry.currency}
+                                initial={{ amount: amount_text(entry.amount, entry.currency), note: entry.note }}
+                                room_minor={covers ? let_off_room(file.value.entries, covers, entry.id) : Infinity}
+                                submit_label="Save"
+                                onsubmit={(values) => save_let_off(entry, values)}
                                 oncancel={() => (editing = null)}
                               />
                             </div>
                           {:else}
-                            <div class="flex min-h-12 items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-foreground/6">
+                            <div class={cn("flex min-h-12 items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-foreground/6", !loan && "text-foreground/65")}>
                               <span
                                 class={cn(
                                   "grid size-7 shrink-0 place-items-center rounded-full",
-                                  entry.direction === Direction.GAVE ? "bg-primary/15 text-primary" : "bg-secondary/15 text-secondary"
+                                  entry.direction === Direction.GAVE ? "bg-primary/15 text-primary" : entry.direction === Direction.GOT ? "bg-secondary/15 text-secondary" : "bg-foreground/8 text-foreground/55"
                                 )}
-                                title={entry.direction === Direction.GAVE ? "You gave" : "You got"}
+                                title={verb(entry)}
                               >
-                                {#if entry.direction === Direction.GAVE}<ArrowUpRight class="size-3.5" weight="bold" />{:else}<ArrowDownLeft class="size-3.5" weight="bold" />{/if}
+                                {#if entry.direction === Direction.GAVE}<ArrowUpRight class="size-3.5" weight="bold" />{:else if entry.direction === Direction.GOT}<ArrowDownLeft class="size-3.5" weight="bold" />{:else}<HandHeart class="size-3.5" weight="bold" />{/if}
                               </span>
                               <span class="grid min-w-0 flex-1">
-                                <span class={cn("truncate text-ui", !entry.purpose && "text-foreground/45")}>{entry.purpose || (entry.direction === Direction.GAVE ? "You gave" : "You got")}</span>
-                                <span class="truncate text-2xs text-foreground/55">{day_label(entry.date)}{entry.note ? ` · ${entry.note}` : ""}</span>
+                                {#if loan}
+                                  <span class={cn("truncate text-ui", !entry.purpose && "text-foreground/45")}>{entry.purpose || verb(entry)}</span>
+                                  <span class="truncate text-2xs text-foreground/55">
+                                    {day_label(entry.date)}{covered ? ` · ${format_money(covered, entry.currency)} let off` : ""}{entry.note ? ` · ${entry.note}` : ""}
+                                  </span>
+                                {:else}
+                                  <span class="truncate text-ui">{verb(entry)}<span class="hidden @md:inline">{` ${money_of(entry)}`}</span></span>
+                                  <span class="truncate text-2xs text-foreground/55">
+                                    {day_label(entry.date)}{covers ? ` · on ${loan_label(covers)}` : ""}{entry.note ? ` · ${entry.note}` : ""}
+                                  </span>
+                                {/if}
                               </span>
                               <span class="grid shrink-0 justify-items-end">
-                                <span class="font-mono text-ui font-medium tabular-nums">
-                                  {entry.direction === Direction.GAVE ? "+" : "−"}{money_of(entry)}
+                                <span class={cn("font-mono text-ui tabular-nums", loan && "font-medium")}>
+                                  {signed_minor(entry) > 0 ? "+" : "−"}{money_of(entry)}
                                 </span>
                                 <span class="font-mono text-2xs text-foreground/55 tabular-nums" title="Balance after this entry">
                                   {after === 0 ? "square" : `${after > 0 ? "owes" : "you owe"} ${format_money(after, entry.currency)}`}
                                 </span>
                               </span>
                               <span class="flex shrink-0">
-                                <IconButton label="Edit entry" size="sm" onclick={() => (editing = entry.id)}><PencilSimple /></IconButton>
+                                {#if loan}
+                                  <IconButton label={room === 0 ? "All of it is let off" : "Let off part…"} size="sm" disabled={room === 0} onclick={() => ((letting_off = entry.id), (editing = null))}><HandHeart /></IconButton>
+                                {:else}
+                                  <span class="w-7 pointer-coarse:w-9" aria-hidden="true"></span>
+                                {/if}
+                                <IconButton label="Edit entry" size="sm" onclick={() => ((editing = entry.id), (letting_off = null))}><PencilSimple /></IconButton>
                                 <IconButton label="Delete entry" size="sm" onclick={() => delete_entry(entry)}><Trash /></IconButton>
                               </span>
                             </div>
+                            {#if letting_off === entry.id && loan}
+                              <div class="mt-1 rounded-lg bg-background-light p-3 ring-1 ring-foreground/8">
+                                <LetOffForm
+                                  title={entry.direction === Direction.GAVE ? `Let ${person.name} off part of ${loan_label(loan)}` : `${person.name} lets you off part of ${loan_label(loan)}`}
+                                  currency={entry.currency}
+                                  initial={{ amount: amount_text(from_minor(room, entry.currency), entry.currency), note: "" }}
+                                  room_minor={room}
+                                  submit_label="Let off"
+                                  onsubmit={(values) => add_let_off(loan, values)}
+                                  oncancel={() => (letting_off = null)}
+                                />
+                              </div>
+                            {/if}
                           {/if}
                         </li>
                       {/each}

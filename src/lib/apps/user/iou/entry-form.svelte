@@ -1,8 +1,8 @@
 <script lang="ts" module>
-  import type { Direction } from "./ledger";
+  import type { LoanDirection } from "./ledger";
 
   export interface EntryDraft {
-    direction: Direction;
+    direction: LoanDirection;
     amount: string;
     currency: string;
     date: string;
@@ -11,7 +11,7 @@
   }
 
   export interface EntryValues {
-    direction: Direction;
+    direction: LoanDirection;
     amount: number;
     currency: string;
     date: string;
@@ -24,23 +24,30 @@
   import { Button, Input, Segmented, Select } from "$lib/core/components/ui";
   import { ArrowDownLeft, ArrowUpRight } from "phosphor-svelte";
   import { untrack } from "svelte";
-  import { Direction as Directions, amount_error, parse_amount } from "./ledger";
+  import { Direction as Directions, amount_error, format_money, parse_amount, to_minor } from "./ledger";
 
   interface Props {
     initial: EntryDraft;
     name: string;
     currencies: { value: string; label: string }[];
     submit_label: string;
+    let_off?: number;
     onsubmit: (values: EntryValues) => void;
     oncancel?: () => void;
   }
 
-  let { initial, name, currencies, submit_label, onsubmit, oncancel }: Props = $props();
+  let { initial, name, currencies, submit_label, let_off = 0, onsubmit, oncancel }: Props = $props();
 
   let draft = $state<EntryDraft>(untrack(() => ({ ...initial })));
   let tried = $state(false);
   const amount = $derived(parse_amount(draft.amount, draft.currency));
-  const error = $derived(amount_error(draft.amount, draft.currency) ?? (!draft.date ? "Pick a date" : ""));
+  const let_off_minor = $derived(to_minor(let_off, draft.currency));
+  const error = $derived.by(() => {
+    const typed = amount_error(draft.amount, draft.currency);
+    if (typed) return typed;
+    if (amount !== null && to_minor(amount, draft.currency) < let_off_minor) return `At least ${format_money(let_off_minor, draft.currency)}, that much is let off`;
+    return !draft.date ? "Pick a date" : "";
+  });
 
   const directions = $derived([
     { value: Directions.GAVE, label: "I gave", icon: ArrowUpRight },

@@ -43,6 +43,7 @@ Owner: "ok i will cover that part of that loan and you don't have to fully give 
 
 ## Action items
 - [x] Build Throne Log (2026-12-20)
+- [x] Build IOU let off part of a loan (2026-12-20)
 - Build Throne Log and IOU in parallel (independent files; only `changelog.ts` and `package.json` overlap, resolved at merge).
 - Ship both in one minor release.
 
@@ -54,6 +55,14 @@ Calls the build made inside the decisions above:
 - **Stop.** In a profile, Stop saves and opens the details form with Skip; in All, Stop saves and toasts. A Cancel timer action discards a running visit, asking first after a minute. A timer that ran over four hours is never saved by Stop: the form opens on its start time, says how long the timer ran and asks for the real duration; Save stores the visit and ends the timer, Cancel leaves it running. The widget's Stop on such a timer opens the app on that form (`{ profile, finish: true }`), the All view switches to the profile and opens it.
 - **All view.** Visits per day is a 7-day average per profile: raw daily counts overlaid as lines were unreadable. Time of day stays raw counts. A table lists today, week, month, average and streak side by side.
 - **Limits.** A visit can't start in the future or last over four hours.
+
+## Revision 2026-12-20: IOU let off as built
+Calls the build made inside the let-off decisions:
+- **Row action.** A hand button on every `gave` / `got` row, beside Edit and Delete (no hover, so it works by touch). It opens an inline form under the row (amount, pre-filled with what's still open, and a note); the let-off is dated today. Disabled once the whole loan is let off.
+- **Row text.** The loan's subtitle reads "1 Dec 2026 · 30,00 € let off"; the amount column still shows the loan's full amount. A let-off row is muted, titled "You let off 30 €" or "Ana let you off 30 €", with "on Concert tickets" (or "on lent 100 € on 1 Dec") in its subtitle. Its sign follows the balance (a let-off on money you gave shows −).
+- **Edit.** Editing a let-off reopens the same small form, capped at the loan less its other let-offs. Editing a loan can't bring its amount below what's let off on it; a changed currency or direction carries over to its let-offs.
+- **Person view.** "You let off X" and "Ana let you off Y" under the balance, one line per currency, using the person's name rather than "They".
+- **Model.** `covers` is optional on every entry in the schema; `let_off()` refuses an amount over what's left or an entry that isn't a loan. A let-off whose loan is gone (deleted from another window meanwhile) stays as a plain repayment-like entry.
 
 ## Next session topics
 - Throne Log: export or share with a doctor? Reminders through the scheduler?

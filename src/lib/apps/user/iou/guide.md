@@ -10,6 +10,13 @@
 - Add the amount, the date, what it was for and a note if you like. Edit or delete an entry with the buttons on its row.
 - A repayment is just an entry the other way. Each row shows the balance after it.
 
+## Let off part of a loan
+
+- When you tell someone they don't have to pay all of it back, tap the hand on what you gave and enter how much you let them off. On what you got, it notes how much they let you off.
+- It counts toward the balance like a repayment, but no money changed hands. It starts with what's still open on that loan and can't add up to more than the loan.
+- The loan shows how much of it was let off, and the person's page adds up what you let them off and what they let you off.
+- Deleting a loan deletes what was let off on it too, after you confirm.
+
 ## Settle up
 
 **Settle up** adds the entry that brings the balance to zero, dated today, so the history stays complete.

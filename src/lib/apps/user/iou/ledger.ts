@@ -5,8 +5,11 @@ export const LEDGER_FILE = "ledger.json";
 export const DEFAULT_CURRENCY = "EUR";
 export const SETTLE_PURPOSE = "Settled up";
 
-export const Direction = { GAVE: "gave", GOT: "got" } as const;
+/** `forgave` (you let them off) and `forgiven` (they let you off) count toward zero like a repayment, but no money moves. */
+export const Direction = { GAVE: "gave", GOT: "got", FORGAVE: "forgave", FORGIVEN: "forgiven" } as const;
 export type Direction = (typeof Direction)[keyof typeof Direction];
+
+export type LoanDirection = typeof Direction.GAVE | typeof Direction.GOT;
 
 const CurrencySchema = z.string().regex(/^[A-Z]{3}$/);
 
@@ -24,6 +27,8 @@ export const EntrySchema = z.object({
   purpose: z.string(),
   note: z.string(),
   created_at: z.number(),
+  /** On a let-off: the id of the `gave` or `got` entry it lets off part of. */
+  covers: z.string().optional(),
 });
 export type Entry = z.infer<typeof EntrySchema>;
 
@@ -118,7 +123,45 @@ export function amount_text(amount: number, currency: string): string {
 
 export function signed_minor(entry: Entry): number {
   const minor = to_minor(entry.amount, entry.currency);
-  return entry.direction === Direction.GAVE ? minor : -minor;
+  return entry.direction === Direction.GAVE || entry.direction === Direction.FORGIVEN ? minor : -minor;
+}
+
+export function is_loan(entry: Entry): entry is Entry & { direction: LoanDirection } {
+  return entry.direction === Direction.GAVE || entry.direction === Direction.GOT;
+}
+
+export function is_let_off(entry: Entry): boolean {
+  return entry.direction === Direction.FORGAVE || entry.direction === Direction.FORGIVEN;
+}
+
+export function let_offs_of(entries: Entry[], loan: string): Entry[] {
+  return entries.filter((entry) => is_let_off(entry) && entry.covers === loan);
+}
+
+export function let_off_minor(entries: Entry[], loan: Entry, except?: string): number {
+  return let_offs_of(entries, loan.id)
+    .filter((entry) => entry.id !== except)
+    .reduce((sum, entry) => sum + to_minor(entry.amount, loan.currency), 0);
+}
+
+export function let_off_room(entries: Entry[], loan: Entry, except?: string): number {
+  return Math.max(0, to_minor(loan.amount, loan.currency) - let_off_minor(entries, loan, except));
+}
+
+export interface LetOffTotals {
+  given: Balance[];
+  received: Balance[];
+}
+
+export function let_off_totals(entries: Entry[], default_currency: string): LetOffTotals {
+  const given = new Map<string, number>();
+  const received = new Map<string, number>();
+  for (const entry of entries) {
+    if (!is_let_off(entry)) continue;
+    const into = entry.direction === Direction.FORGAVE ? given : received;
+    into.set(entry.currency, (into.get(entry.currency) ?? 0) + to_minor(entry.amount, entry.currency));
+  }
+  return { given: sums_list(given, default_currency), received: sums_list(received, default_currency) };
 }
 
 export function balances_of(entries: Entry[], default_currency: string): Balance[] {
@@ -180,6 +223,12 @@ export function summarize(file: LedgerFile): PersonSummary[] {
     });
 }
 
+function sums_list(sums: Map<string, number>, default_currency: string): Balance[] {
+  return [...sums]
+    .map(([currency, minor]) => ({ currency, minor }))
+    .sort((a, b) => Number(b.currency === default_currency) - Number(a.currency === default_currency) || a.currency.localeCompare(b.currency));
+}
+
 export interface Totals {
   owed_to_you: Balance[];
   you_owe: Balance[];
@@ -194,11 +243,7 @@ export function totals_of(file: LedgerFile): Totals {
       into.set(balance.currency, (into.get(balance.currency) ?? 0) + Math.abs(balance.minor));
     }
   }
-  const list = (sums: Map<string, number>) =>
-    [...sums]
-      .map(([currency, minor]) => ({ currency, minor }))
-      .sort((a, b) => Number(b.currency === file.currency) - Number(a.currency === file.currency) || a.currency.localeCompare(b.currency));
-  return { owed_to_you: list(owed), you_owe: list(owe) };
+  return { owed_to_you: sums_list(owed, file.currency), you_owe: sums_list(owe, file.currency) };
 }
 
 export interface LedgerRow {
@@ -241,11 +286,38 @@ export function add_entry(file: LedgerFile, entry: Entry): LedgerFile {
 }
 
 export function update_entry(file: LedgerFile, entry: Entry): LedgerFile {
-  return { ...file, entries: file.entries.map((current) => (current.id === entry.id ? entry : current)) };
+  const let_off = entry.direction === Direction.GAVE ? Direction.FORGAVE : Direction.FORGIVEN;
+  return {
+    ...file,
+    entries: file.entries.map((current) => {
+      if (current.id === entry.id) return entry;
+      if (is_loan(entry) && is_let_off(current) && current.covers === entry.id) return { ...current, currency: entry.currency, direction: let_off };
+      return current;
+    }),
+  };
 }
 
 export function remove_entry(file: LedgerFile, id: string): LedgerFile {
-  return { ...file, entries: file.entries.filter((entry) => entry.id !== id) };
+  return { ...file, entries: file.entries.filter((entry) => entry.id !== id && !(is_let_off(entry) && entry.covers === id)) };
+}
+
+/** Lets off `amount` of a `gave` or `got` entry; unchanged when it isn't a loan or the amount is over what's left. */
+export function let_off(file: LedgerFile, loan_id: string, amount: number, note: string, date: string, now: number, id: string): LedgerFile {
+  const loan = file.entries.find((entry) => entry.id === loan_id);
+  if (!loan || !is_loan(loan) || amount <= 0 || to_minor(amount, loan.currency) > let_off_room(file.entries, loan)) return file;
+  const entry: Entry = {
+    id,
+    person: loan.person,
+    date,
+    amount,
+    currency: loan.currency,
+    direction: loan.direction === Direction.GAVE ? Direction.FORGAVE : Direction.FORGIVEN,
+    purpose: "",
+    note: note.trim(),
+    created_at: now,
+    covers: loan.id,
+  };
+  return { ...file, entries: [...file.entries, entry] };
 }
 
 export function settle_up(file: LedgerFile, person: string, date: string, now: number, new_id: () => string): LedgerFile {
