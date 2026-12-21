@@ -1,0 +1,23 @@
+## Cars
+
+Add a car for each one you fill up, and switch between them in the bar at the top. The **⋯** button renames or deletes the open car, adds another and sets the currency.
+
+## Logging a fill
+
+- **Add fill** after you fill up: the odometer reading, the litres and whether you filled the tank to the brim.
+- The price is optional. Type the price per litre or the total you paid; the other is worked out from the litres.
+- The station is optional too. Stations you used before show up as you type.
+- The date starts at now; change it for a fill you forgot. The reading has to sit between the fills before and after it.
+- Click a fill in the list to change or delete it.
+
+## How the litres per 100 km work
+
+- Fill to the brim every time you can. Between two full tanks, the litres you put in at the second one (plus any partial fills in between) are what the car used for the kilometres in between.
+- Your first full tank only sets the starting point. The numbers start at the second.
+- A partial fill isn't lost: its litres count toward the next full tank.
+
+## Dashboard
+
+Each car shows its average litres per 100 km, the last three tanks, the last tank, the cost per 100 km, the distance, the fuel and the money spent; a line of litres per 100 km per tank with the average, spend per month and the price per litre over time.
+
+Your log is saved in a file shown in the status bar.
