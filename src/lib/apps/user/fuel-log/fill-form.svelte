@@ -26,7 +26,7 @@
     car_name: string;
     currency: string;
     stations: string[];
-    onsave: (values: FillValues) => void;
+    onsave: (values: FillValues) => string | null;
     ondelete: () => void;
     oncancel: () => void;
   }
@@ -35,6 +35,7 @@
 
   let draft = $state<FillDraft>(untrack(() => ({ ...initial })));
   let tried = $state(false);
+  let save_error = $state<string | null>(null);
 
   const read = $derived(read_draft(draft, fills, currency, editing ?? undefined));
   const error = $derived("error" in read ? read.error : null);
@@ -69,10 +70,14 @@
     { value: PriceKind.TOTAL, label: "Total" },
   ];
 
+  function focus_on_add(input: HTMLInputElement) {
+    if (!editing) input.focus();
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     tried = true;
-    if ("values" in read) onsave(read.values);
+    save_error = "values" in read ? onsave(read.values) : null;
   }
 
   const overline = "text-2xs font-medium tracking-wide text-foreground/65 uppercase";
@@ -98,7 +103,7 @@
     <div class="grid grid-cols-2 gap-3">
       <label class="grid content-start gap-1.5">
         <span class={overline}>Odometer</span>
-        <Input bind:value={draft.odometer} inputmode="decimal" autocomplete="off" class="font-mono tabular-nums" placeholder="km" autofocus={!editing} />
+        <Input bind:value={draft.odometer} inputmode="decimal" autocomplete="off" class="font-mono tabular-nums" placeholder="km" {@attach focus_on_add} />
         <span class="text-2xs text-foreground/65">{odometer_hint}</span>
       </label>
       <label class="grid content-start gap-1.5">
@@ -144,8 +149,8 @@
       {/if}
     </div>
 
-    {#if tried && error}
-      <p class="text-ui text-error" role="alert">{error}</p>
+    {#if tried && (error ?? save_error)}
+      <p class="text-ui text-error" role="alert">{error ?? save_error}</p>
     {/if}
 
     <div class="flex flex-wrap items-center gap-2">

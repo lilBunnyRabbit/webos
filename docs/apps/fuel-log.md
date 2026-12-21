@@ -45,21 +45,23 @@ An interval's `cost` is the sum of its fills' totals, or `null` when one of them
 
 ### Price
 
-A fill stores what was typed: `{ kind: "per-litre" | "total", amount }`, or `null`. The other is derived from the litres (`total_of`, `per_litre_of`), so a typed total stays exact to the cent. The total is read with IOU's `parse_amount` (currency decimals, thousand separators); the price per litre with `parse_decimal` (`log.ts:223`), since pumps show a decimal more than the currency has (1,659 €). A new fill starts with the price kind of the car's last priced fill (`new_draft`, `log.ts:289`).
+A fill stores what was typed: `{ kind: "per-litre" | "total", amount }`, or `null`. The other is derived from the litres (`total_of`, `per_litre_of`), so a typed total stays exact to the cent. The total is read with IOU's `parse_amount` (currency decimals, thousand separators); the price per litre with `parse_decimal` (`log.ts:223`), since pumps show a decimal more than the currency has (1,659 €). A new fill starts with the price kind of the car's last priced fill (`new_draft`, `log.ts:295`).
 
 ### The reading check
 
 `odometer_bounds` (`log.ts:87`): the highest reading of the car's fills dated at or before the new date, and the lowest of those after it (the edited fill itself left out). `read_draft` (`log.ts:259`) rejects a reading outside them, naming the reading it collides with. Equal readings pass.
 
-`parse_decimal` takes `45,3` and `45.3`; with both separators the last is the decimal point. For the odometer a lone separator followed by exactly three digits groups thousands (`123.456` is 123 456 km); for litres and prices it's always the decimal point.
+`parse_decimal` takes `45,3` and `45.3`; with both separators the last is the decimal point. For the odometer a lone separator followed by exactly three digits groups thousands (`123.456` is 123 456 km); for litres and prices it's always the decimal point. Editing a fill writes its reading back so it reads the same: `draft_of` (`log.ts:283`) pads a three-digit fraction to four (`1234.567` becomes `1234.5670`), else it would save as 1 234 567.
+
+Saving a fill whose car or fill was deleted in another window meanwhile writes nothing: the form stays open with an error, so the typed values aren't lost.
 
 ### Charts
 
 - Litres per 100 km: one point per interval with a dashed line at the average. The y range hugs the data (padded 15 %, floored at 0) instead of starting at zero, so 6.1 to 6.9 doesn't draw flat. Needs two intervals.
-- Spend per month: the last 12 calendar months ending this month (`spend_per_month`, `log.ts:186`), unpriced fills count 0.
+- Spend per month: the last 12 calendar months ending this month (`spend_per_month`, `log.ts:186`), unpriced fills count 0. Without a priced fill in those months it shows the "Add a price" hint, not an empty chart.
 - Price per litre: one point per priced fill.
 
-Points are evenly spaced by index, not by date; the ticks name the first, middle and last date. The SVGs stretch with the card (`preserveAspectRatio="none"`, non-scaling strokes) and labels live in HTML, the way Throne Log draws its charts; the components are Fuel Log's own (a level line, a range that isn't zero-based, formatted labels).
+Points are evenly spaced by index, not by date; the ticks name the first and last date (and the middle one from five points on, so a long first date has room), the first left-aligned and the last right-aligned so neither runs past the card. The SVGs stretch with the card (`preserveAspectRatio="none"`, non-scaling strokes) and labels live in HTML, the way Throne Log draws its charts; the components are Fuel Log's own (a level line, a range that isn't zero-based, formatted labels).
 
 ### Stations
 

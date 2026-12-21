@@ -274,10 +274,16 @@ export function read_draft(draft: FillDraft, fills: Fill[], currency: string, ex
   return { values: { at: draft.at, odometer, litres, full: draft.full, price, station: draft.station.trim() } };
 }
 
+// The reading goes back through `parse_decimal` with grouping on, so `1234.567` would come back as thousands.
+function odometer_text(odometer: number): string {
+  const text = String(odometer);
+  return parse_decimal(text, true) === odometer ? text : odometer.toFixed(4);
+}
+
 export function draft_of(fill: Fill, currency: string): FillDraft {
   return {
     at: fill.at,
-    odometer: String(fill.odometer),
+    odometer: odometer_text(fill.odometer),
     litres: String(fill.litres),
     full: fill.full,
     price_kind: fill.price?.kind ?? PriceKind.PER_LITRE,

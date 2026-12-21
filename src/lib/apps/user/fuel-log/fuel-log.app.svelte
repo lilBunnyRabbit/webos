@@ -87,9 +87,12 @@
     editing = { kind: "fill", id: null, car: car.id, draft: new_draft(fills_of(file.value, car.id), Date.now()) };
   }
 
-  function save(edit: Extract<Editing, { kind: "fill" }>, values: FillValues) {
+  function save(edit: Extract<Editing, { kind: "fill" }>, values: FillValues): string | null {
+    if (!file.value.cars.some((car) => car.id === edit.car)) return "This car was deleted in another window, so the fill can't be saved.";
+    if (edit.id && !file.value.fills.some((fill) => fill.id === edit.id)) return "This fill was deleted in another window, so the change can't be saved.";
     file.value = edit.id ? update_fill(file.value, edit.id, values) : add_fill(file.value, edit.car, values, crypto.randomUUID());
     editing = null;
+    return null;
   }
 
   async function delete_fill(id: string) {
@@ -133,7 +136,7 @@
   $effect(() => win.set_title(selected?.name ?? null));
 </script>
 
-<div class="@container grid h-full grid-rows-[auto_1fr_auto]">
+<div class="@container grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
   <Toolbar class="flex-nowrap">
     <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]" role="group" aria-label="Cars">
       {#each cars as car (car.id)}

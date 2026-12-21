@@ -54,7 +54,7 @@
 
   function index_ticks(count: number, text: (i: number) => string) {
     if (count === 0) return [];
-    const at = count > 2 ? [0, Math.floor((count - 1) / 2), count - 1] : [0, count - 1];
+    const at = count > 4 ? [0, Math.floor((count - 1) / 2), count - 1] : [0, count - 1];
     return [...new Set(at)].map((i) => ({ at: i, text: text(i) }));
   }
 </script>
@@ -104,7 +104,7 @@
     <div class="grid gap-6 @3xl:grid-cols-2">
       <Section title="Spend per month" description="The last {MONTHS} months.">
         <div class="p-3">
-          {#if priced.length > 0}
+          {#if months.some((m) => m.spent > 0)}
             <BarChart
               values={months.map((m) => m.spent)}
               titles={months.map((m) => `${month_label(m.month, true)}: ${money(m.spent)}`)}

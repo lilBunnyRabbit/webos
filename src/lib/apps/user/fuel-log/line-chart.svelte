@@ -42,7 +42,9 @@
   </div>
   <div class="relative h-4 font-mono text-2xs text-foreground/55 tabular-nums">
     {#each ticks as tick (tick.at)}
-      <span class="absolute -translate-x-1/2 whitespace-nowrap" style:left="{((tick.at + 0.5) / values.length) * 100}%">{tick.text}</span>
+      <span
+        class={cn("absolute whitespace-nowrap", tick.at === 0 ? "" : tick.at === values.length - 1 ? "-translate-x-full" : "-translate-x-1/2")}
+        style:left="{((tick.at + 0.5) / values.length) * 100}%">{tick.text}</span>
     {/each}
   </div>
   <span></span>

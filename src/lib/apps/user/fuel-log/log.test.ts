@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   add_car,
   add_fill,
+  draft_of,
   EMPTY_FILE,
   fills_of,
   intervals_of,
@@ -79,6 +80,13 @@ describe("the form", () => {
     expect(parse_decimal("123.456", true)).toBe(123456);
     expect(parse_decimal("1 234,5", true)).toBe(1234.5);
     expect(parse_decimal("abc")).toBeNull();
+  });
+
+  test("an edited fill keeps its odometer reading when saved unchanged", () => {
+    for (const odometer of [1234.567, 123.456, 45210, 98765.4]) {
+      const fills = fills_of(build([fill(1, odometer, 40)]), "golf");
+      expect(read_draft(draft_of(fills[0], "EUR"), fills, "EUR", fills[0].id)).toMatchObject({ values: { odometer } });
+    }
   });
 
   test("rejects a reading below the fill before or above the fill after", () => {
