@@ -7,15 +7,15 @@ import {
   draft_of,
   EMPTY_FILE,
   fills_of,
+  FuelFileSchema,
   intervals_of,
-  new_draft,
+  mark_missed,
+  missed_hints,
   parse_decimal,
   PriceKind,
   read_draft,
   remove_fill,
-  set_start,
   spend_per_month,
-  start_prefill,
   stats_of,
   update_fill,
   type FillValues,
@@ -27,6 +27,7 @@ const fill = (n: number, odometer: number, litres: number, extra: Partial<FillVa
   odometer,
   litres,
   full: true,
+  missed: false,
   price: { kind: PriceKind.PER_LITRE, amount: 2 },
   station: "",
   ...extra,
@@ -96,7 +97,7 @@ describe("the form", () => {
 
   test("rejects a reading below the fill before or above the fill after", () => {
     const fills = fills_of(build([fill(1, 1000, 40), fill(9, 2000, 40)]), "golf");
-    const draft = { at: day(5), odometer: "900", litres: "30", full: true, price_kind: PriceKind.TOTAL, price: "", station: "", started_full: false, started_km: "" };
+    const draft = { at: day(5), odometer: "900", litres: "30", full: true, price_kind: PriceKind.TOTAL, price: "", station: "", missed: false };
     expect(read_draft(draft, fills, "EUR")).toHaveProperty("error");
     expect(read_draft({ ...draft, odometer: "2100" }, fills, "EUR")).toHaveProperty("error");
     expect(read_draft({ ...draft, odometer: "1500", price: "60,50" }, fills, "EUR")).toMatchObject({
@@ -115,31 +116,39 @@ test("spend per month ends on the current month", () => {
   ]);
 });
 
-describe("started full", () => {
-  test("the earliest fill closes an interval from the start reading, and editing it keeps the km", () => {
-    const file = set_start(build([fill(1, 1000, 30, { price: null }), fill(9, 1500, 40)]), "golf", 500);
+describe("missed fill-ups", () => {
+  test("the interval a missed fill closes is a gap: out of the averages, its km still counted", () => {
+    const file = build([fill(1, 1000, 40), fill(5, 1500, 30), fill(9, 2500, 30, { missed: true }), fill(12, 3000, 40)]);
     const fills = fills_of(file, "golf");
-    const start = file.cars[0].start ?? null;
-    expect(intervals_of(fills, start)).toMatchObject([
-      { km: 500, litres: 30, l_per_100: 6, cost: null },
-      { km: 500, litres: 40, l_per_100: 8, cost: 80 },
+    const intervals = intervals_of(fills);
+    expect(intervals).toMatchObject([
+      { km: 500, l_per_100: 6, after_gap: false },
+      { km: 500, l_per_100: 8, after_gap: true },
     ]);
-    expect(stats_of(fills, intervals_of(fills, start)).km).toBe(1000);
-    const draft = draft_of(fills[0], "EUR", start);
-    expect(draft).toMatchObject({ started_full: true, started_km: "500" });
-    expect(read_draft({ ...draft, odometer: "1100" }, fills, "EUR", fills[0].id)).toMatchObject({ start: 600 });
-    expect(read_draft({ ...draft, started_full: false }, fills, "EUR", fills[0].id)).toMatchObject({ start: null });
-    expect(read_draft(draft_of(fills[1], "EUR"), fills, "EUR", fills[1].id)).not.toHaveProperty("start");
+    const stats = stats_of(fills, intervals);
+    expect(stats.average).toBeCloseTo(7);
+    expect(stats).toMatchObject({ km: 2000, spent: 280 });
   });
 
-  test("a fill dated before the earliest prefills the km that keep the start reading", () => {
-    const fills = fills_of(build([fill(5, 1000, 30), fill(9, 1500, 40)]), "golf");
-    const draft = { ...new_draft(fills, day(1), 500), odometer: "800", litres: "20" };
-    const km = start_prefill(draft, fills, 500);
-    expect(km).toBe("300");
-    expect(read_draft({ ...draft, started_full: true, started_km: km ?? "" }, fills, "EUR")).toMatchObject({ start: 500 });
-    expect(start_prefill({ ...draft, at: day(7) }, fills, 500)).toBeNull();
-    expect(start_prefill({ ...draft, odometer: "400" }, fills, 500)).toBeNull();
+  test("a missed partial fill drops the litres carried before it, and the next full fill is the baseline", () => {
+    const file = build([fill(1, 1000, 40), fill(3, 1200, 10, { full: false }), fill(5, 1400, 10, { full: false, missed: true }), fill(7, 1900, 30), fill(9, 2400, 35)]);
+    expect(intervals_of(fills_of(file, "golf"))).toMatchObject([{ from_odometer: 1900, km: 500, litres: 35 }]);
+  });
+
+  test("an interval under 60 % of the others is flagged once there are three, and one tap marks it", () => {
+    const short = build([fill(1, 0, 40), fill(2, 500, 30), fill(3, 1000, 15)]);
+    expect(missed_hints(intervals_of(fills_of(short, "golf")))).toEqual(new Set());
+    const file = build([fill(1, 0, 40), fill(2, 500, 30), fill(3, 1000, 30), fill(4, 1500, 17)]);
+    expect([...missed_hints(intervals_of(fills_of(file, "golf")))]).toEqual(["f3"]);
+    expect(missed_hints(intervals_of(fills_of(build([fill(1, 0, 40), fill(2, 500, 30), fill(3, 1000, 30), fill(4, 1500, 19)]), "golf")))).toEqual(new Set());
+    expect(intervals_of(fills_of(mark_missed(file, "f3"), "golf"))).toHaveLength(2);
+  });
+
+  test("a file from before still loads: no missed flag, the car's start reading dropped", () => {
+    const old = { version: 1, currency: "EUR", cars: [{ id: "golf", name: "Golf", start: 500 }], fills: [{ ...fill(1, 1000, 40), missed: undefined, id: "f0", car: "golf" }] };
+    const file = FuelFileSchema.parse(JSON.parse(JSON.stringify(old)));
+    expect(file.cars).toEqual([{ id: "golf", name: "Golf" }]);
+    expect(file.fills[0].missed).toBe(false);
   });
 });
 

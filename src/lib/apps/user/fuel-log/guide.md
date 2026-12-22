@@ -14,8 +14,13 @@ Add a car for each one you fill up, and switch between them in the bar at the to
 
 - Fill to the brim every time you can. Between two full tanks, the litres you put in at the second one (plus any partial fills in between) are what the car used for the kilometres in between.
 - Your first full tank only sets the starting point. The numbers start at the second.
-- Was the tank already full before your first fill? Open that fill, turn on **Tank was full before this fill** and type the km since then from the trip meter. That fill then counts on its own.
 - A partial fill isn't lost: its litres count toward the next full tank.
+
+## Missed a fill-up?
+
+- Forgot to log a fill-up? At the next fill you log, turn on **Missed a fill-up before this**. The stretch since the last fill you logged is left out of the averages, the cost per 100 km and the charts (the line breaks there); its km still count toward the distance.
+- A tank that reads far below your others usually hides a fill-up you didn't log. Its row asks **Missed a fill-up?**; tap **Yes, leave it out** to turn the switch on for that fill.
+- On a partial fill, the switch drops its litres too, and counting starts again at the next full tank.
 
 ## Dashboard
 

@@ -5,6 +5,23 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.25.0",
+    date: "2026-12-22",
+    title: "Fuel Log missed fill-ups",
+    changes: [
+      {
+        kind: IMPROVED,
+        apps: ["fuel-log"],
+        text: "Fuel Log lets you mark a fill-up you forgot to log, leaving that stretch out of your averages and charts while its kilometres still count, and asks when a tank reads far below your others.",
+      },
+      {
+        kind: IMPROVED,
+        apps: ["fuel-log"],
+        text: "A car's first fill in Fuel Log now always just sets the starting point; the switch for a tank that was full before it is gone.",
+      },
+    ],
+  },
+  {
     version: "4.24.0",
     date: "2026-12-22",
     title: "Fuel Log stats per fill",

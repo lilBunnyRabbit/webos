@@ -13,8 +13,6 @@ const CurrencySchema = z.string().regex(/^[A-Z]{3}$/);
 export const CarSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** The reading at which the tank was full before the car's earliest fill, when the owner says so. */
-  start: z.number().min(0).optional(),
 });
 export type Car = z.infer<typeof CarSchema>;
 
@@ -28,6 +26,8 @@ export const FillSchema = z.object({
   odometer: z.number().min(0),
   litres: z.number().positive(),
   full: z.boolean(),
+  /** A fill-up before this one was never logged: the stretch this fill closes is a gap, not a measurement. */
+  missed: z.boolean().default(false),
   /** What was typed: the price per litre or the total paid. The other is worked out from the litres. */
   price: PriceSchema.nullable(),
   station: z.string(),
@@ -59,13 +59,6 @@ export function remove_car(file: FuelFile, id: string): FuelFile {
   return { ...file, cars: file.cars.filter((car) => car.id !== id), fills: file.fills.filter((fill) => fill.car !== id) };
 }
 
-export function set_start(file: FuelFile, id: string, start: number | null): FuelFile {
-  return {
-    ...file,
-    cars: file.cars.map((car) => (car.id !== id ? car : start === null ? { id: car.id, name: car.name } : { id: car.id, name: car.name, start })),
-  };
-}
-
 export function car_name_taken(file: FuelFile, name: string, except?: string): boolean {
   const key = name.trim().toLocaleLowerCase();
   return file.cars.some((car) => car.id !== except && car.name.trim().toLocaleLowerCase() === key);
@@ -86,6 +79,10 @@ export function add_fill(file: FuelFile, car: string, values: FillValues, id: st
 
 export function update_fill(file: FuelFile, id: string, values: FillValues): FuelFile {
   return { ...file, fills: file.fills.map((fill) => (fill.id === id ? { ...fill, ...clean_fill(values) } : fill)) };
+}
+
+export function mark_missed(file: FuelFile, id: string): FuelFile {
+  return { ...file, fills: file.fills.map((fill) => (fill.id === id ? { ...fill, missed: true } : fill)) };
 }
 
 export function remove_fill(file: FuelFile, id: string): FuelFile {
@@ -124,20 +121,30 @@ export interface Interval {
   litres: number;
   l_per_100: number;
   cost: number | null;
+  /** A missed fill-up lies between this interval and the one before: the line breaks there. */
+  after_gap: boolean;
 }
 
 /**
  * Full-tank method. The first full fill only sets the baseline; partial fills carry their litres to the next full
  * fill; fills before the first full one count toward nothing. A full fill at the same reading as the last full one
- * drove nothing, so it becomes the new baseline and its litres count toward no interval. A `start` reading below the
- * earliest fill is a full tank before it, so the earliest fill already closes (or carries toward) an interval.
+ * drove nothing, so it becomes the new baseline and its litres count toward no interval. A fill marked `missed` closes
+ * no interval: a full one is the new baseline, a partial one drops its litres and waits for the next full fill.
  */
-export function intervals_of(fills: Fill[], start: number | null = null): Interval[] {
+export function intervals_of(fills: Fill[]): Interval[] {
   const intervals: Interval[] = [];
-  let base: { odometer: number } | null = start !== null && fills.length > 0 && start < fills[0].odometer ? { odometer: start } : null;
+  let base: Fill | null = null;
   let litres = 0;
   let cost: number | null = 0;
+  let gap = false;
   for (const fill of fills) {
+    if (fill.missed) {
+      if (base || intervals.length > 0) gap = true;
+      base = fill.full ? fill : null;
+      litres = 0;
+      cost = 0;
+      continue;
+    }
     if (!base) {
       if (fill.full) base = fill;
       continue;
@@ -147,7 +154,10 @@ export function intervals_of(fills: Fill[], start: number | null = null): Interv
     cost = cost === null || total === null ? null : cost + total;
     if (!fill.full) continue;
     const km = fill.odometer - base.odometer;
-    if (km > 0) intervals.push({ from_odometer: base.odometer, to: fill, km, litres, l_per_100: (litres / km) * 100, cost });
+    if (km > 0) {
+      intervals.push({ from_odometer: base.odometer, to: fill, km, litres, l_per_100: (litres / km) * 100, cost, after_gap: gap });
+      gap = false;
+    }
     base = fill;
     litres = 0;
     cost = 0;
@@ -159,6 +169,22 @@ export function intervals_of(fills: Fill[], start: number | null = null): Interv
 export function consumption(intervals: Interval[]): number | null {
   const km = intervals.reduce((sum, interval) => sum + interval.km, 0);
   return km > 0 ? (intervals.reduce((sum, interval) => sum + interval.litres, 0) / km) * 100 : null;
+}
+
+export const MISSED_SHARE = 0.6;
+export const MISSED_MIN_INTERVALS = 3;
+
+/** Closing fills whose interval reads far below the car's other intervals: likely a fill-up that was never logged. */
+export function missed_hints(intervals: Interval[]): Set<string> {
+  if (intervals.length < MISSED_MIN_INTERVALS) return new Set();
+  return new Set(
+    intervals
+      .filter((interval) => {
+        const others = consumption(intervals.filter((other) => other !== interval));
+        return others !== null && interval.l_per_100 < others * MISSED_SHARE;
+      })
+      .map((interval) => interval.to.id)
+  );
 }
 
 export interface Stats {
@@ -175,11 +201,11 @@ export interface Stats {
 export const RECENT = 3;
 
 export function stats_of(fills: Fill[], intervals = intervals_of(fills)): Stats {
-  const first = intervals[0]?.from_odometer;
   const priced = intervals.filter((interval) => interval.cost !== null);
   const priced_km = priced.reduce((sum, interval) => sum + interval.km, 0);
   const last_full = fills.map((fill) => fill.full).lastIndexOf(true);
-  const readings = [...fills.map((fill) => fill.odometer), ...(first === undefined ? [] : [first])];
+  const readings = fills.map((fill) => fill.odometer);
+  const carried = last_full === -1 ? [] : fills.slice(last_full + 1);
   return {
     average: consumption(intervals),
     recent: consumption(intervals.slice(-RECENT)),
@@ -188,7 +214,7 @@ export function stats_of(fills: Fill[], intervals = intervals_of(fills)): Stats 
     litres: fills.reduce((sum, fill) => sum + fill.litres, 0),
     spent: fills.reduce((sum, fill) => sum + (total_of(fill) ?? 0), 0),
     cost_per_100: priced_km > 0 ? (priced.reduce((sum, interval) => sum + interval.cost!, 0) / priced_km) * 100 : null,
-    pending: last_full === -1 ? 0 : fills.slice(last_full + 1).reduce((sum, fill) => sum + fill.litres, 0),
+    pending: carried.some((fill) => fill.missed) ? 0 : carried.reduce((sum, fill) => sum + fill.litres, 0),
   };
 }
 
@@ -302,24 +328,10 @@ export interface FillDraft {
   price_kind: PriceKind;
   price: string;
   station: string;
-  /** Only asked on the car's earliest fill: the tank was full before it, this many km ago. */
-  started_full: boolean;
-  started_km: string;
+  missed: boolean;
 }
 
-export function is_earliest(fills: Fill[], at: number, except?: string): boolean {
-  return !fills.some((fill) => fill.id !== except && fill.at <= at);
-}
-
-const round_km = (km: number) => Math.round(km * 1000) / 1000;
-
-/** `start` is the car's new start reading (null clears it); left out when the fill isn't the earliest and can't change it. */
-export function read_draft(
-  draft: FillDraft,
-  fills: Fill[],
-  currency: string,
-  except?: string
-): { values: FillValues; start?: number | null } | { error: string } {
+export function read_draft(draft: FillDraft, fills: Fill[], currency: string, except?: string): { values: FillValues } | { error: string } {
   if (!Number.isFinite(draft.at)) return { error: "Pick when you filled up." };
   const odometer = parse_decimal(draft.odometer, true);
   if (odometer === null) return { error: "Enter the odometer reading in km." };
@@ -334,20 +346,7 @@ export function read_draft(
     if (amount === null || amount <= 0) return { error: draft.price_kind === PriceKind.TOTAL ? "Enter the total paid, or leave it empty." : "Enter the price per litre, or leave it empty." };
     price = { kind: draft.price_kind, amount };
   }
-  const values = { at: draft.at, odometer, litres, full: draft.full, price, station: draft.station.trim() };
-  if (!is_earliest(fills, draft.at, except)) return { values };
-  if (!draft.started_full) return { values, start: null };
-  const km = parse_decimal(draft.started_km);
-  if (km === null || km <= 0) return { error: "Enter the km driven since the tank was full, above zero." };
-  if (km > odometer) return { error: `That's more than the odometer reads (${format_km(odometer)}).` };
-  return { values, start: round_km(odometer - km) };
-}
-
-/** Km since the tank was full for a draft that is (or became) the car's earliest fill with none typed, so saving keeps the car's start reading. */
-export function start_prefill(draft: FillDraft, fills: Fill[], start: number | null, except?: string): string | null {
-  if (start === null || draft.started_km.trim() || !is_earliest(fills, draft.at, except)) return null;
-  const odometer = parse_decimal(draft.odometer, true);
-  return odometer !== null && start < odometer ? String(round_km(odometer - start)) : null;
+  return { values: { at: draft.at, odometer, litres, full: draft.full, missed: draft.missed, price, station: draft.station.trim() } };
 }
 
 // The reading goes back through `parse_decimal` with grouping on, so `1234.567` would come back as thousands.
@@ -356,9 +355,7 @@ function odometer_text(odometer: number): string {
   return parse_decimal(text, true) === odometer ? text : odometer.toFixed(4);
 }
 
-/** `start` is the car's start reading when this fill is its earliest. */
-export function draft_of(fill: Fill, currency: string, start: number | null = null): FillDraft {
-  const started_full = start !== null && start < fill.odometer;
+export function draft_of(fill: Fill, currency: string): FillDraft {
   return {
     at: fill.at,
     odometer: odometer_text(fill.odometer),
@@ -367,12 +364,11 @@ export function draft_of(fill: Fill, currency: string, start: number | null = nu
     price_kind: fill.price?.kind ?? PriceKind.PER_LITRE,
     price: fill.price ? (fill.price.kind === PriceKind.TOTAL ? fill.price.amount.toFixed(fraction_digits(currency)) : String(fill.price.amount)) : "",
     station: fill.station,
-    started_full,
-    started_km: started_full ? String(round_km(fill.odometer - start)) : "",
+    missed: fill.missed,
   };
 }
 
-export function new_draft(fills: Fill[], now: number, start: number | null = null): FillDraft {
+export function new_draft(fills: Fill[], now: number): FillDraft {
   const last_priced = fills.filter((fill) => fill.price).at(-1);
   return {
     at: now,
@@ -382,8 +378,7 @@ export function new_draft(fills: Fill[], now: number, start: number | null = nul
     price_kind: last_priced?.price?.kind ?? PriceKind.PER_LITRE,
     price: "",
     station: "",
-    started_full: start !== null,
-    started_km: "",
+    missed: false,
   };
 }
 

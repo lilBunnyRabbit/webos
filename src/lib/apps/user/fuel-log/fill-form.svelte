@@ -5,7 +5,6 @@
   import { untrack } from "svelte";
   import {
     format_km,
-    is_earliest,
     format_money,
     format_unit_price,
     from_datetime_local,
@@ -13,7 +12,6 @@
     parse_decimal,
     PriceKind,
     read_draft,
-    start_prefill,
     to_datetime_local,
     type Fill,
     type FillDraft,
@@ -24,30 +22,25 @@
   interface Props {
     initial: FillDraft;
     fills: Fill[];
-    start: number | null;
     editing: string | null;
     car_name: string;
     currency: string;
     stations: string[];
-    onsave: (values: FillValues, start: number | null | undefined) => string | null;
+    onsave: (values: FillValues) => string | null;
     ondelete: () => void;
     oncancel: () => void;
   }
 
-  let { initial, fills, start, editing, car_name, currency, stations, onsave, ondelete, oncancel }: Props = $props();
+  let { initial, fills, editing, car_name, currency, stations, onsave, ondelete, oncancel }: Props = $props();
 
   let draft = $state<FillDraft>(untrack(() => ({ ...initial })));
   let tried = $state(false);
   let save_error = $state<string | null>(null);
 
-  const prefill = $derived(start_prefill(draft, fills, start, editing ?? undefined));
-  let started_full = $derived(prefill !== null || draft.started_full);
-  let started_km = $derived(prefill ?? draft.started_km);
-  const read = $derived(read_draft({ ...draft, started_full, started_km }, fills, currency, editing ?? undefined));
+  const read = $derived(read_draft(draft, fills, currency, editing ?? undefined));
   const error = $derived("error" in read ? read.error : null);
   const bounds = $derived(odometer_bounds(fills, draft.at, editing ?? undefined));
   const litres = $derived(parse_decimal(draft.litres));
-  const earliest = $derived(is_earliest(fills, draft.at, editing ?? undefined));
 
   const other_price = $derived.by(() => {
     if (!litres || litres <= 0 || !draft.price.trim()) return null;
@@ -84,7 +77,7 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     tried = true;
-    save_error = "values" in read ? onsave(read.values, read.start) : null;
+    save_error = "values" in read ? onsave(read.values) : null;
   }
 
   const overline = "text-2xs font-medium tracking-wide text-foreground/65 uppercase";
@@ -127,26 +120,17 @@
       <Switch bind:checked={draft.full} />
     </label>
 
-    {#if earliest}
-      <div class="grid gap-3 rounded-lg bg-background-light px-3 py-2.5 ring-1 ring-foreground/8">
-        <label class="flex items-center gap-3">
-          <span class="grid min-w-0 flex-1">
-            <span class="text-ui font-medium">Tank was full before this fill</span>
-            <span class="text-2xs text-foreground/65">
-              {started_full ? "This fill counts on its own: its litres over the km since then." : "The car's first fill. Turn on if you had filled to the brim last time."}
-            </span>
-          </span>
-          <Switch bind:checked={started_full} />
-        </label>
-        {#if started_full}
-          <label class="grid gap-1.5">
-            <span class={overline}>Km since then</span>
-            <Input bind:value={started_km} inputmode="decimal" autocomplete="off" class="w-32 font-mono tabular-nums" placeholder="km" />
-            <span class="text-2xs text-foreground/65">From the trip meter. The earlier fill needs no price.</span>
-          </label>
-        {/if}
-      </div>
-    {/if}
+    <label class="flex items-center gap-3 rounded-lg bg-background-light px-3 py-2.5 ring-1 ring-foreground/8">
+      <span class="grid min-w-0 flex-1">
+        <span class="text-ui font-medium">Missed a fill-up before this</span>
+        <span class="text-2xs text-foreground/65">
+          {draft.missed
+            ? "The stretch since the last fill you logged is left out of the averages and charts. Its km still count."
+            : "Turn on if you filled up in between and didn't log it."}
+        </span>
+      </span>
+      <Switch bind:checked={draft.missed} />
+    </label>
 
     <fieldset class="grid gap-1.5">
       <legend class={cn(overline, "mb-1.5")}>Price <span class="normal-case">· {currency}, optional</span></legend>

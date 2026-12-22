@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Badge, Button, Section } from "$lib/core/components/ui";
-  import { ClockCounterClockwise, GasPump, Plus } from "phosphor-svelte";
+  import { ClockCounterClockwise, GasPump, Plus, Question } from "phosphor-svelte";
   import BarChart from "./bar-chart.svelte";
   import LineChart from "./line-chart.svelte";
   import {
@@ -14,6 +14,7 @@
     format_money,
     format_unit_price,
     intervals_of,
+    missed_hints,
     month_label,
     month_name,
     per_litre_of,
@@ -26,20 +27,21 @@
 
   interface Props {
     fills: Fill[];
-    start: number | null;
     currency: string;
     now: number;
     onadd: () => void;
     onedit: (fill: Fill) => void;
+    onmissed: (fill: Fill) => void;
   }
 
-  let { fills, start, currency, now, onadd, onedit }: Props = $props();
+  let { fills, currency, now, onadd, onedit, onmissed }: Props = $props();
 
   const PAGE = 30;
   const MONTHS = 12;
   let shown = $state(PAGE);
 
-  const intervals = $derived(intervals_of(fills, start));
+  const intervals = $derived(intervals_of(fills));
+  const hints = $derived(missed_hints(intervals));
   const stats = $derived(stats_of(fills, intervals));
   const by_fill = $derived(new Map(intervals.map((interval) => [interval.to.id, interval])));
   const newest_first = $derived([...fills].reverse());
@@ -87,17 +89,17 @@
     {#if intervals.length === 0}
       <p class="text-center text-ui text-foreground/65">
         {fills.some((fill) => fill.full) ? "Log the next full tank to see the first litres per 100 km." : "Log a full tank first: it's where counting starts."}
-        {#if start === null || start >= fills[0].odometer}Was the tank full before your first fill? Open that fill and say so.{/if}
       </p>
     {:else if stats.pending > 0}
       <p class="text-center text-ui text-foreground/65">{format_litres(stats.pending)} in partial fills count toward the next full tank.</p>
     {/if}
 
-    <Section title="Litres per 100 km" description="Each full tank, oldest first.">
+    <Section title="Litres per 100 km" description="Each full tank, oldest first. The line breaks at a missed fill-up.">
       <div class="p-3">
         {#if intervals.length > 1}
           <LineChart
             values={intervals.map((interval) => interval.l_per_100)}
+            breaks={intervals.map((interval) => interval.after_gap)}
             titles={intervals.map((interval) => `${format_day(interval.to.at, now)}: ${format_consumption(interval.l_per_100)} L/100 km over ${format_km(interval.km)}`)}
             ticks={index_ticks(intervals.length, (i) => format_day(intervals[i].to.at, now))}
             level={stats.average === null ? null : { value: stats.average, label: `Average ${format_consumption(stats.average)}` }}
@@ -181,7 +183,7 @@
           {@const interval = by_fill.get(fill.id)}
           {@const total = total_of(fill)}
           {@const per_litre = per_litre_of(fill)}
-          <li>
+          <li class="grid">
             <button
               type="button"
               class="flex min-h-12 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-foreground/6 focus-visible:outline-2 focus-visible:outline-cottontail"
@@ -202,7 +204,12 @@
                 {/if}
               </span>
               <span class="shrink-0 text-right">
-                {#if !fill.full}
+                {#if fill.missed}
+                  <span class="grid justify-items-end gap-0.5">
+                    {#if !fill.full}<Badge>Partial</Badge>{/if}
+                    <span class="max-w-28 text-2xs text-foreground/65">Missed fill-up before</span>
+                  </span>
+                {:else if !fill.full}
                   <Badge>Partial</Badge>
                 {:else if interval}
                   {@const difference = stats.average === null || intervals.length < 2 ? null : interval.l_per_100 - stats.average}
@@ -221,6 +228,13 @@
                 {/if}
               </span>
             </button>
+            {#if hints.has(fill.id)}
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-1.5 text-2xs text-foreground/80">
+                <Question class="size-3.5 shrink-0 text-primary" />
+                <span class="min-w-0 flex-1">Missed a fill-up? This tank reads far below your others.</span>
+                <Button size="sm" variant="quiet" class="bg-foreground/6" onclick={() => onmissed(fill)}>Yes, leave it out</Button>
+              </div>
+            {/if}
           </li>
         {/each}
       </ul>
