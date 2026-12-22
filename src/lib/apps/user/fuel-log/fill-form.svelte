@@ -41,6 +41,7 @@
   const error = $derived("error" in read ? read.error : null);
   const bounds = $derived(odometer_bounds(fills, draft.at, editing ?? undefined));
   const litres = $derived(parse_decimal(draft.litres));
+  const earliest = $derived(bounds.min === null);
 
   const other_price = $derived.by(() => {
     if (!litres || litres <= 0 || !draft.price.trim()) return null;
@@ -120,17 +121,19 @@
       <Switch bind:checked={draft.full} />
     </label>
 
-    <label class="flex items-center gap-3 rounded-lg bg-background-light px-3 py-2.5 ring-1 ring-foreground/8">
-      <span class="grid min-w-0 flex-1">
-        <span class="text-ui font-medium">Missed a fill-up before this</span>
-        <span class="text-2xs text-foreground/65">
-          {draft.missed
-            ? "The stretch since the last fill you logged is left out of the averages and charts. Its km still count."
-            : "Turn on if you filled up in between and didn't log it."}
+    {#if !earliest}
+      <label class="flex items-center gap-3 rounded-lg bg-background-light px-3 py-2.5 ring-1 ring-foreground/8">
+        <span class="grid min-w-0 flex-1">
+          <span class="text-ui font-medium">Missed a fill-up before this</span>
+          <span class="text-2xs text-foreground/65">
+            {draft.missed
+              ? "The stretch since the last fill you logged is left out of the averages and charts. Its km still count."
+              : "Turn on if you filled up in between and didn't log it."}
+          </span>
         </span>
-      </span>
-      <Switch bind:checked={draft.missed} />
-    </label>
+        <Switch bind:checked={draft.missed} />
+      </label>
+    {/if}
 
     <fieldset class="grid gap-1.5">
       <legend class={cn(overline, "mb-1.5")}>Price <span class="normal-case">· {currency}, optional</span></legend>

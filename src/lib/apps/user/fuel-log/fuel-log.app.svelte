@@ -17,6 +17,7 @@
     fills_of,
     FuelFileSchema,
     LOG_FILE,
+    mark_checked,
     mark_missed,
     new_draft,
     remove_car,
@@ -220,6 +221,7 @@
           onadd={() => add(car)}
           onedit={(fill) => edit_fill(car, fill)}
           onmissed={(fill) => (file.value = mark_missed(file.value, fill.id))}
+          onchecked={(fill) => (file.value = mark_checked(file.value, fill.id))}
         />
       {/if}
     </div>

@@ -28,6 +28,8 @@ export const FillSchema = z.object({
   full: z.boolean(),
   /** A fill-up before this one was never logged: the stretch this fill closes is a gap, not a measurement. */
   missed: z.boolean().default(false),
+  /** The "Missed a fill-up?" hint was answered "No, it's right": it never shows for this fill again. */
+  checked: z.boolean().default(false),
   /** What was typed: the price per litre or the total paid. The other is worked out from the litres. */
   price: PriceSchema.nullable(),
   station: z.string(),
@@ -44,7 +46,7 @@ export type FuelFile = z.infer<typeof FuelFileSchema>;
 
 export const EMPTY_FILE: FuelFile = { version: 1, currency: DEFAULT_CURRENCY, cars: [], fills: [] };
 
-export type FillValues = Omit<Fill, "id" | "car">;
+export type FillValues = Omit<Fill, "id" | "car" | "checked">;
 
 export function add_car(file: FuelFile, name: string, id: string): FuelFile {
   return { ...file, cars: [...file.cars, { id, name: name.trim().slice(0, 40) }] };
@@ -74,7 +76,7 @@ function clean_fill(values: FillValues): FillValues {
 
 export function add_fill(file: FuelFile, car: string, values: FillValues, id: string): FuelFile {
   if (!file.cars.some((c) => c.id === car)) return file;
-  return { ...file, fills: [...file.fills, { id, car, ...clean_fill(values) }] };
+  return { ...file, fills: [...file.fills, { id, car, checked: false, ...clean_fill(values) }] };
 }
 
 export function update_fill(file: FuelFile, id: string, values: FillValues): FuelFile {
@@ -83,6 +85,10 @@ export function update_fill(file: FuelFile, id: string, values: FillValues): Fue
 
 export function mark_missed(file: FuelFile, id: string): FuelFile {
   return { ...file, fills: file.fills.map((fill) => (fill.id === id ? { ...fill, missed: true } : fill)) };
+}
+
+export function mark_checked(file: FuelFile, id: string): FuelFile {
+  return { ...file, fills: file.fills.map((fill) => (fill.id === id ? { ...fill, checked: true } : fill)) };
 }
 
 export function remove_fill(file: FuelFile, id: string): FuelFile {
@@ -171,20 +177,38 @@ export function consumption(intervals: Interval[]): number | null {
   return km > 0 ? (intervals.reduce((sum, interval) => sum + interval.litres, 0) / km) * 100 : null;
 }
 
-export const MISSED_SHARE = 0.6;
-export const MISSED_MIN_INTERVALS = 3;
+const MISSED_SHARE = 0.6;
+const MISSED_MIN_INTERVALS = 3;
 
-/** Closing fills whose interval reads far below the car's other intervals: likely a fill-up that was never logged. */
+/**
+ * Closing fills whose interval reads far below the car's other intervals: likely a fill-up that was never logged.
+ * A fill answered "No, it's right" (`checked`) is never flagged, but its interval still counts among the others.
+ */
 export function missed_hints(intervals: Interval[]): Set<string> {
   if (intervals.length < MISSED_MIN_INTERVALS) return new Set();
   return new Set(
     intervals
       .filter((interval) => {
+        if (interval.to.checked) return false;
         const others = consumption(intervals.filter((other) => other !== interval));
         return others !== null && interval.l_per_100 < others * MISSED_SHARE;
       })
       .map((interval) => interval.to.id)
   );
+}
+
+/** Full fills that start counting again because a missed partial fill came before them: they close no interval. */
+export function restarts_of(fills: Fill[]): Set<string> {
+  const ids = new Set<string>();
+  let waiting = false;
+  fills.forEach((fill, i) => {
+    if (fill.missed && !fill.full && i > 0) waiting = true;
+    else if (fill.full && waiting) {
+      if (!fill.missed) ids.add(fill.id);
+      waiting = false;
+    }
+  });
+  return ids;
 }
 
 export interface Stats {
@@ -346,7 +370,7 @@ export function read_draft(draft: FillDraft, fills: Fill[], currency: string, ex
     if (amount === null || amount <= 0) return { error: draft.price_kind === PriceKind.TOTAL ? "Enter the total paid, or leave it empty." : "Enter the price per litre, or leave it empty." };
     price = { kind: draft.price_kind, amount };
   }
-  return { values: { at: draft.at, odometer, litres, full: draft.full, missed: draft.missed, price, station: draft.station.trim() } };
+  return { values: { at: draft.at, odometer, litres, full: draft.full, missed: draft.missed && min !== null, price, station: draft.station.trim() } };
 }
 
 // The reading goes back through `parse_decimal` with grouping on, so `1234.567` would come back as thousands.

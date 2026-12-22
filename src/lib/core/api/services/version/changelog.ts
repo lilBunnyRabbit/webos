@@ -12,7 +12,7 @@ export const CHANGELOG: Release[] = [
       {
         kind: IMPROVED,
         apps: ["fuel-log"],
-        text: "Fuel Log lets you mark a fill-up you forgot to log, leaving that stretch out of your averages and charts while its kilometres still count, and asks when a tank reads far below your others.",
+        text: "Fuel Log lets you mark a fill-up you forgot to log, leaving that stretch out of your averages and charts while its kilometres still count, and asks when a tank reads far below your others, a question you can answer either way.",
       },
       {
         kind: IMPROVED,

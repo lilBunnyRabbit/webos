@@ -9,12 +9,14 @@ import {
   fills_of,
   FuelFileSchema,
   intervals_of,
+  mark_checked,
   mark_missed,
   missed_hints,
   parse_decimal,
   PriceKind,
   read_draft,
   remove_fill,
+  restarts_of,
   spend_per_month,
   stats_of,
   update_fill,
@@ -133,6 +135,7 @@ describe("missed fill-ups", () => {
   test("a missed partial fill drops the litres carried before it, and the next full fill is the baseline", () => {
     const file = build([fill(1, 1000, 40), fill(3, 1200, 10, { full: false }), fill(5, 1400, 10, { full: false, missed: true }), fill(7, 1900, 30), fill(9, 2400, 35)]);
     expect(intervals_of(fills_of(file, "golf"))).toMatchObject([{ from_odometer: 1900, km: 500, litres: 35 }]);
+    expect(restarts_of(fills_of(file, "golf"))).toEqual(new Set(["f3"]));
   });
 
   test("an interval under 60 % of the others is flagged once there are three, and one tap marks it", () => {
@@ -142,6 +145,14 @@ describe("missed fill-ups", () => {
     expect([...missed_hints(intervals_of(fills_of(file, "golf")))]).toEqual(["f3"]);
     expect(missed_hints(intervals_of(fills_of(build([fill(1, 0, 40), fill(2, 500, 30), fill(3, 1000, 30), fill(4, 1500, 19)]), "golf")))).toEqual(new Set());
     expect(intervals_of(fills_of(mark_missed(file, "f3"), "golf"))).toHaveLength(2);
+  });
+
+  test("'No, it's right' keeps the reading counted and the hint away, even after an edit", () => {
+    const file = build([fill(1, 0, 40), fill(2, 500, 30), fill(3, 1000, 30), fill(4, 1500, 17)]);
+    const edited = update_fill(mark_checked(file, "f3"), "f3", fill(4, 1500, 16));
+    const intervals = intervals_of(fills_of(edited, "golf"));
+    expect(missed_hints(intervals)).toEqual(new Set());
+    expect(intervals).toHaveLength(3);
   });
 
   test("a file from before still loads: no missed flag, the car's start reading dropped", () => {

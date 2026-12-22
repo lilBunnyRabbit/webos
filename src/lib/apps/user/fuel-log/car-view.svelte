@@ -19,6 +19,7 @@
     month_name,
     per_litre_of,
     RECENT,
+    restarts_of,
     spend_per_month,
     stats_of,
     total_of,
@@ -32,9 +33,10 @@
     onadd: () => void;
     onedit: (fill: Fill) => void;
     onmissed: (fill: Fill) => void;
+    onchecked: (fill: Fill) => void;
   }
 
-  let { fills, currency, now, onadd, onedit, onmissed }: Props = $props();
+  let { fills, currency, now, onadd, onedit, onmissed, onchecked }: Props = $props();
 
   const PAGE = 30;
   const MONTHS = 12;
@@ -42,6 +44,7 @@
 
   const intervals = $derived(intervals_of(fills));
   const hints = $derived(missed_hints(intervals));
+  const restarts = $derived(restarts_of(fills));
   const stats = $derived(stats_of(fills, intervals));
   const by_fill = $derived(new Map(intervals.map((interval) => [interval.to.id, interval])));
   const newest_first = $derived([...fills].reverse());
@@ -183,6 +186,7 @@
           {@const interval = by_fill.get(fill.id)}
           {@const total = total_of(fill)}
           {@const per_litre = per_litre_of(fill)}
+          {@const missed = fill.missed && fill.id !== fills[0].id}
           <li class="grid">
             <button
               type="button"
@@ -204,7 +208,7 @@
                 {/if}
               </span>
               <span class="shrink-0 text-right">
-                {#if fill.missed}
+                {#if missed}
                   <span class="grid justify-items-end gap-0.5">
                     {#if !fill.full}<Badge>Partial</Badge>{/if}
                     <span class="max-w-28 text-2xs text-foreground/65">Missed fill-up before</span>
@@ -224,15 +228,24 @@
                     {/if}
                   </span>
                 {:else}
-                  <span class="text-2xs text-foreground/65">{fill === fills.find((f) => f.full) ? "Start" : "Full"}</span>
+                  {#if fill === fills.find((f) => f.full)}
+                    <span class="text-2xs text-foreground/65">Start</span>
+                  {:else if restarts.has(fill.id)}
+                    <span class="block max-w-28 text-2xs text-foreground/65">New start after a missed fill-up</span>
+                  {:else}
+                    <span class="text-2xs text-foreground/65">Full</span>
+                  {/if}
                 {/if}
               </span>
             </button>
             {#if hints.has(fill.id)}
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-1.5 text-2xs text-foreground/80">
                 <Question class="size-3.5 shrink-0 text-primary" />
-                <span class="min-w-0 flex-1">Missed a fill-up? This tank reads far below your others.</span>
-                <Button size="sm" variant="quiet" class="bg-foreground/6" onclick={() => onmissed(fill)}>Yes, leave it out</Button>
+                <span class="min-w-0 grow basis-56">Missed a fill-up? This tank reads far below your others.</span>
+                <span class="flex flex-wrap gap-1">
+                  <Button size="sm" variant="quiet" class="bg-foreground/6" onclick={() => onmissed(fill)}>Yes, leave it out</Button>
+                  <Button size="sm" variant="quiet" class="bg-foreground/6" onclick={() => onchecked(fill)}>No, it's right</Button>
+                </span>
               </div>
             {/if}
           </li>
