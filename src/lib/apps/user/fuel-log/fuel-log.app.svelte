@@ -186,6 +186,7 @@
         <FillForm
           initial={edit.draft}
           fills={fills_of(file.value, edit.car)}
+          start={cars.find((car) => car.id === edit.car)?.start ?? null}
           editing={edit.id}
           car_name={cars.find((car) => car.id === edit.car)?.name ?? ""}
           currency={file.value.currency}

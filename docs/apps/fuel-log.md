@@ -34,7 +34,7 @@ An interval's `cost` is the sum of its fills' totals, or `null` when one of them
 
 Most people start logging at a fill where the tank was already full from the time before, and know the km since then from the trip meter. The form for a car's earliest fill (`is_earliest`, `log.ts:310`: no other fill dated at or before it) shows "Tank was full before this fill" and, on, asks for those km. `read_draft` turns them into a start reading, `odometer − km` rounded to the metre, and saves it on the car as `start`; the toggle off clears it; a fill that isn't the earliest leaves it alone. The earlier tank has no price and needs none: the interval's cost is the earliest fill's own total.
 
-It's a reading, not km, so it survives edits: editing the earliest fill's reading moves the km (the form shows `reading − start` again), and adding a fill dated before it moves the interval to that new earliest fill. A start at or above the earliest reading is ignored. Deleting the earliest fill keeps the start, so the next fill's interval misses the deleted litres, the same limit as deleting a full fill in the middle.
+It's a reading, not km, so it survives edits: editing the earliest fill's reading moves the km (the form shows `reading − start` again), and a fill that is or becomes the earliest (new, moved back in date, or the next one after a delete) opens with the toggle on and the km prefilled as its reading minus the start (`start_prefill`, `log.ts:347`), so saving keeps the start rather than clearing it. Only turning the toggle off clears it. A start at or above the earliest reading is ignored, and the car keeps showing the hint to open its first fill. Deleting the earliest fill keeps the start, so the next fill's interval misses the deleted litres, the same limit as deleting a full fill in the middle.
 
 Rejected: trip km on every fill (wrong for good after a forgotten reset) and asking for the old reading (the owner knows the km, not the reading).
 
@@ -54,13 +54,13 @@ Rejected: trip km on every fill (wrong for good after a forgotten reset) and ask
 
 ### Price
 
-A fill stores what was typed: `{ kind: "per-litre" | "total", amount }`, or `null`. The other is derived from the litres (`total_of`, `per_litre_of`), so a typed total stays exact to the cent. The total is read with IOU's `parse_amount` (currency decimals, thousand separators); the price per litre with `parse_decimal` (`log.ts:271`), since pumps show a decimal more than the currency has (1,659 €). A new fill starts with the price kind of the car's last priced fill (`new_draft`, `log.ts:368`).
+A fill stores what was typed: `{ kind: "per-litre" | "total", amount }`, or `null`. The other is derived from the litres (`total_of`, `per_litre_of`), so a typed total stays exact to the cent. The total is read with IOU's `parse_amount` (currency decimals, thousand separators); the price per litre with `parse_decimal` (`log.ts:271`), since pumps show a decimal more than the currency has (1,659 €). A new fill starts with the price kind of the car's last priced fill (`new_draft`, `log.ts:375`).
 
 ### The reading check
 
 `odometer_bounds` (`log.ts:99`): the highest reading of the car's fills dated at or before the new date, and the lowest of those after it (the edited fill itself left out). `read_draft` (`log.ts:317`) rejects a reading outside them, naming the reading it collides with. Equal readings pass.
 
-`parse_decimal` takes `45,3` and `45.3`; with both separators the last is the decimal point. For the odometer a lone separator followed by exactly three digits groups thousands (`123.456` is 123 456 km); for litres and prices it's always the decimal point. Editing a fill writes its reading back so it reads the same: `draft_of` (`log.ts:353`) pads a three-digit fraction to four (`1234.567` becomes `1234.5670`), else it would save as 1 234 567.
+`parse_decimal` takes `45,3` and `45.3`; with both separators the last is the decimal point. For the odometer a lone separator followed by exactly three digits groups thousands (`123.456` is 123 456 km); for litres and prices it's always the decimal point. Editing a fill writes its reading back so it reads the same: `draft_of` (`log.ts:360`) pads a three-digit fraction to four (`1234.567` becomes `1234.5670`), else it would save as 1 234 567.
 
 Saving a fill whose car or fill was deleted in another window meanwhile writes nothing: the form stays open with an error, so the typed values aren't lost.
 
@@ -78,7 +78,7 @@ Line points are evenly spaced by index, not by date; the ticks name the first an
 
 ### Fill rows
 
-Each full fill that closes an interval shows, under its reading line, the km driven, its price per litre and the interval's cost per 100 km (when priced), and on the right its L/100 km and the difference from the car's average (`format_difference`: rounded to 0.1, `+` above in the warning colour, `−` below in the success colour, `±0.0` neutral). The difference shows from two intervals on; with one it's always zero. The stats line wraps instead of truncating, so it fits at 390 px.
+Each full fill that closes an interval shows, under its reading line, the km driven, its price per litre and the interval's cost per 100 km (when priced), and on the right its L/100 km and the difference from the car's average (`format_difference`: rounded to 0.1, `+` above in the error colour, `−` below in the success colour, `±0.0` neutral). The difference shows from two intervals on; with one it's always zero. The stats line wraps instead of truncating, so it fits at 390 px.
 
 ### Stations
 

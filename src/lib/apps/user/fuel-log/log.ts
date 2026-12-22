@@ -343,6 +343,13 @@ export function read_draft(
   return { values, start: round_km(odometer - km) };
 }
 
+/** Km since the tank was full for a draft that is (or became) the car's earliest fill with none typed, so saving keeps the car's start reading. */
+export function start_prefill(draft: FillDraft, fills: Fill[], start: number | null, except?: string): string | null {
+  if (start === null || draft.started_km.trim() || !is_earliest(fills, draft.at, except)) return null;
+  const odometer = parse_decimal(draft.odometer, true);
+  return odometer !== null && start < odometer ? String(round_km(odometer - start)) : null;
+}
+
 // The reading goes back through `parse_decimal` with grouping on, so `1234.567` would come back as thousands.
 function odometer_text(odometer: number): string {
   const text = String(odometer);

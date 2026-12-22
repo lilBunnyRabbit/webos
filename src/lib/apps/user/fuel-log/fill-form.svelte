@@ -13,6 +13,7 @@
     parse_decimal,
     PriceKind,
     read_draft,
+    start_prefill,
     to_datetime_local,
     type Fill,
     type FillDraft,
@@ -23,6 +24,7 @@
   interface Props {
     initial: FillDraft;
     fills: Fill[];
+    start: number | null;
     editing: string | null;
     car_name: string;
     currency: string;
@@ -32,13 +34,16 @@
     oncancel: () => void;
   }
 
-  let { initial, fills, editing, car_name, currency, stations, onsave, ondelete, oncancel }: Props = $props();
+  let { initial, fills, start, editing, car_name, currency, stations, onsave, ondelete, oncancel }: Props = $props();
 
   let draft = $state<FillDraft>(untrack(() => ({ ...initial })));
   let tried = $state(false);
   let save_error = $state<string | null>(null);
 
-  const read = $derived(read_draft(draft, fills, currency, editing ?? undefined));
+  const prefill = $derived(start_prefill(draft, fills, start, editing ?? undefined));
+  let started_full = $derived(prefill !== null || draft.started_full);
+  let started_km = $derived(prefill ?? draft.started_km);
+  const read = $derived(read_draft({ ...draft, started_full, started_km }, fills, currency, editing ?? undefined));
   const error = $derived("error" in read ? read.error : null);
   const bounds = $derived(odometer_bounds(fills, draft.at, editing ?? undefined));
   const litres = $derived(parse_decimal(draft.litres));
@@ -128,15 +133,15 @@
           <span class="grid min-w-0 flex-1">
             <span class="text-ui font-medium">Tank was full before this fill</span>
             <span class="text-2xs text-foreground/65">
-              {draft.started_full ? "This fill counts on its own: its litres over the km since then." : "The car's first fill. Turn on if you had filled to the brim last time."}
+              {started_full ? "This fill counts on its own: its litres over the km since then." : "The car's first fill. Turn on if you had filled to the brim last time."}
             </span>
           </span>
-          <Switch bind:checked={draft.started_full} />
+          <Switch bind:checked={started_full} />
         </label>
-        {#if draft.started_full}
+        {#if started_full}
           <label class="grid gap-1.5">
             <span class={overline}>Km since then</span>
-            <Input bind:value={draft.started_km} inputmode="decimal" autocomplete="off" class="w-32 font-mono tabular-nums" placeholder="km" />
+            <Input bind:value={started_km} inputmode="decimal" autocomplete="off" class="w-32 font-mono tabular-nums" placeholder="km" />
             <span class="text-2xs text-foreground/65">From the trip meter. The earlier fill needs no price.</span>
           </label>
         {/if}

@@ -8,12 +8,14 @@ import {
   EMPTY_FILE,
   fills_of,
   intervals_of,
+  new_draft,
   parse_decimal,
   PriceKind,
   read_draft,
   remove_fill,
   set_start,
   spend_per_month,
+  start_prefill,
   stats_of,
   update_fill,
   type FillValues,
@@ -128,6 +130,16 @@ describe("started full", () => {
     expect(read_draft({ ...draft, odometer: "1100" }, fills, "EUR", fills[0].id)).toMatchObject({ start: 600 });
     expect(read_draft({ ...draft, started_full: false }, fills, "EUR", fills[0].id)).toMatchObject({ start: null });
     expect(read_draft(draft_of(fills[1], "EUR"), fills, "EUR", fills[1].id)).not.toHaveProperty("start");
+  });
+
+  test("a fill dated before the earliest prefills the km that keep the start reading", () => {
+    const fills = fills_of(build([fill(5, 1000, 30), fill(9, 1500, 40)]), "golf");
+    const draft = { ...new_draft(fills, day(1), 500), odometer: "800", litres: "20" };
+    const km = start_prefill(draft, fills, 500);
+    expect(km).toBe("300");
+    expect(read_draft({ ...draft, started_full: true, started_km: km ?? "" }, fills, "EUR")).toMatchObject({ start: 500 });
+    expect(start_prefill({ ...draft, at: day(7) }, fills, 500)).toBeNull();
+    expect(start_prefill({ ...draft, odometer: "400" }, fills, 500)).toBeNull();
   });
 });
 

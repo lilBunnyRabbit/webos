@@ -87,7 +87,7 @@
     {#if intervals.length === 0}
       <p class="text-center text-ui text-foreground/65">
         {fills.some((fill) => fill.full) ? "Log the next full tank to see the first litres per 100 km." : "Log a full tank first: it's where counting starts."}
-        {#if start === null}Was the tank full before your first fill? Open that fill and say so.{/if}
+        {#if start === null || start >= fills[0].odometer}Was the tank full before your first fill? Open that fill and say so.{/if}
       </p>
     {:else if stats.pending > 0}
       <p class="text-center text-ui text-foreground/65">{format_litres(stats.pending)} in partial fills count toward the next full tank.</p>
@@ -211,7 +211,7 @@
                     <span class="text-2xs text-foreground/65">L/100 km</span>
                     {#if difference !== null}
                       <span
-                        class="font-mono text-2xs tabular-nums {Math.round(difference * 10) > 0 ? 'text-warning' : Math.round(difference * 10) < 0 ? 'text-success' : 'text-foreground/65'}"
+                        class="font-mono text-2xs tabular-nums {Math.round(difference * 10) > 0 ? 'text-error' : Math.round(difference * 10) < 0 ? 'text-success' : 'text-foreground/65'}"
                         title="Average {format_consumption(stats.average!)} L/100 km">{format_difference(difference)} avg</span
                       >
                     {/if}
