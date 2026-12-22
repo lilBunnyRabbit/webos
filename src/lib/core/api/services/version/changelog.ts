@@ -5,6 +5,18 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.24.0",
+    date: "2026-12-22",
+    title: "Fuel Log stats per fill",
+    changes: [
+      {
+        kind: IMPROVED,
+        apps: ["fuel-log"],
+        text: "Fuel Log counts your first fill when the tank was already full before it, shows each fill's litres per 100 km, distance, price and difference from your average, and charts consumption per month and, after a year, by month of the year.",
+      },
+    ],
+  },
+  {
     version: "4.23.0",
     date: "2026-12-21",
     title: "Fuel Log",

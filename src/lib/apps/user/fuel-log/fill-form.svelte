@@ -5,6 +5,7 @@
   import { untrack } from "svelte";
   import {
     format_km,
+    is_earliest,
     format_money,
     format_unit_price,
     from_datetime_local,
@@ -26,7 +27,7 @@
     car_name: string;
     currency: string;
     stations: string[];
-    onsave: (values: FillValues) => string | null;
+    onsave: (values: FillValues, start: number | null | undefined) => string | null;
     ondelete: () => void;
     oncancel: () => void;
   }
@@ -41,6 +42,7 @@
   const error = $derived("error" in read ? read.error : null);
   const bounds = $derived(odometer_bounds(fills, draft.at, editing ?? undefined));
   const litres = $derived(parse_decimal(draft.litres));
+  const earliest = $derived(is_earliest(fills, draft.at, editing ?? undefined));
 
   const other_price = $derived.by(() => {
     if (!litres || litres <= 0 || !draft.price.trim()) return null;
@@ -77,7 +79,7 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     tried = true;
-    save_error = "values" in read ? onsave(read.values) : null;
+    save_error = "values" in read ? onsave(read.values, read.start) : null;
   }
 
   const overline = "text-2xs font-medium tracking-wide text-foreground/65 uppercase";
@@ -119,6 +121,27 @@
       </span>
       <Switch bind:checked={draft.full} />
     </label>
+
+    {#if earliest}
+      <div class="grid gap-3 rounded-lg bg-background-light px-3 py-2.5 ring-1 ring-foreground/8">
+        <label class="flex items-center gap-3">
+          <span class="grid min-w-0 flex-1">
+            <span class="text-ui font-medium">Tank was full before this fill</span>
+            <span class="text-2xs text-foreground/65">
+              {draft.started_full ? "This fill counts on its own: its litres over the km since then." : "The car's first fill. Turn on if you had filled to the brim last time."}
+            </span>
+          </span>
+          <Switch bind:checked={draft.started_full} />
+        </label>
+        {#if draft.started_full}
+          <label class="grid gap-1.5">
+            <span class={overline}>Km since then</span>
+            <Input bind:value={draft.started_km} inputmode="decimal" autocomplete="off" class="w-32 font-mono tabular-nums" placeholder="km" />
+            <span class="text-2xs text-foreground/65">From the trip meter. The earlier fill needs no price.</span>
+          </label>
+        {/if}
+      </div>
+    {/if}
 
     <fieldset class="grid gap-1.5">
       <legend class={cn(overline, "mb-1.5")}>Price <span class="normal-case">· {currency}, optional</span></legend>

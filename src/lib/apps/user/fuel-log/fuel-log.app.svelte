@@ -22,9 +22,11 @@
     remove_fill,
     rename_car,
     set_currency,
+    set_start,
     stations_of,
     update_fill,
     type Car,
+    type Fill,
     type FillDraft,
     type FillValues,
   } from "./log";
@@ -84,13 +86,19 @@
   }
 
   function add(car: Car) {
-    editing = { kind: "fill", id: null, car: car.id, draft: new_draft(fills_of(file.value, car.id), Date.now()) };
+    editing = { kind: "fill", id: null, car: car.id, draft: new_draft(fills_of(file.value, car.id), Date.now(), car.start ?? null) };
   }
 
-  function save(edit: Extract<Editing, { kind: "fill" }>, values: FillValues): string | null {
+  function edit_fill(car: Car, fill: Fill) {
+    const earliest = fills_of(file.value, car.id)[0]?.id === fill.id;
+    editing = { kind: "fill", id: fill.id, car: car.id, draft: draft_of(fill, file.value.currency, earliest ? (car.start ?? null) : null) };
+  }
+
+  function save(edit: Extract<Editing, { kind: "fill" }>, values: FillValues, start: number | null | undefined): string | null {
     if (!file.value.cars.some((car) => car.id === edit.car)) return "This car was deleted in another window, so the fill can't be saved.";
     if (edit.id && !file.value.fills.some((fill) => fill.id === edit.id)) return "This fill was deleted in another window, so the change can't be saved.";
-    file.value = edit.id ? update_fill(file.value, edit.id, values) : add_fill(file.value, edit.car, values, crypto.randomUUID());
+    const next = edit.id ? update_fill(file.value, edit.id, values) : add_fill(file.value, edit.car, values, crypto.randomUUID());
+    file.value = start === undefined ? next : set_start(next, edit.car, start);
     editing = null;
     return null;
   }
@@ -182,7 +190,7 @@
           car_name={cars.find((car) => car.id === edit.car)?.name ?? ""}
           currency={file.value.currency}
           {stations}
-          onsave={(values) => save(edit, values)}
+          onsave={(values, start) => save(edit, values, start)}
           ondelete={() => edit.id && delete_fill(edit.id)}
           oncancel={() => (editing = null)}
         />
@@ -207,7 +215,7 @@
         </EmptyState>
       {:else if selected}
         {@const car = selected}
-        <CarView {fills} currency={file.value.currency} now={clock.now} onadd={() => add(car)} onedit={(fill) => (editing = { kind: "fill", id: fill.id, car: car.id, draft: draft_of(fill, file.value.currency) })} />
+        <CarView {fills} start={car.start ?? null} currency={file.value.currency} now={clock.now} onadd={() => add(car)} onedit={(fill) => edit_fill(car, fill)} />
       {/if}
     </div>
   </div>

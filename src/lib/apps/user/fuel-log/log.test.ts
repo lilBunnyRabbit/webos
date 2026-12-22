@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   add_car,
   add_fill,
+  consumption_by_month_of_year,
+  consumption_per_month,
   draft_of,
   EMPTY_FILE,
   fills_of,
@@ -10,6 +12,7 @@ import {
   PriceKind,
   read_draft,
   remove_fill,
+  set_start,
   spend_per_month,
   stats_of,
   update_fill,
@@ -91,7 +94,7 @@ describe("the form", () => {
 
   test("rejects a reading below the fill before or above the fill after", () => {
     const fills = fills_of(build([fill(1, 1000, 40), fill(9, 2000, 40)]), "golf");
-    const draft = { at: day(5), odometer: "900", litres: "30", full: true, price_kind: PriceKind.TOTAL, price: "", station: "" };
+    const draft = { at: day(5), odometer: "900", litres: "30", full: true, price_kind: PriceKind.TOTAL, price: "", station: "", started_full: false, started_km: "" };
     expect(read_draft(draft, fills, "EUR")).toHaveProperty("error");
     expect(read_draft({ ...draft, odometer: "2100" }, fills, "EUR")).toHaveProperty("error");
     expect(read_draft({ ...draft, odometer: "1500", price: "60,50" }, fills, "EUR")).toMatchObject({
@@ -108,4 +111,45 @@ test("spend per month ends on the current month", () => {
     { month: "2031-03", spent: 140 },
     { month: "2031-04", spent: 0 },
   ]);
+});
+
+describe("started full", () => {
+  test("the earliest fill closes an interval from the start reading, and editing it keeps the km", () => {
+    const file = set_start(build([fill(1, 1000, 30, { price: null }), fill(9, 1500, 40)]), "golf", 500);
+    const fills = fills_of(file, "golf");
+    const start = file.cars[0].start ?? null;
+    expect(intervals_of(fills, start)).toMatchObject([
+      { km: 500, litres: 30, l_per_100: 6, cost: null },
+      { km: 500, litres: 40, l_per_100: 8, cost: 80 },
+    ]);
+    expect(stats_of(fills, intervals_of(fills, start)).km).toBe(1000);
+    const draft = draft_of(fills[0], "EUR", start);
+    expect(draft).toMatchObject({ started_full: true, started_km: "500" });
+    expect(read_draft({ ...draft, odometer: "1100" }, fills, "EUR", fills[0].id)).toMatchObject({ start: 600 });
+    expect(read_draft({ ...draft, started_full: false }, fills, "EUR", fills[0].id)).toMatchObject({ start: null });
+    expect(read_draft(draft_of(fills[1], "EUR"), fills, "EUR", fills[1].id)).not.toHaveProperty("start");
+  });
+});
+
+describe("month trends", () => {
+  const month = (y: number, m: number) => new Date(y, m, 10).getTime();
+
+  test("each month weighs its tanks by distance, in the month of the closing fill", () => {
+    const file = build([
+      fill(1, 0, 40, { at: month(2031, 0) }),
+      fill(2, 100, 10, { at: month(2031, 1) }),
+      fill(3, 1100, 50, { at: month(2031, 1) }),
+      fill(4, 1600, 40, { at: month(2031, 3) }),
+    ]);
+    const months = consumption_per_month(intervals_of(fills_of(file, "golf")), month(2031, 3), 4);
+    expect(months.map((m) => m.l_per_100)).toEqual([null, (60 / 1100) * 100, null, 8]);
+  });
+
+  test("month of year joins the same month across years, only past 12 months", () => {
+    const fills = [fill(1, 0, 40, { at: month(2030, 0) }), fill(2, 500, 30, { at: month(2030, 1) }), fill(3, 1000, 40, { at: month(2031, 1) })];
+    expect(consumption_by_month_of_year(intervals_of(fills_of(build(fills.slice(0, 2)), "golf")))).toBeNull();
+    const by_month = consumption_by_month_of_year(intervals_of(fills_of(build(fills), "golf")));
+    expect(by_month?.[1]).toBeCloseTo(7);
+    expect(by_month?.[0]).toBeNull();
+  });
 });

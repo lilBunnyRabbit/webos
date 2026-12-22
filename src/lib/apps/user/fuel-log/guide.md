@@ -14,10 +14,13 @@ Add a car for each one you fill up, and switch between them in the bar at the to
 
 - Fill to the brim every time you can. Between two full tanks, the litres you put in at the second one (plus any partial fills in between) are what the car used for the kilometres in between.
 - Your first full tank only sets the starting point. The numbers start at the second.
+- Was the tank already full before your first fill? Open that fill, turn on **Tank was full before this fill** and type the km since then from the trip meter. That fill then counts on its own.
 - A partial fill isn't lost: its litres count toward the next full tank.
 
 ## Dashboard
 
-Each car shows its average litres per 100 km, the last three tanks, the last tank, the cost per 100 km, the distance, the fuel and the money spent; a line of litres per 100 km per tank with the average, spend per month and the price per litre over time.
+Each car shows its average litres per 100 km, the last three tanks, the last tank, the cost per 100 km, the distance, the fuel and the money spent; a line of litres per 100 km per tank with the average, litres per 100 km and spend per month, and the price per litre over time. Once your log covers more than a year, a chart puts every January together, every February and so on, to show the seasons.
+
+Each full tank in the list shows its litres per 100 km, how far it is from your average, the km driven, the price per litre and the cost per 100 km.
 
 Your log is saved in a file shown in the status bar.

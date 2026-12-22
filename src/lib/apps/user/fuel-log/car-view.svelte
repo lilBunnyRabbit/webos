@@ -4,7 +4,10 @@
   import BarChart from "./bar-chart.svelte";
   import LineChart from "./line-chart.svelte";
   import {
+    consumption_by_month_of_year,
+    consumption_per_month,
     format_consumption,
+    format_difference,
     format_day,
     format_km,
     format_litres,
@@ -12,6 +15,7 @@
     format_unit_price,
     intervals_of,
     month_label,
+    month_name,
     per_litre_of,
     RECENT,
     spend_per_month,
@@ -22,23 +26,27 @@
 
   interface Props {
     fills: Fill[];
+    start: number | null;
     currency: string;
     now: number;
     onadd: () => void;
     onedit: (fill: Fill) => void;
   }
 
-  let { fills, currency, now, onadd, onedit }: Props = $props();
+  let { fills, start, currency, now, onadd, onedit }: Props = $props();
 
   const PAGE = 30;
   const MONTHS = 12;
   let shown = $state(PAGE);
 
-  const intervals = $derived(intervals_of(fills));
+  const intervals = $derived(intervals_of(fills, start));
   const stats = $derived(stats_of(fills, intervals));
   const by_fill = $derived(new Map(intervals.map((interval) => [interval.to.id, interval])));
   const newest_first = $derived([...fills].reverse());
   const months = $derived(spend_per_month(fills, now, MONTHS));
+  const monthly = $derived(consumption_per_month(intervals, now, MONTHS));
+  const by_month = $derived(consumption_by_month_of_year(intervals));
+  const month_ticks = $derived([2, 5, 8, 11].map((i) => ({ at: i, text: month_label(months[i].month) })));
   const priced = $derived(fills.filter((fill) => fill.price));
   const money = (amount: number) => format_money(amount, currency);
 
@@ -79,6 +87,7 @@
     {#if intervals.length === 0}
       <p class="text-center text-ui text-foreground/65">
         {fills.some((fill) => fill.full) ? "Log the next full tank to see the first litres per 100 km." : "Log a full tank first: it's where counting starts."}
+        {#if start === null}Was the tank full before your first fill? Open that fill and say so.{/if}
       </p>
     {:else if stats.pending > 0}
       <p class="text-center text-ui text-foreground/65">{format_litres(stats.pending)} in partial fills count toward the next full tank.</p>
@@ -102,13 +111,29 @@
     </Section>
 
     <div class="grid gap-6 @3xl:grid-cols-2">
+      <Section title="Litres per 100 km per month" description="The last {MONTHS} months, by the fill that closes each tank.">
+        <div class="p-3">
+          {#if monthly.some((m) => m.l_per_100 !== null)}
+            <BarChart
+              values={monthly.map((m) => m.l_per_100 ?? 0)}
+              titles={monthly.map((m) => `${month_label(m.month, true)}: ${m.l_per_100 === null ? "no full tank" : `${format_consumption(m.l_per_100)} L/100 km`}`)}
+              ticks={month_ticks}
+              format={format_consumption}
+              label="Litres per 100 km per month"
+            />
+          {:else}
+            <p class="py-6 text-center text-ui text-foreground/65">No full tank closed in the last {MONTHS} months.</p>
+          {/if}
+        </div>
+      </Section>
+
       <Section title="Spend per month" description="The last {MONTHS} months.">
         <div class="p-3">
           {#if months.some((m) => m.spent > 0)}
             <BarChart
               values={months.map((m) => m.spent)}
               titles={months.map((m) => `${month_label(m.month, true)}: ${money(m.spent)}`)}
-              ticks={[0, 3, 6, 9].map((i) => ({ at: i + 2, text: month_label(months[i + 2].month) }))}
+              ticks={month_ticks}
               format={(value) => format_money(value, currency, true)}
               label="Spend per month"
             />
@@ -118,7 +143,7 @@
         </div>
       </Section>
 
-      <Section title="Price per litre" description="Each fill with a price.">
+      <Section title="Price per litre" description="Each fill with a price." class={by_month ? "" : "@3xl:col-span-2"}>
         <div class="p-3">
           {#if priced.length > 1}
             <LineChart
@@ -133,13 +158,29 @@
           {/if}
         </div>
       </Section>
+
+      {#if by_month}
+        {@const values = by_month}
+        <Section title="By month of year" description="Every January together, every February together, across the years.">
+          <div class="p-3">
+            <BarChart
+              values={values.map((value) => value ?? 0)}
+              titles={values.map((value, i) => `${month_name(i)}: ${value === null ? "no full tank" : `${format_consumption(value)} L/100 km`}`)}
+              ticks={[0, 3, 6, 9].map((i) => ({ at: i, text: month_name(i) }))}
+              format={format_consumption}
+              label="Litres per 100 km by month of year"
+            />
+          </div>
+        </Section>
+      {/if}
     </div>
 
-    <Section title="Fills" description="Newest first. Click one to fix it or delete it.">
+    <Section title="Fills" description="Newest first, each full tank with its litres per 100 km and the difference from the average. Click one to fix it or delete it.">
       <ul class="p-1">
         {#each newest_first.slice(0, shown) as fill (fill.id)}
           {@const interval = by_fill.get(fill.id)}
           {@const total = total_of(fill)}
+          {@const per_litre = per_litre_of(fill)}
           <li>
             <button
               type="button"
@@ -152,14 +193,28 @@
                   {#if fill.station}<span class="truncate text-foreground/65">{fill.station}</span>{/if}
                 </span>
                 <span class="truncate font-mono text-2xs text-foreground/65 tabular-nums">{format_km(fill.odometer)} · {format_litres(fill.litres)}{total === null ? "" : ` · ${money(total)}`}</span>
+                {#if fill.full && interval}
+                  <span class="flex flex-wrap gap-x-3 font-mono text-2xs text-foreground/80 tabular-nums">
+                    <span>{format_km(interval.km)} driven</span>
+                    {#if per_litre !== null}<span>{format_unit_price(per_litre, currency)}/L</span>{/if}
+                    {#if interval.cost !== null}<span>{money((interval.cost / interval.km) * 100)}/100 km</span>{/if}
+                  </span>
+                {/if}
               </span>
               <span class="shrink-0 text-right">
                 {#if !fill.full}
                   <Badge>Partial</Badge>
                 {:else if interval}
+                  {@const difference = stats.average === null || intervals.length < 2 ? null : interval.l_per_100 - stats.average}
                   <span class="grid">
                     <span class="font-mono text-sm tabular-nums">{format_consumption(interval.l_per_100)}</span>
                     <span class="text-2xs text-foreground/65">L/100 km</span>
+                    {#if difference !== null}
+                      <span
+                        class="font-mono text-2xs tabular-nums {Math.round(difference * 10) > 0 ? 'text-warning' : Math.round(difference * 10) < 0 ? 'text-success' : 'text-foreground/65'}"
+                        title="Average {format_consumption(stats.average!)} L/100 km">{format_difference(difference)} avg</span
+                      >
+                    {/if}
                   </span>
                 {:else}
                   <span class="text-2xs text-foreground/65">{fill === fills.find((f) => f.full) ? "Start" : "Full"}</span>

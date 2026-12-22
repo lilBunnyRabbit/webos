@@ -10,7 +10,12 @@ export type PriceKind = (typeof PriceKind)[keyof typeof PriceKind];
 
 const CurrencySchema = z.string().regex(/^[A-Z]{3}$/);
 
-export const CarSchema = z.object({ id: z.string(), name: z.string() });
+export const CarSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The reading at which the tank was full before the car's earliest fill, when the owner says so. */
+  start: z.number().min(0).optional(),
+});
 export type Car = z.infer<typeof CarSchema>;
 
 export const PriceSchema = z.object({ kind: z.enum(PriceKind), amount: z.number().positive() });
@@ -52,6 +57,13 @@ export function rename_car(file: FuelFile, id: string, name: string): FuelFile {
 
 export function remove_car(file: FuelFile, id: string): FuelFile {
   return { ...file, cars: file.cars.filter((car) => car.id !== id), fills: file.fills.filter((fill) => fill.car !== id) };
+}
+
+export function set_start(file: FuelFile, id: string, start: number | null): FuelFile {
+  return {
+    ...file,
+    cars: file.cars.map((car) => (car.id !== id ? car : start === null ? { id: car.id, name: car.name } : { id: car.id, name: car.name, start })),
+  };
 }
 
 export function car_name_taken(file: FuelFile, name: string, except?: string): boolean {
@@ -106,7 +118,7 @@ export function per_litre_of(fill: Pick<Fill, "litres" | "price">): number | nul
 }
 
 export interface Interval {
-  from: Fill;
+  from_odometer: number;
   to: Fill;
   km: number;
   litres: number;
@@ -117,11 +129,12 @@ export interface Interval {
 /**
  * Full-tank method. The first full fill only sets the baseline; partial fills carry their litres to the next full
  * fill; fills before the first full one count toward nothing. A full fill at the same reading as the last full one
- * drove nothing, so it becomes the new baseline and its litres count toward no interval.
+ * drove nothing, so it becomes the new baseline and its litres count toward no interval. A `start` reading below the
+ * earliest fill is a full tank before it, so the earliest fill already closes (or carries toward) an interval.
  */
-export function intervals_of(fills: Fill[]): Interval[] {
+export function intervals_of(fills: Fill[], start: number | null = null): Interval[] {
   const intervals: Interval[] = [];
-  let base: Fill | null = null;
+  let base: { odometer: number } | null = start !== null && fills.length > 0 && start < fills[0].odometer ? { odometer: start } : null;
   let litres = 0;
   let cost: number | null = 0;
   for (const fill of fills) {
@@ -134,7 +147,7 @@ export function intervals_of(fills: Fill[]): Interval[] {
     cost = cost === null || total === null ? null : cost + total;
     if (!fill.full) continue;
     const km = fill.odometer - base.odometer;
-    if (km > 0) intervals.push({ from: base, to: fill, km, litres, l_per_100: (litres / km) * 100, cost });
+    if (km > 0) intervals.push({ from_odometer: base.odometer, to: fill, km, litres, l_per_100: (litres / km) * 100, cost });
     base = fill;
     litres = 0;
     cost = 0;
@@ -162,10 +175,11 @@ export interface Stats {
 export const RECENT = 3;
 
 export function stats_of(fills: Fill[], intervals = intervals_of(fills)): Stats {
+  const first = intervals[0]?.from_odometer;
   const priced = intervals.filter((interval) => interval.cost !== null);
   const priced_km = priced.reduce((sum, interval) => sum + interval.km, 0);
   const last_full = fills.map((fill) => fill.full).lastIndexOf(true);
-  const readings = fills.map((fill) => fill.odometer);
+  const readings = [...fills.map((fill) => fill.odometer), ...(first === undefined ? [] : [first])];
   return {
     average: consumption(intervals),
     recent: consumption(intervals.slice(-RECENT)),
@@ -194,6 +208,40 @@ export function spend_per_month(fills: Fill[], now: number, months = 12): MonthS
     const key = month_key(new Date(today.getFullYear(), today.getMonth() - (months - 1 - i), 1).getTime());
     return { month: key, spent: sums.get(key) ?? 0 };
   });
+}
+
+export interface MonthConsumption {
+  month: string;
+  l_per_100: number | null;
+}
+
+// An interval counts in the month of the fill that closes it; each month is weighted by distance, like the average.
+export function consumption_per_month(intervals: Interval[], now: number, months = 12): MonthConsumption[] {
+  const groups = group_by(intervals, (interval) => month_key(interval.to.at));
+  const today = new Date(now);
+  return Array.from({ length: months }, (_, i) => {
+    const key = month_key(new Date(today.getFullYear(), today.getMonth() - (months - 1 - i), 1).getTime());
+    return { month: key, l_per_100: consumption(groups.get(key) ?? []) };
+  });
+}
+
+/** Every January together, every February together, across years. Null until the intervals span more than 12 months. */
+export function consumption_by_month_of_year(intervals: Interval[]): (number | null)[] | null {
+  const indices = intervals.map((interval) => month_index(interval.to.at));
+  if (indices.length === 0 || Math.max(...indices) - Math.min(...indices) < 12) return null;
+  const groups = group_by(intervals, (interval) => new Date(interval.to.at).getMonth());
+  return Array.from({ length: 12 }, (_, month) => consumption(groups.get(month) ?? []));
+}
+
+function group_by<K>(intervals: Interval[], key: (interval: Interval) => K): Map<K, Interval[]> {
+  const groups = new Map<K, Interval[]>();
+  for (const interval of intervals) groups.set(key(interval), [...(groups.get(key(interval)) ?? []), interval]);
+  return groups;
+}
+
+function month_index(at: number): number {
+  const date = new Date(at);
+  return date.getFullYear() * 12 + date.getMonth();
 }
 
 function month_key(at: number): string {
@@ -254,9 +302,24 @@ export interface FillDraft {
   price_kind: PriceKind;
   price: string;
   station: string;
+  /** Only asked on the car's earliest fill: the tank was full before it, this many km ago. */
+  started_full: boolean;
+  started_km: string;
 }
 
-export function read_draft(draft: FillDraft, fills: Fill[], currency: string, except?: string): { values: FillValues } | { error: string } {
+export function is_earliest(fills: Fill[], at: number, except?: string): boolean {
+  return !fills.some((fill) => fill.id !== except && fill.at <= at);
+}
+
+const round_km = (km: number) => Math.round(km * 1000) / 1000;
+
+/** `start` is the car's new start reading (null clears it); left out when the fill isn't the earliest and can't change it. */
+export function read_draft(
+  draft: FillDraft,
+  fills: Fill[],
+  currency: string,
+  except?: string
+): { values: FillValues; start?: number | null } | { error: string } {
   if (!Number.isFinite(draft.at)) return { error: "Pick when you filled up." };
   const odometer = parse_decimal(draft.odometer, true);
   if (odometer === null) return { error: "Enter the odometer reading in km." };
@@ -271,7 +334,13 @@ export function read_draft(draft: FillDraft, fills: Fill[], currency: string, ex
     if (amount === null || amount <= 0) return { error: draft.price_kind === PriceKind.TOTAL ? "Enter the total paid, or leave it empty." : "Enter the price per litre, or leave it empty." };
     price = { kind: draft.price_kind, amount };
   }
-  return { values: { at: draft.at, odometer, litres, full: draft.full, price, station: draft.station.trim() } };
+  const values = { at: draft.at, odometer, litres, full: draft.full, price, station: draft.station.trim() };
+  if (!is_earliest(fills, draft.at, except)) return { values };
+  if (!draft.started_full) return { values, start: null };
+  const km = parse_decimal(draft.started_km);
+  if (km === null || km <= 0) return { error: "Enter the km driven since the tank was full, above zero." };
+  if (km > odometer) return { error: `That's more than the odometer reads (${format_km(odometer)}).` };
+  return { values, start: round_km(odometer - km) };
 }
 
 // The reading goes back through `parse_decimal` with grouping on, so `1234.567` would come back as thousands.
@@ -280,7 +349,9 @@ function odometer_text(odometer: number): string {
   return parse_decimal(text, true) === odometer ? text : odometer.toFixed(4);
 }
 
-export function draft_of(fill: Fill, currency: string): FillDraft {
+/** `start` is the car's start reading when this fill is its earliest. */
+export function draft_of(fill: Fill, currency: string, start: number | null = null): FillDraft {
+  const started_full = start !== null && start < fill.odometer;
   return {
     at: fill.at,
     odometer: odometer_text(fill.odometer),
@@ -289,12 +360,24 @@ export function draft_of(fill: Fill, currency: string): FillDraft {
     price_kind: fill.price?.kind ?? PriceKind.PER_LITRE,
     price: fill.price ? (fill.price.kind === PriceKind.TOTAL ? fill.price.amount.toFixed(fraction_digits(currency)) : String(fill.price.amount)) : "",
     station: fill.station,
+    started_full,
+    started_km: started_full ? String(round_km(fill.odometer - start)) : "",
   };
 }
 
-export function new_draft(fills: Fill[], now: number): FillDraft {
+export function new_draft(fills: Fill[], now: number, start: number | null = null): FillDraft {
   const last_priced = fills.filter((fill) => fill.price).at(-1);
-  return { at: now, odometer: "", litres: "", full: true, price_kind: last_priced?.price?.kind ?? PriceKind.PER_LITRE, price: "", station: "" };
+  return {
+    at: now,
+    odometer: "",
+    litres: "",
+    full: true,
+    price_kind: last_priced?.price?.kind ?? PriceKind.PER_LITRE,
+    price: "",
+    station: "",
+    started_full: start !== null,
+    started_km: "",
+  };
 }
 
 const number_format = (digits: number) => new Intl.NumberFormat([], { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -333,6 +416,15 @@ export function format_day(at: number, now: number): string {
   const date = new Date(at);
   const same_year = date.getFullYear() === new Date(now).getFullYear();
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(same_year ? {} : { year: "numeric" }) });
+}
+
+export function format_difference(l_per_100: number): string {
+  const rounded = Math.round(l_per_100 * 10) / 10;
+  return rounded === 0 ? `±${format_consumption(0)}` : `${rounded > 0 ? "+" : "−"}${format_consumption(Math.abs(rounded))}`;
+}
+
+export function month_name(index: number): string {
+  return new Date(2000, index, 1).toLocaleDateString(undefined, { month: "short" });
 }
 
 export function month_label(month: string, long = false): string {
