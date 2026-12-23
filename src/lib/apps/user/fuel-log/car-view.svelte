@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Section } from "$lib/core/components/ui";
+  import { Button, Section } from "$lib/core/components/ui";
   import { ClockCounterClockwise, GasPump, Plus, Question } from "phosphor-svelte";
   import BarChart from "./bar-chart.svelte";
   import LineChart from "./line-chart.svelte";
@@ -64,6 +64,26 @@
     { label: "Fuel", value: format_litres(stats.litres), lead: false },
     { label: "Spent", value: money(stats.spent), lead: false },
   ]);
+
+  const COLUMNS = "3.5rem 3rem 5rem minmax(0,1fr) 4.5rem 4.5rem 4.5rem 4.5rem 4.5rem";
+  const first_full = $derived(fills.find((fill) => fill.full));
+  type RowKind = "interval" | "missed" | "partial" | "start" | "restart" | "full";
+  const KIND_LABEL: Record<RowKind, string> = { interval: "", missed: "Gap", partial: "Partial", start: "Start", restart: "New start", full: "Full" };
+
+  function row_of(fill: Fill) {
+    const interval = by_fill.get(fill.id) ?? null;
+    const missed = fill.missed && fill.id !== fills[0].id;
+    const kind: RowKind = missed ? "missed" : !fill.full ? "partial" : interval ? "interval" : fill === first_full ? "start" : restarts.has(fill.id) ? "restart" : "full";
+    const difference = interval && stats.average !== null && intervals.length >= 2 ? interval.l_per_100 - stats.average : null;
+    const cost_per_100 = interval && interval.cost !== null ? (interval.cost / interval.km) * 100 : null;
+    const note = kind === "restart" ? "After a missed fill-up" : kind !== "missed" ? "" : fill.full ? "Missed fill-up before" : "Partial, missed fill-up before";
+    return { interval, kind, note, difference, cost_per_100, total: total_of(fill), per_litre: per_litre_of(fill) };
+  }
+
+  function difference_tone(difference: number) {
+    const rounded = Math.round(difference * 10);
+    return rounded > 0 ? "text-error" : rounded < 0 ? "text-success" : "text-foreground/65";
+  }
 
   function index_ticks(count: number, text: (i: number) => string) {
     if (count === 0) return [];
@@ -181,70 +201,57 @@
     </div>
 
     <Section title="Fills" description="Newest first, each full tank with its litres per 100 km and the difference from the average. Click one to fix it or delete it.">
-      <ul class="p-1">
+      <div class="hidden grid-cols-(--fill-columns) gap-x-3 px-4 pt-3 pb-1.5 text-2xs tracking-wide text-foreground/65 uppercase @3xl:grid" style:--fill-columns={COLUMNS}>
+        <span class="text-right">L/100 km</span><span class="text-right">Avg</span><span>Date</span><span>Station</span>
+        <span class="text-right">Driven</span><span class="text-right">Litres</span><span class="text-right">Per litre</span><span class="text-right">Paid</span><span class="text-right">Per 100 km</span>
+      </div>
+      <ul class="divide-y divide-foreground/8">
         {#each newest_first.slice(0, shown) as fill (fill.id)}
-          {@const interval = by_fill.get(fill.id)}
-          {@const total = total_of(fill)}
-          {@const per_litre = per_litre_of(fill)}
-          {@const missed = fill.missed && fill.id !== fills[0].id}
+          {@const row = row_of(fill)}
           <li class="grid">
             <button
               type="button"
-              class="flex min-h-12 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-foreground/6 focus-visible:outline-2 focus-visible:outline-cottontail"
+              class="grid w-full grid-cols-[3.5rem_minmax(0,1fr)_auto] gap-x-3 px-4 py-2.5 text-left hover:bg-foreground/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cottontail @3xl:grid-cols-(--fill-columns) @3xl:items-baseline"
+              style:--fill-columns={COLUMNS}
               onclick={() => onedit(fill)}
             >
-              <span class="grid min-w-0 flex-1">
-                <span class="flex min-w-0 items-center gap-1.5 text-ui">
-                  <span class="shrink-0">{format_day(fill.at, now)}</span>
-                  {#if fill.station}<span class="truncate text-foreground/65">{fill.station}</span>{/if}
+              {#if row.interval}
+                <span class="row-span-3 grid content-start justify-items-end @3xl:contents">
+                  <span class="text-right font-mono text-base leading-5 tabular-nums">{format_consumption(row.interval.l_per_100)}</span>
+                  <span class="text-right font-mono text-2xs tabular-nums {row.difference === null ? 'text-foreground/65' : difference_tone(row.difference)}">
+                    {row.difference === null ? "" : format_difference(row.difference)}
+                  </span>
                 </span>
-                <span class="truncate font-mono text-2xs text-foreground/65 tabular-nums">{format_km(fill.odometer)} · {format_litres(fill.litres)}{total === null ? "" : ` · ${money(total)}`}</span>
-                {#if fill.full && interval}
-                  <span class="flex flex-wrap gap-x-3 font-mono text-2xs text-foreground/80 tabular-nums">
-                    <span>{format_km(interval.km)} driven</span>
-                    {#if per_litre !== null}<span>{format_unit_price(per_litre, currency)}/L</span>{/if}
-                    {#if interval.cost !== null}<span>{money((interval.cost / interval.km) * 100)}/100 km</span>{/if}
-                  </span>
-                {/if}
+              {:else}
+                <span class="row-span-3 pt-0.5 text-right text-2xs text-foreground/65 @3xl:col-span-2 @3xl:pt-0">{KIND_LABEL[row.kind]}</span>
+              {/if}
+              <span class="grid">
+                <span class="text-ui leading-5 font-medium">{format_day(fill.at, now)}</span>
+                <span class="hidden font-mono text-2xs text-foreground/65 tabular-nums @3xl:block">{format_km(fill.odometer)}</span>
               </span>
-              <span class="shrink-0 text-right">
-                {#if missed}
-                  <span class="grid justify-items-end gap-0.5">
-                    {#if !fill.full}<Badge>Partial</Badge>{/if}
-                    <span class="max-w-28 text-2xs text-foreground/65">Missed fill-up before</span>
-                  </span>
-                {:else if !fill.full}
-                  <Badge>Partial</Badge>
-                {:else if interval}
-                  {@const difference = stats.average === null || intervals.length < 2 ? null : interval.l_per_100 - stats.average}
-                  <span class="grid">
-                    <span class="font-mono text-sm tabular-nums">{format_consumption(interval.l_per_100)}</span>
-                    <span class="text-2xs text-foreground/65">L/100 km</span>
-                    {#if difference !== null}
-                      <span
-                        class="font-mono text-2xs tabular-nums {Math.round(difference * 10) > 0 ? 'text-error' : Math.round(difference * 10) < 0 ? 'text-success' : 'text-foreground/65'}"
-                        title="Average {format_consumption(stats.average!)} L/100 km">{format_difference(difference)} avg</span
-                      >
-                    {/if}
-                  </span>
-                {:else}
-                  {#if fill === fills.find((f) => f.full)}
-                    <span class="text-2xs text-foreground/65">Start</span>
-                  {:else if restarts.has(fill.id)}
-                    <span class="block max-w-28 text-2xs text-foreground/65">New start after a missed fill-up</span>
-                  {:else}
-                    <span class="text-2xs text-foreground/65">Full</span>
-                  {/if}
-                {/if}
+              <span class="text-right font-mono text-ui leading-5 tabular-nums @3xl:hidden">{row.total === null ? "" : money(row.total)}</span>
+              <span class="col-span-2 grid min-w-0 @3xl:col-span-1">
+                {#if fill.station}<span class="truncate text-2xs text-foreground/65 @3xl:text-ui @3xl:text-foreground/80" title={fill.station}>{fill.station}</span>{/if}
+                {#if row.note}<span class="text-2xs text-foreground/65">{row.note}</span>{/if}
               </span>
+              <span class="col-span-2 mt-0.5 flex flex-wrap gap-x-2.5 font-mono text-2xs text-foreground/65 tabular-nums @3xl:hidden">
+                <span>{row.interval ? `${format_km(row.interval.km)} driven` : format_km(fill.odometer)}</span>
+                <span>{format_litres(fill.litres)}</span>
+                {#if row.per_litre !== null}<span>{format_unit_price(row.per_litre, currency)}/L</span>{/if}
+                {#if row.cost_per_100 !== null}<span>{money(row.cost_per_100)}/100 km</span>{/if}
+              </span>
+              <span class="hidden text-right font-mono text-2xs tabular-nums @3xl:block">{row.interval ? format_km(row.interval.km) : "–"}</span>
+              <span class="hidden text-right font-mono text-2xs tabular-nums @3xl:block">{format_litres(fill.litres)}</span>
+              <span class="hidden text-right font-mono text-2xs tabular-nums @3xl:block">{row.per_litre === null ? "–" : format_unit_price(row.per_litre, currency)}</span>
+              <span class="hidden text-right font-mono text-2xs tabular-nums @3xl:block">{row.total === null ? "–" : money(row.total)}</span>
+              <span class="hidden text-right font-mono text-2xs tabular-nums @3xl:block">{row.cost_per_100 === null ? "–" : money(row.cost_per_100)}</span>
             </button>
             {#if hints.has(fill.id)}
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-1.5 text-2xs text-foreground/80">
-                <Question class="size-3.5 shrink-0 text-primary" />
-                <span class="min-w-0 grow basis-56">Missed a fill-up? This tank reads far below your others.</span>
-                <span class="flex flex-wrap gap-1">
-                  <Button size="sm" variant="quiet" class="bg-foreground/6" onclick={() => onmissed(fill)}>Yes, leave it out</Button>
-                  <Button size="sm" variant="quiet" class="bg-foreground/6" onclick={() => onchecked(fill)}>No, it's right</Button>
+              <div class="mx-4 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-primary/8 px-3 py-2 text-2xs text-foreground/80">
+                <span class="flex min-w-0 grow basis-56 items-center gap-2"><Question class="size-4 shrink-0 text-primary" />Missed a fill-up? This tank reads far below your others.</span>
+                <span class="flex flex-wrap gap-1.5">
+                  <Button size="sm" onclick={() => onmissed(fill)}>Yes, leave it out</Button>
+                  <Button size="sm" onclick={() => onchecked(fill)}>No, it's right</Button>
                 </span>
               </div>
             {/if}

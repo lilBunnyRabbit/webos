@@ -83,7 +83,12 @@ Line points are evenly spaced by index, not by date; the ticks name the first an
 
 ### Fill rows
 
-Each full fill that closes an interval shows, under its reading line, the km driven, its price per litre and the interval's cost per 100 km (when priced), and on the right its L/100 km and the difference from the car's average (`format_difference`: rounded to 0.1, `+` above in the error colour, `−` below in the success colour, `±0.0` neutral). The difference shows from two intervals on; with one it's always zero. The stats line wraps instead of truncating, so it fits at 390 px. A missed fill shows "Missed fill-up before" in place of the L/100 km, the full fill that starts counting again after a missed partial "New start after a missed fill-up", and a flagged interval gets the hint line with its two buttons under its row (a sibling of the row button, not inside it).
+The litres per 100 km leads each row, so the list reads as a column of numbers to compare: on the left, right-aligned, with the difference from the car's average under it (`format_difference`: rounded to 0.1, `+` above in the error colour, `−` below in the success colour, `±0.0` neutral; shown from two intervals on, since with one it's always zero). A row without a measurement shows its state in that slot instead, in muted text: Start (the first full fill), Partial, Gap (marked missed), New start (the full fill after a missed partial) or Full.
+
+- Below `@3xl` (phones, narrow windows): the date with the total paid on the right, the station under it, then one wrapping mono line of the km driven (the reading for a fill that closes nothing), the litres, the price per litre and the interval's cost per 100 km. Each item wraps whole, so nothing truncates at 390 px.
+- From `@3xl`: a table with a header row and one column each for L/100 km, the difference, the date (with the reading under it), the station, km driven, litres, price per litre, paid and cost per 100 km; a value a row doesn't have is "–". The column template is one `COLUMNS` string shared by the header and the rows.
+
+A Gap row says "Missed fill-up before" (or "Partial, missed fill-up before") under the station, a New start row "After a missed fill-up". A flagged interval gets the hint under its row in a tinted strip with its two buttons (a sibling of the row button, not inside it). The whole row is the button that opens the fill.
 
 ### Stations
 
