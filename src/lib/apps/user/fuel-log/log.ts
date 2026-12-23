@@ -444,11 +444,6 @@ export function format_day(at: number, now: number): string {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(same_year ? {} : { year: "numeric" }) });
 }
 
-export function format_difference(l_per_100: number): string {
-  const rounded = Math.round(l_per_100 * 10) / 10;
-  return rounded === 0 ? `±${format_consumption(0)}` : `${rounded > 0 ? "+" : "−"}${format_consumption(Math.abs(rounded))}`;
-}
-
 export function month_name(index: number): string {
   return new Date(2000, index, 1).toLocaleDateString(undefined, { month: "short" });
 }

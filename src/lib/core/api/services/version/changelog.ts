@@ -5,6 +5,18 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.25.2",
+    date: "2026-12-23",
+    title: "Fuel Log fill cards",
+    changes: [
+      {
+        kind: IMPROVED,
+        apps: ["fuel-log"],
+        text: "Fuel Log shows each fill as its own card with every number labelled and room to breathe, made for reading on a phone.",
+      },
+    ],
+  },
+  {
     version: "4.25.1",
     date: "2026-12-23",
     title: "Fuel Log fill list",

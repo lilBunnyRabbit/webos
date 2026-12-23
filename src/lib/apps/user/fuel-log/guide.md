@@ -20,7 +20,7 @@ Add a car for each one you fill up, and switch between them in the bar at the to
 
 - Forgot to log a fill-up? At the next fill you log, turn on **Missed a fill-up before this**. The stretch since the last fill you logged is left out of the averages, the cost per 100 km and the charts (the line breaks there); its km still count toward the distance.
 - A tank that reads far below your others usually hides a fill-up you didn't log. Its row asks **Missed a fill-up?**; tap **Yes, leave it out** to turn the switch on for that fill, or **No, it's right** if the tank really was that light: it keeps counting and the question doesn't come back.
-- On a partial fill, the switch drops its litres too, and counting starts again at the next full tank, which says **New start after a missed fill-up**.
+- On a partial fill, the switch drops its litres too, and counting starts again at the next full tank, which says **New starting point**.
 - A car's first fill has no switch: it only sets the starting point.
 
 ## Dashboard

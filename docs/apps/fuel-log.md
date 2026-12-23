@@ -39,7 +39,7 @@ A fill-up that was never logged makes the next interval read low: its km are the
 
 A car's earliest fill is only the baseline, so the switch means nothing there: the form hides it when no other fill of the car is dated at or before the fill's date (`odometer_bounds` finds no lower reading), `read_draft` saves `missed` as false there, `intervals_of` sets no gap without a measurement before it, and the row ignores a stored flag on it.
 
-A full fill after a missed partial one is a fresh baseline with no interval; `restarts_of` (`log.ts:201`) finds those and the row says "New start after a missed fill-up" instead of a bare "Full".
+A full fill after a missed partial one is a fresh baseline with no interval; `restarts_of` (`log.ts:201`) finds those and its card says "New starting point, after a missed fill-up".
 
 Rejected: the switch alone (a forgotten miss pulls the averages down unseen), auto-marking (it guesses), estimating the missing litres from the average (invented numbers in the totals). Round 2's "Tank was full before this fill" was removed in the same round: a car's first fill is always only the baseline.
 
@@ -81,14 +81,15 @@ Bars start at zero, so a month 0.3 L/100 km above another is a short step; the e
 
 Line points are evenly spaced by index, not by date; the ticks name the first and last date (and the middle one from five points on, so a long first date has room), the first left-aligned and the last right-aligned so neither runs past the card. The SVGs stretch with the card (`preserveAspectRatio="none"`, non-scaling strokes) and labels live in HTML, the way Throne Log draws its charts; the components are Fuel Log's own (a level line, a range that isn't zero-based, formatted labels).
 
-### Fill rows
+### Fill cards
 
-The litres per 100 km leads each row, so the list reads as a column of numbers to compare: on the left, right-aligned, with the difference from the car's average under it (`format_difference`: rounded to 0.1, `+` above in the error colour, `−` below in the success colour, `±0.0` neutral; shown from two intervals on, since with one it's always zero). A row without a measurement shows its state in that slot instead, in muted text: Start (the first full fill), Partial, Gap (marked missed), New start (the full fill after a missed partial) or Full.
+Fuel Log is used mostly on a phone, so the list is designed at 390 px first: one card per fill, newest first, every number under its own label.
 
-- Below `@3xl` (phones, narrow windows): the date with the total paid on the right, the station under it, then one wrapping mono line of the km driven (the reading for a fill that closes nothing), the litres, the price per litre and the interval's cost per 100 km. Each item wraps whole, so nothing truncates at 390 px.
-- From `@3xl`: a table with a header row and one column each for L/100 km, the difference, the date (with the reading under it), the station, km driven, litres, price per litre, paid and cost per 100 km; a value a row doesn't have is "–". The column template is one `COLUMNS` string shared by the header and the rows.
+- Top left: the date and the station (wraps, never truncates). Top right: the litres per 100 km with the unit, and the difference from the car's average in words ("0.5 above average" in the error colour, "below" in the success colour), shown from two intervals on, since with one it's always zero.
+- A fill without a measurement says what it is in that corner, with a short reason: Starting point, Partial fill, Missed fill-up before, New starting point (the full fill after a missed partial) or Full tank.
+- Below: driven, fuel, paid, cost per 100 km, price per litre and odometer. A value the fill doesn't have is left out, not dashed. Three columns on a phone (two when there are four values, or below `@sm`), one line from `@3xl`.
 
-A Gap row says "Missed fill-up before" (or "Partial, missed fill-up before") under the station, a New start row "After a missed fill-up". A flagged interval gets the hint under its row in a tinted strip with its two buttons (a sibling of the row button, not inside it). The whole row is the button that opens the fill.
+A flagged interval gets the hint as the card's footer, with its two buttons (a sibling of the card's button, not inside it). The rest of the card is one button that opens the fill.
 
 ### Stations
 
