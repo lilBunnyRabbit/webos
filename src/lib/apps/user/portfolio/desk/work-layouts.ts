@@ -19,7 +19,7 @@ export function span_of(period: string, now?: Date): Span | null {
   if (!from || !to) return null;
   const start = month_of(from, now);
   const end = month_of(to, now);
-  return start === null || end === null || end <= start ? null : { start, end };
+  return start === null || end === null || end < start ? null : { start, end };
 }
 
 export interface Years {

@@ -45,7 +45,6 @@ export interface Profile {
   github: string;
   npm: string;
   positioning: Text;
-  availability: Text;
   about_short: Text;
   about_long: Paragraphs;
   education: { status: Publication; items: { field: string; school: string; years: string }[] };

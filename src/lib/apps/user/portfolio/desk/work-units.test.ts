@@ -4,8 +4,8 @@ import { Publication, type Job } from "../content/types";
 import { as_line, axis_years, full_years, job_line, newest_first, site_of, units_of } from "./work-units";
 
 describe("work units", () => {
-  test("every job gets a line and units with a line each", () => {
-    for (const job of JOBS) {
+  test("every job with a summary gets a line and units with a line each", () => {
+    for (const job of JOBS.filter((entry) => entry.summary.paragraphs.length > 0)) {
       expect(job_line(job)).not.toBe("");
       const units = units_of(job);
       expect(units.length).toBeGreaterThan(1);
@@ -21,6 +21,7 @@ describe("work units", () => {
   test("years are written in full", () => {
     expect(full_years("Nov 2019 – Jan 2025")).toBe("2019–2025");
     expect(full_years("Jan 2025 – Oct 2025")).toBe("2025");
+    expect(full_years("Dec 2026 – Present")).toBe("2026–present");
   });
 
   test("Cosylab's sentence is told once, in its unit", () => {
@@ -53,6 +54,18 @@ describe("work units", () => {
       { id: "old", years: [2020, 2021] },
       { id: "new", years: [2022, 2023] },
     ]);
+  });
+
+  test("a job in its first month sits at the year it started", () => {
+    const jobs = [
+      { id: "new", period: "Dec 2026 – Present" },
+      { id: "old", period: "Jan 2025 – Nov 2026" },
+    ];
+    expect(axis_years(jobs, new Date(2026, 11, 26))).toEqual([
+      { id: "old", years: [2025, 2026] },
+      { id: "new", years: [2026] },
+    ]);
+    expect(axis_years(jobs, new Date(2027, 5, 1))[1]).toEqual({ id: "new", years: [2027] });
   });
 
   test("a job without a readable period stays off the axis", () => {

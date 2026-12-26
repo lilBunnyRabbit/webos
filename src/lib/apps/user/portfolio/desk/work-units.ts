@@ -26,6 +26,7 @@ export function job_line(job: Job): string {
 export function full_years(period: string): string {
   const years = years_of(period);
   if (!years) return period;
+  if (/present$/i.test(period)) return `${years.from}–present`;
   return years.from === years.to ? `${years.from}` : `${years.from}–${years.to}`;
 }
 
@@ -117,6 +118,10 @@ export function axis_years(jobs: Pick<Job, "id" | "period">[], now?: Date): Axis
     });
     if (best >= 0) owned[best].years.push(year);
   }
+  // A job too new or short to hold a year still needs a place on the axis: the year it started.
+  spans.forEach((span, s) => {
+    if (owned[s].years.length === 0) owned[s].years.push(Math.floor(span.start / 12));
+  });
   return owned;
 }
 

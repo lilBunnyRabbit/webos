@@ -8,7 +8,6 @@
   import { shape_for } from "../particles/glyphs";
   import { PROFILE } from "../content/profile";
   import { SocialKind } from "../content/types";
-  import DraftMark from "../draft-mark.svelte";
   import { SOCIAL_ICONS } from "../social-icon";
   import { clock, HOME, mailto, until_next_minute } from "./contact";
   import { on_primary } from "./ink.svelte";
@@ -155,13 +154,6 @@
       </a>
     </div>
   </form>
-
-  <footer class="bar border-t border-foreground/8 px-3.5 py-2">
-    <p class="flex min-w-0 items-start gap-2 text-xs leading-snug text-foreground">
-      <span class="live mt-[0.3125rem]" aria-hidden="true"></span>
-      <span class="text-pretty"><Unbroken text={PROFILE.availability.text} /> <DraftMark status={PROFILE.availability.status} /></span>
-    </p>
-  </footer>
 </div>
 
 <style>
@@ -245,36 +237,6 @@
   .role {
     line-height: 1.35;
     text-wrap: balance;
-  }
-
-  .live {
-    position: relative;
-    flex-shrink: 0;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 999px;
-    background: var(--success);
-  }
-
-  .live::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--success);
-    animation: ping 2.4s var(--ease-out) infinite;
-  }
-
-  @keyframes ping {
-    0% {
-      opacity: 0.55;
-      scale: 1;
-    }
-    70%,
-    100% {
-      opacity: 0;
-      scale: 2.6;
-    }
   }
 
   .socials > li {
@@ -401,7 +363,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .live::after,
     .plane.fly {
       animation: none;
     }
@@ -410,11 +371,6 @@
     .copied {
       transition: none;
     }
-  }
-
-  .bar {
-    grid-column: 1 / -1;
-    background: var(--portfolio-bar);
   }
 
   @container win (width >= 40rem) {

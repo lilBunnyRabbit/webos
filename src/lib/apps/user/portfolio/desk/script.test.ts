@@ -86,10 +86,10 @@ describe("suggest", () => {
   });
 
   test("after a command, its arguments, aliases included", () => {
-    expect(suggest("work --")).toEqual([{ line: "work --timeline ", word: "--timeline", detail: "Both jobs" }]);
+    expect(suggest("work --")).toEqual([{ line: "work --timeline ", word: "--timeline", detail: "Every job" }]);
     expect(suggest("projects ta")[0]).toEqual({ line: "projects task-manager ", word: "task-manager", detail: "Task Manager" });
     expect(suggest("principles --")[0].line).toBe("principles --i-build ");
-    expect(suggest("work ").map((hit) => hit.word)).toEqual(["--timeline", "astra", "while-true"]);
+    expect(suggest("work ").map((hit) => hit.word)).toEqual(["--timeline", "sportradar", "astra", "while-true"]);
   });
 
   test("nothing for a finished word, a search or an unknown command", () => {
@@ -138,12 +138,12 @@ describe("summary", () => {
   });
 
   test("work names the employers and the span they cover", () => {
-    expect(summary(parse("work --timeline"))[0].detail).toMatch(/^Astra AI and While True, Nov 2019 – /);
+    expect(summary(parse("work --timeline"))[0].detail).toMatch(/^Sportradar, Astra AI and While True, Nov 2019 – Present$/);
   });
 
   test("every tour note has phone copy short enough for the prompt line at 360px", () => {
     for (const { line } of TOUR) for (const row of summary(parse(line))) expect((row.short ?? row.text).length).toBeLessThanOrEqual(28);
-    expect(summary(parse("work --timeline"))[0].short).toMatch(/^Work: 2019–\d{4}$/);
+    expect(summary(parse("work --timeline"))[0].short).toMatch(/^Work: 2019–present$/);
   });
 
   test("an unknown word is flagged as unknown so the terminal can search for it", () => {

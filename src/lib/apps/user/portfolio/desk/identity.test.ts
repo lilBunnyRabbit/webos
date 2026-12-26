@@ -6,10 +6,11 @@ import { ink_for } from "./ink";
 
 describe("first_clause", () => {
   test("a highlight shows its opening clause whole, never an ellipsis", () => {
-    const [first, second] = JOBS[0].highlights!.items;
+    const { items } = JOBS.find((job) => job.id === "astra")!.highlights!;
+    const [first, second] = items;
     expect(first_clause(first)).toBe("Co-developed the flagship Exam Prep product through four major iterations");
     expect(first_clause(second)).toBe("Improved AI tutor chat reliability");
-    expect(JOBS[0].highlights!.items.every((item) => !first_clause(item).endsWith("…"))).toBe(true);
+    expect(items.every((item) => !first_clause(item).endsWith("…"))).toBe(true);
   });
 
   test("a sentence with no early break stays whole, without its full stop", () => {
@@ -26,7 +27,7 @@ describe("ink_for", () => {
 
 describe("experience_line", () => {
   test("takes the years from the approved short bio", () => {
-    expect(experience_line(PROFILE.about_short.text)).toBe("Nearly seven years of experience");
+    expect(experience_line(PROFILE.about_short.text)).toBe("Seven years of experience");
   });
 
   test("says nothing when the bio names no years", () => {
@@ -36,8 +37,9 @@ describe("experience_line", () => {
 
 describe("keep_hyphenated", () => {
   test("marks hyphenated words to keep whole, and keeps every character", () => {
-    const parts = keep_hyphenated(PROFILE.role);
-    expect(parts.map((part) => part.text).join("")).toBe(PROFILE.role);
+    const text = "Frontend & Full-Stack work";
+    const parts = keep_hyphenated(text);
+    expect(parts.map((part) => part.text).join("")).toBe(text);
     expect(parts.filter((part) => part.keep).map((part) => part.text)).toEqual(["Full-Stack"]);
   });
 });

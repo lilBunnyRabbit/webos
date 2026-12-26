@@ -209,7 +209,7 @@ const WINDOW_TITLES: Record<string, string> = {
 
 const ARG_DETAILS: Record<string, Record<string, string>> = {
   how: { "--i-build": "Every principle", ...Object.fromEntries(PRINCIPLES.map((p) => [p.id, p.title])) },
-  work: { "--timeline": "Both jobs", ...Object.fromEntries(JOBS.map((job) => [job.id, job.company])) },
+  work: { "--timeline": "Every job", ...Object.fromEntries(JOBS.map((job) => [job.id, job.company])) },
   projects: Object.fromEntries([...PROJECTS, ...PACKAGES, ...IN_PROGRESS, ...MORE].map((p) => [p.id, p.name])),
   close: Object.fromEntries(Object.entries(CLOSE_NAMES).map(([name, wins]) => [name, name === "all" ? "Every window" : WINDOW_TITLES[wins[0]]])),
 };
@@ -255,8 +255,8 @@ export interface Row {
 
 const SPAN = `${JOBS.at(-1)?.period.split(" – ")[0]} – ${JOBS[0]?.period.split(" – ").at(-1)}`;
 
-const YEARS = SPAN.replace(/[A-Z][a-z]{2} /g, "").replace(" – ", "–");
-const EMPLOYERS = JOBS.map((job) => job.company.split(",")[0]).join(" and ");
+const YEARS = SPAN.replace(/[A-Z][a-z]{2} /g, "").replace(" – ", "–").toLowerCase();
+const EMPLOYERS = new Intl.ListFormat("en-GB").format(JOBS.map((job) => job.company.split(",")[0]));
 // `whoami` answers with the name, the handle after it and the role under: the first line read in the terminal is who this is.
 const HANDLE = PROFILE.socials.find((social) => social.kind === SocialKind.GITHUB)?.handle ?? "";
 const PACKAGE_TILES = tile_count(PACKAGES);

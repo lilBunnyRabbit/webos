@@ -4,11 +4,21 @@ const { OK } = Publication;
 
 export const JOBS: Job[] = [
   {
+    id: "sportradar",
+    company: "Sportradar",
+    url: "https://sportradar.com/",
+    title: "Staff Engineer",
+    period: "Dec 2026 – Present",
+    place: "Ljubljana, Slovenia",
+    summary: { status: OK, paragraphs: [] },
+    links: [],
+  },
+  {
     id: "astra",
     company: "Astra AI",
     url: "https://astra-ai.co/",
     title: "Lead Frontend Developer",
-    period: "Jan 2025 – Oct 2026",
+    period: "Jan 2025 – Nov 2026",
     place: "Ljubljana, Slovenia",
     about: { status: OK, text: "Astra AI builds AI tutoring and exam preparation software for students." },
     summary: {

@@ -4,7 +4,7 @@ const { OK } = Publication;
 
 export const PROFILE: Profile = {
   name: "Andraž Mesarič-Sirec",
-  role: "Senior Software Engineer, Frontend & Full-Stack",
+  role: "Staff Engineer at Sportradar",
   location: "Ig, Slovenia",
   email: "amesaricsirec@gmail.com",
   linkedin: "https://www.linkedin.com/in/andraz-mesaric-sirec/",
@@ -14,18 +14,14 @@ export const PROFILE: Profile = {
     status: OK,
     text: "I build product features end to end, untangle browser edge cases, and design frontends a whole team can keep changing.",
   },
-  availability: {
-    status: OK,
-    text: "Open to full-time senior frontend and frontend-focused full-stack roles from November 2026.",
-  },
   about_short: {
     status: OK,
-    text: "Frontend-focused senior software engineer with nearly seven years of experience building production applications. I led frontend engineering at Astra AI, co-developed its flagship Exam Prep product, and set up shared architecture and an indexed knowledge base that coding agents across the engineering team use.",
+    text: "Frontend-focused staff engineer with seven years of experience building production applications. I led frontend engineering at Astra AI, co-developed its flagship Exam Prep product, and set up shared architecture and an indexed knowledge base that coding agents across the engineering team use.",
   },
   about_long: {
     status: OK,
     paragraphs: [
-      "Junior to senior at While True on client products for Blurb and RPI Print, then lead frontend at Astra AI.",
+      "Junior to senior at While True on client products for Blurb and RPI Print, then lead frontend at Astra AI, now Staff Engineer at Sportradar.",
       "Outside work I build TypeScript libraries, developer tools and small apps. Some of them run inside WebOS, the environment you're looking at.",
     ],
   },

@@ -82,9 +82,9 @@
           <p class="role text-xs text-foreground/65">{job.title} · {job.place}</p>
         </header>
 
-        <p class="max-w-[60ch] text-ui leading-snug text-pretty text-foreground/80"><Unbroken text={line} /></p>
+        {#if line}<p class="max-w-[60ch] text-ui leading-snug text-pretty text-foreground/80"><Unbroken text={line} /></p>{/if}
 
-        <ul class="units" aria-label="Work at {job.company}">
+        {#if units.length > 0}<ul class="units" aria-label="Work at {job.company}">
           {#each units as unit, k (unit.name)}
             <li class="unit">
               {#if marks[k] !== null}
@@ -94,7 +94,7 @@
               <p class="text-ui leading-snug text-pretty text-foreground/70"><Unbroken text={unit.line} /></p>
             </li>
           {/each}
-        </ul>
+        </ul>{/if}
 
         <PrincipleMarks principles={proven} name={job.company} {session} />
       </div>
