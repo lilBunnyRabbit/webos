@@ -1,5 +1,4 @@
 import { parent_path } from "$lib/core/api/services/files/path";
-import type { WindowHandle } from "$lib/core/contexts/app/type";
 import { load_image, load_image_at, read_pixels, type SourceImage } from "$kit/utils/image";
 import { tolerance_level } from "./compare";
 import { Pyramid, align, compare, coverage, find_regions, type Alignment, type Rect } from "./patch";
@@ -10,8 +9,6 @@ export type Slot = (typeof Slot)[keyof typeof Slot];
 
 interface PairOptions {
   app_id: string;
-  win: WindowHandle;
-  titles: Record<Slot, string>;
   on_load?: (slot: Slot) => void;
   on_aligned?: () => void;
 }
@@ -120,20 +117,10 @@ export class ImagePair {
     this.alignment = { ...this.alignment, [field]: number };
   }
 
-  async pick(slot: Slot) {
-    const chosen = await this.options.win.pick_file({
-      accept: ["image/*"],
-      start_path: this.start_path,
-      title: this.options.titles[slot],
-      multiple: true,
-    });
-    // Two picked at once fill both slots, in the order the folder lists them.
-    if (chosen.length >= 2) {
-      this.load(Slot.ORIGINAL, () => load_image_at(chosen[0]));
-      this.load(Slot.EDITED, () => load_image_at(chosen[1]));
-      return;
-    }
-    const [path] = chosen;
+  open(slot: Slot, paths: string[]) {
+    // Two picked at once fill both slots, in the order they came.
+    if (paths.length >= 2) return this.load_paths(paths);
+    const [path] = paths;
     if (path) this.load(slot, () => load_image_at(path));
   }
 

@@ -1,13 +1,13 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
-  import { Button, EmptyState, IconButton, Input, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, Input, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { format_bytes, error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     ArrowRight as ArrowRightIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
@@ -17,6 +17,7 @@
   import {
     FORMAT_OPTIONS,
     ImageFormat,
+    encode_image,
     extension_for,
     has_files,
     image_files,
@@ -72,11 +73,8 @@
   const initial = untrack(() => initial_paths[0]);
   if (initial) load(() => load_image_at(initial));
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Trim an image" });
-    if (chosen) load(() => load_image_at(chosen));
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => load(() => load_image_at(paths[0]));
 
   function take(files: File[]) {
     const [file] = files;
@@ -100,6 +98,11 @@
     take(image_files(event.dataTransfer));
   }
 
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!source || !cropped) return null;
+    return { name: trimmed_name(source.name, extension_for(format)), blob: await encode_image(cropped, format) };
+  }
+
   function save() {
     if (!source || !cropped) return;
     save_image({
@@ -108,7 +111,7 @@
       canvas: cropped,
       name: trimmed_name(source.name, extension_for(format)),
       format,
-      start_path: source.path ? parent_path(source.path) : null,
+      start_path,
     });
   }
 
@@ -154,7 +157,7 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />
     <span class="min-w-24 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
     {#if source && cropped && !loading && !error}
       <label class="flex items-center gap-1.5 text-ui text-foreground/80" title="Pixels at or below this opacity count as transparent">
@@ -164,7 +167,7 @@
       </label>
       <Separator vertical />
       <Select size="sm" class="w-auto" options={FORMAT_OPTIONS} bind:value={format} aria-label="Format" />
-      <Button variant="primary" size="sm" onclick={save}><FloppyDiskIcon weight="bold" /> Save…</Button>
+      <DownloadButton variant="primary" size="sm" results={result_file} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -172,17 +175,17 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the image" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !source || !bounds || !cropped}
     <EmptyState
       title="Cut off empty borders"
       description="Finds where the see-through edges of an image end and crops the picture tight around what's left."
-      steps={["Open an image with see-through edges", "Check the trimmed size", "Save the tight copy"]}
+      steps={["Open an image with see-through edges", "Check the trimmed size", "Download the tight copy"]}
       hint="Or drop an image anywhere here, or paste one."
     >
       {#snippet illustration()}<ToolArt tool="trim" />{/snippet}
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div

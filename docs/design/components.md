@@ -33,6 +33,17 @@ The UI kit lives in `src/lib/core/components/ui/` and is imported from `$lib/cor
 
 Class recipes (`button`, `field`, `badge`) are exported too, for elements that must look like a control without being one (a link that reads as a button).
 
+## Device buttons
+
+`OpenButton` and `DownloadButton`, from `$lib/core/components/device`. They aren't in the kit's barrel: everything there is part of the boot chunk, and these two bring the clipboard view's and the picker's code. The Style Guide shows them under Actions.
+
+| Component | What | Notes |
+|-----------|------|-------|
+| `OpenButton` | How a tool or viewer takes files in ([ADR-104](../adrs/104-device-first-files.md)) | A split button. The main part opens the device's file chooser at once; the arrow's menu (a bottom sheet on a phone) has "From WebOS files…" (`pick_file`) and "Paste…" (the clipboard view). `onopen(paths)` gets WebOS paths whatever the source, never an empty list, so the app keeps one loader; device and pasted files are copies in `/tmp/device`. `accept` and `multiple` as in `pick_file`, `start_path` for the WebOS picker. `label` names the thing without "…" ("Open an image", "Add images"); the button adds it, and it's the picker's title too. `icon` for an "add" (`Plus`). Lives inside an app window |
+| `DownloadButton` | How a tool gives results out (ADR-104) | A split button. The main part calls `results()` and hands what it returns to the browser's downloads: one `{ name, blob }` as it is, several as one zip named `zip_name`, `null` for nothing. It may be async: the button shows a spinner while it runs, a check for 1.2s once sent, and a throw is an error toast from the app. The arrow holds the app's own save: `onsave` when it writes without asking ("Save to WebOS files"), `onsave_as` when it opens a picker ("Save to WebOS files…"; "Save as…" next to `onsave`). With neither there's no arrow. Lives inside an app window |
+
+Both take `icon_only` (toolbars; the label becomes the accessible name), `variant` (`secondary` by default), `size`, `disabled`, `busy` and `class`. The two halves sit 1px apart and read as one control. The arrow is 24 / 28px wide (`sm` / `md`) with a mouse and 40 / 44px on a coarse pointer. Don't draw another split button for files.
+
 ## App kit
 
 UI only apps use lives in `src/lib/kit/components/`, imported as `$kit/components/…` (ADR-048). Core and the shell never import it. The Style Guide's App kit section shows `SwipeCompare`, `CropFrame`, `QuadFrame`, `DropZone`, `Numpad`, `DirectionRing`, `DrawPresetEditor`, `Waveform`, the play2d HUD (`SteeringWheel`, `Lever`, `SpeedChip`, `KeyHint`; `FullScreenButton` and `ImmersiveNotch` need a window, so they aren't shown), `AiGate` (live, in this device's state), `ai_icon` and `QrFrames`; `CodeView` and `QrCollect` (it needs a camera) aren't there.

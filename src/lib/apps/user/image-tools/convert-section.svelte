@@ -1,18 +1,18 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type FilesService, type NotificationsService, type TaskJob } from "$lib/core/api";
-  import { Badge, Button, EmptyState, IconButton, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Badge, Button, EmptyState, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { parent_path } from "$lib/core/api/services/files/path";
   import { format_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { ENCODER_FORMATS, ENCODER_INFO, type EncoderFormat } from "$kit/utils/codecs/formats";
   import { has_files, image_files } from "$kit/utils/image";
   import { report_error } from "$kit/utils/report-error";
   import {
-    FileArchive as FileArchiveIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Swap as SwapIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
@@ -21,7 +21,6 @@
   import { convert_all, zip_cards, type ConvertCard } from "./convert-job";
   import { format_share, saved_share } from "./squash";
   import type { SectionProps } from "./sections";
-  import { pictures_folder } from "./test-image-job";
 
   const IMAGE_ACCEPT = ["image/*", ".jxl", ".avif"];
 
@@ -73,11 +72,8 @@
   const initial = untrack(() => initial_paths[0]);
   if (initial) load_at(initial);
 
-  async function pick() {
-    const start_path = input?.path ? parent_path(input.path) : undefined;
-    const chosen = await win.pick_file({ accept: IMAGE_ACCEPT, start_path, title: "Convert an image to every format" });
-    if (chosen) load_at(chosen);
-  }
+  const start_path = $derived(input?.path ? parent_path(input.path) : undefined);
+  const open = (paths: string[]) => load_at(paths[0]);
 
   async function convert() {
     if (!input) return;
@@ -99,19 +95,19 @@
     }
   }
 
-  async function out_folder(): Promise<{ path: string; handle: FileSystemDirectoryHandle }> {
-    const path = input?.path ? parent_path(input.path) : await pictures_folder();
-    const handle = await kernel.service<FilesService>("files").get_directory(path);
-    if (!handle) throw new Error(`${path}: no such folder`);
-    return { path, handle };
-  }
-
   async function write(name: string, content: Blob): Promise<string> {
-    const folder = await out_folder();
-    const handle = await kernel.service<FilesService>("files").create_file(folder.handle, name, { content });
-    const path = `${folder.path === "/" ? "" : folder.path}/${handle.name}`;
+    const files = kernel.service<FilesService>("files");
+    const folder = await results_folder(input?.path, "Pictures");
+    const directory = await files.get_directory(folder);
+    if (!directory) throw new Error(`${folder}: no such folder`);
+    const handle = await files.create_file(directory, name, { content });
+    const path = `${folder === "/" ? "" : folder}/${handle.name}`;
     notifications.notify(app_id, { title: "Image saved", message: path });
     return path;
+  }
+
+  function card_file(card: ConvertCard): DownloadFile | null {
+    return input && card.blob && { name: converted_name(input.name, card.format), blob: card.blob };
   }
 
   async function save(card: ConvertCard) {
@@ -167,14 +163,23 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open an image…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={IMAGE_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-16 flex-1 truncate px-1 text-ui font-medium">{input?.name ?? ""}</span>
     {#if running}<Spinner label="Converting" />{/if}
     {#if input && !running && cards.size < ENCODER_FORMATS.length}
       <Button size="sm" onclick={start}><SwapIcon weight="bold" /> Convert</Button>
     {/if}
     {#if written.length}
-      <Button variant="primary" size="sm" disabled={zipping || running} onclick={save_zip}><FileArchiveIcon weight="bold" /> Save all as zip</Button>
+      <DownloadButton
+        variant="primary"
+        size="sm"
+        label="Download all"
+        disabled={running}
+        busy={zipping}
+        results={() => written.flatMap((card) => card_file(card) ?? [])}
+        zip_name={formats_zip_name(input?.name ?? "")}
+        onsave={save_zip}
+      />
     {/if}
   </Toolbar>
 
@@ -182,11 +187,11 @@
     <EmptyState
       title="See an image in every format"
       description="Writes one image as PNG, JPEG, WebP, AVIF, JPEG XL, GIF, BMP, ICO, TIFF, QOI, TGA and PPM, with the size of each."
-      steps={["Open an image", "Compare the sizes", "Save one, or all as a zip"]}
+      steps={["Open an image", "Compare the sizes", "Download one, or all as a zip"]}
       hint="Or drop an image anywhere here, or paste one."
     >
       {#snippet illustration()}<ToolArt tool="convert" />{/snippet}
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={IMAGE_ACCEPT} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div class="flex min-h-0 flex-col gap-3 overflow-auto p-3 [container-type:inline-size]">
@@ -197,7 +202,7 @@
         {#each ENCODER_FORMATS as format (format)}
           {@const card = cards.get(format)}
           {@const label = ENCODER_INFO[format].label}
-          <li class="flex flex-col gap-1 rounded-lg bg-background-light px-3 py-2.5">
+          <li class="flex flex-col gap-2 rounded-lg bg-background-light px-3.5 py-3">
             <div class="flex items-center gap-2">
               <span class="text-ui font-medium">{label}</span>
               <span class="font-mono text-2xs text-foreground/65">{ENCODER_INFO[format].extension}</span>
@@ -211,7 +216,7 @@
               {#if card?.blob}
                 <span class="font-mono text-ui tabular-nums">{format_bytes(card.blob.size)}</span>
                 {#if saved.has(format)}<span class="truncate text-2xs text-foreground/65" title={saved.get(format)}>Saved</span>{/if}
-                <Button size="sm" class="ml-auto" onclick={() => save(card)} title={input.path ? "Next to the original" : "To Pictures"}><FloppyDiskIcon weight="bold" /> Save</Button>
+                <DownloadButton size="sm" class="ml-auto" results={() => card_file(card)} onsave={() => save(card)} />
               {:else if card?.error}
                 <span class="text-2xs text-error">{card.error}</span>
               {:else if running}

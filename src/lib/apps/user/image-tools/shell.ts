@@ -51,7 +51,8 @@ import {
   type TestFormat,
   type TestImageSpec,
 } from "./test-image";
-import { generate_test_image, pictures_folder } from "./test-image-job";
+import { results_folder } from "$lib/core/utils/results-folder";
+import { generate_test_image } from "./test-image-job";
 import { images_in, squash_images, type SquashSource } from "./squash-job";
 import { SQUASH_FORMAT_NAMES, type SquashFormatName } from "./squash";
 import { FIT_QUALITY, format_limit, parse_limit, type FitFormat } from "./fit";
@@ -362,7 +363,7 @@ export async function testimg({ args, session, signal, elevated }: CommandContex
 
   let path: string;
   if (typed === null || into !== null) {
-    const folder = into ?? (await pictures_folder());
+    const folder = into ?? (await results_folder(null, "Pictures"));
     path = child_path(folder, await available_name(await folder_at(folder), test_image_name(spec, plan.width, plan.height, format)));
   } else {
     await folder_at(parent_path(typed));
@@ -428,7 +429,7 @@ export async function squash(context: CommandContext<SquashArgs>): Promise<FileV
   });
   if (outcome.status !== TaskJobStatus.DONE)
     throw new ShellError(outcome.status === TaskJobStatus.CANCELLED ? "stopped" : (outcome.error ?? "failed"));
-  return Promise.all(outcome.results.flatMap((result) => (result ? [written(result.path)] : [])));
+  return Promise.all(outcome.results.flatMap((result) => (result?.path ? [written(result.path)] : [])));
 }
 
 export interface FitArgs {

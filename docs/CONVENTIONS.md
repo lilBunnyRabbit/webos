@@ -32,7 +32,7 @@ src/lib/
 │   │       └── helper.ts | opfs.ts  # pure logic, no Svelte
 │   ├── compat/                   # browser support list, UA parsing, the warning screen boot.ts shows (ADR-067)
 │   ├── contexts/app/             # get_app_context(): WindowHandle, StorageHandle (ADR-003)
-│   ├── components/{feature}/     # OS UI: window, desktop, taskbar, files; ui (the UI kit)
+│   ├── components/{feature}/     # OS UI: window, desktop, taskbar, files; ui (the UI kit); device (OpenButton, DownloadButton, ADR-104)
 │   └── utils/                    # cn, ov, format_bytes, Flags, Order, geometry types, zip, markdown (markdown-lite parser, no HTML), worker (`spawn`, `serve`; background jobs use it)
 ├── kit/                          # $kit, the app kit (ADR-048): helpers only apps use
 │   ├── components/code/          # shared CodeMirror setup, CodeView

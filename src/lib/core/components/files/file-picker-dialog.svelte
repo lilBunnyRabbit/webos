@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { DialogProps } from "$lib/core/api";
-  import { PATHS, TO_DEVICE_PATH } from "$lib/core/api/services/files/hierarchy";
+  import { is_temporary_path, PATHS } from "$lib/core/api/services/files/hierarchy";
   import { get_app_context } from "$lib/core/contexts/app";
   import FileExplorer from "./file-explorer.svelte";
   import { pasted_paths } from "./picker";
@@ -51,8 +51,8 @@
 
   const TITLES = { file: "Open a file", directory: "Choose a folder", save: "Save as" };
 
-  // Apps start Save as next to the last save; after a save to the device that's a read-only staging folder.
-  const start = $derived(start_path === TO_DEVICE_PATH || start_path.startsWith(`${TO_DEVICE_PATH}/`) ? PATHS.home : start_path);
+  // Apps start next to the file they have open; one from the device, or last saved to it, is a copy in read-only /tmp.
+  const start = $derived(is_temporary_path(start_path) ? PATHS.home : start_path);
 </script>
 
 <div {@attach sheet_paste(window_id, on_paste)} class="flex h-[min(30rem,calc(100cqh-2rem))] w-[min(46rem,calc(100cqw-2rem))] flex-col overflow-hidden rounded-2xl bg-background shadow-popover">

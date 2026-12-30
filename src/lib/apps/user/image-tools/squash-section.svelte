@@ -1,14 +1,16 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
-  import kernel, { type AppsService, type FilesService } from "$lib/core/api";
+  import kernel, { TaskJobStatus, type AppsService, type FilesService } from "$lib/core/api";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Badge, Button, EmptyState, IconButton, Input, Segmented, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { parent_path } from "$lib/core/api/services/files/path";
   import { format_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { encode_image, has_files, image_files, load_image } from "$kit/utils/image";
   import {
-    ArrowsIn as ArrowsInIcon,
     FolderOpen as FolderOpenIcon,
     FolderPlus as FolderPlusIcon,
     Plus as PlusIcon,
@@ -19,7 +21,7 @@
   import { empty_storage, storage_schema } from "./storage";
   import type { SectionProps } from "./sections";
   import { DEFAULT_SQUASH, SquashFormat, estimate_bytes, format_share, saved_share, squashed_size } from "./squash";
-  import { images_in, squash_images, type SquashResult } from "./squash-job";
+  import { images_in, SQUASH_ZIP, squash_images, squashed_files, type SquashResult } from "./squash-job";
   import { report_error } from "$kit/utils/report-error";
 
   const SAMPLE_SIDE = 512;
@@ -140,9 +142,8 @@
     return path ? parent_path(path) : undefined;
   });
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Add to Squash", multiple: true });
-    add(chosen.map((path) => () => entry_at(path)));
+  function open(paths: string[]) {
+    add(paths.map((path) => () => entry_at(path)));
   }
 
   async function pick_folder() {
@@ -168,16 +169,17 @@
     if (chosen) folder = chosen;
   }
 
-  async function squash() {
+  async function squash(in_memory: boolean) {
     const list = entries;
     const run_key = key;
     running = true;
     try {
-      await squash_images({
+      return await squash_images({
         app_id,
         sources: list.map(({ name, path, file }) => ({ name, path, file })),
         options: { format, quality, max },
         folder,
+        in_memory,
         on_result: (index, result) => {
           results = new Map(results).set(list[index].id, { key: run_key, result });
         },
@@ -185,6 +187,17 @@
     } finally {
       running = false;
     }
+  }
+
+  /** What did squash still downloads when another image failed; the task's toast names the failure. */
+  async function result_files(): Promise<DownloadFile[] | null> {
+    const run = { sources: entries, options: { format, quality, max } };
+    const { status, results } = await squash(true);
+    return status === TaskJobStatus.CANCELLED ? null : squashed_files(run, results);
+  }
+
+  async function save() {
+    await squash(false);
   }
 
   function on_dragover(event: DragEvent) {
@@ -218,12 +231,12 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Add images…" size="sm" onclick={pick}><PlusIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" icon={PlusIcon} label="Add images" accept={["image/*"]} multiple {start_path} onopen={open} />
     <IconButton label="Add folder…" size="sm" onclick={pick_folder}><FolderPlusIcon weight="bold" /></IconButton>
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium">{entries.length ? `${entries.length} ${entries.length === 1 ? "image" : "images"}` : ""}</span>
     {#if loading}<Spinner label="Loading images" />{/if}
     {#if entries.length}
-      <Button variant="primary" size="sm" disabled={running} onclick={squash}><ArrowsInIcon weight="bold" /> Squash</Button>
+      <DownloadButton variant="primary" size="sm" busy={running} results={result_files} zip_name={SQUASH_ZIP} onsave={save} />
     {/if}
   </Toolbar>
 
@@ -233,12 +246,12 @@
     {:else}
       <EmptyState
         title="Make many images smaller"
-        description="Saves lighter WebP or JPEG copies of a whole batch at once, and estimates what each one saves before you start."
-        steps={["Add images or a folder", "Pick the format and quality", "Squash them"]}
+        description="Makes lighter WebP or JPEG copies of a whole batch at once, and estimates what each one saves before you start."
+        steps={["Add images or a folder", "Pick the format and quality", "Download them"]}
         hint="Or drop images anywhere here, or paste them."
       >
         {#snippet illustration()}<ToolArt tool="squash" />{/snippet}
-        {#snippet actions()}<Button variant="primary" onclick={pick}><PlusIcon weight="bold" /> Add images…</Button><Button onclick={pick_folder}><FolderPlusIcon weight="bold" /> Add a folder…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" icon={PlusIcon} label="Add images" accept={["image/*"]} multiple {start_path} onopen={open} /><Button onclick={pick_folder}><FolderPlusIcon weight="bold" /> Add a folder…</Button>{/snippet}
       </EmptyState>
     {/if}
   {:else}
@@ -267,14 +280,14 @@
         </div>
 
         <div class="flex flex-col gap-2">
-          <h3 class="px-0.5 text-2xs font-medium tracking-wide text-foreground/65 uppercase">Save to</h3>
+          <h3 class="px-0.5 text-2xs font-medium tracking-wide text-foreground/65 uppercase">WebOS folder</h3>
           <div class="flex items-center gap-1">
             <Button size="sm" class="min-w-0 flex-1 justify-start" onclick={pick_output} title={folder ?? undefined}>
               <FolderOpenIcon weight="bold" /><span class="truncate">{folder ?? "Next to the originals"}</span>
             </Button>
             {#if folder}<IconButton label="Save next to the originals" size="sm" onclick={() => (folder = null)}><XIcon weight="bold" /></IconButton>{/if}
           </div>
-          {#if !folder && entries.some((entry) => entry.path === null)}
+          {#if !folder && entries.some((entry) => !entry.path || is_temporary_path(entry.path))}
             <p class="px-0.5 text-2xs text-foreground/65">Dropped and device images go to Pictures.</p>
           {/if}
         </div>
@@ -289,8 +302,9 @@
           {#each rows as { entry, target, result, after } (entry.id)}
             {@const resized = target.width !== entry.width || target.height !== entry.height}
             <li class="flex h-9 items-center gap-2 rounded-md pl-2 hover:bg-foreground/6">
-              {#if result}
-                <button type="button" class="min-w-0 flex-1 truncate text-left text-ui hover:underline" title="Open {result.path}" onclick={() => kernel.service<AppsService>("apps").open(result.path)}>{entry.name}</button>
+              {#if result?.path}
+                {@const path = result.path}
+                <button type="button" class="min-w-0 flex-1 truncate text-left text-ui hover:underline" title="Open {path}" onclick={() => kernel.service<AppsService>("apps").open(path)}>{entry.name}</button>
               {:else}
                 <span class="min-w-0 flex-1 truncate text-ui" title={entry.path ?? entry.name}>{entry.name}</span>
               {/if}
@@ -298,7 +312,7 @@
                 {entry.width}×{entry.height}{#if resized} → {target.width}×{target.height}{/if}
               </span>
               <span class="hidden w-18 shrink-0 text-right font-mono text-2xs text-foreground/65 tabular-nums @sm:block">{format_bytes(entry.file.size)}</span>
-              <span class="w-20 shrink-0 text-right font-mono text-2xs tabular-nums {result ? 'text-foreground' : 'text-foreground/65'}" title={result ? "Written" : "Estimate"}>
+              <span class="w-20 shrink-0 text-right font-mono text-2xs tabular-nums {result ? 'text-foreground' : 'text-foreground/65'}" title={result ? "Exact" : "Estimate"}>
                 {after === null ? "…" : `${result ? "" : "≈ "}${format_bytes(after)}`}
               </span>
               <span class="w-12 shrink-0 text-right">
@@ -317,7 +331,7 @@
     <StatusBar>
       <span>{format_bytes(before)} → {after === null ? "…" : `${exact ? "" : "≈ "}${format_bytes(after)}`}</span>
       {#if after !== null}<span>{format_share(saved_share(before, after))}</span>{/if}
-      {#if done}<span class="ml-auto">{done} of {entries.length} written</span>{/if}
+      {#if done}<span class="ml-auto">{done} of {entries.length} done</span>{/if}
     </StatusBar>
   {/if}
 

@@ -3,12 +3,12 @@
   import kernel, { NotificationType, type AppsService, type FilesService, type NotificationsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
-  import { Button, EmptyState, IconButton, Input, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, Input, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn, error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     Columns as ColumnsIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Rows as RowsIcon,
     WarningCircle as WarningCircleIcon,
   } from "phosphor-svelte";
@@ -91,34 +91,51 @@
     }
   }
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: ["image/*"], title: "Split an image", start_path });
-    if (chosen) open_path(chosen);
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => open_path(paths[0]);
 
   const initial = untrack(() => initial_paths[0]);
   if (initial) open_path(initial);
 
-  async function save() {
-    if (!source || !layout || progress) return;
-    const { bitmap, name, path: source_path } = source;
-    const plan = layout;
-
-    const folder = await win.pick_directory({ title: "Save tiles to…", start_path: source_path ? parent_path(source_path) : undefined });
-    if (!folder || bitmap !== source?.bitmap) return;
-
+  /** Every tile in turn, with progress; the bitmap stays open to the end even when another image is opened. */
+  async function cut_tiles(bitmap: ImageBitmap, plan: NonNullable<typeof layout>, take: (tile: { number: number; blob: Blob }) => void | Promise<void>) {
     const total = plan.columns * plan.rows;
     progress = { done: 0, total };
     saving = bitmap;
     try {
+      for await (const tile of render_tiles(bitmap, plan)) {
+        await take(tile);
+        progress = { done: tile.number, total };
+      }
+    } finally {
+      progress = null;
+      saving = null;
+      if (destroyed || bitmap !== source?.bitmap) bitmap.close();
+    }
+  }
+
+  async function result_files(): Promise<DownloadFile[] | null> {
+    if (!source || !layout || progress) return null;
+    const { bitmap, name } = source;
+    const tiles: DownloadFile[] = [];
+    await cut_tiles(bitmap, layout, (tile) => void tiles.push({ name: tile_name(name, tile.number), blob: tile.blob }));
+    return tiles;
+  }
+
+  async function save() {
+    if (!source || !layout || progress) return;
+    const { bitmap, name } = source;
+    const plan = layout;
+
+    const folder = await win.pick_directory({ title: "Save tiles to…", start_path });
+    if (!folder || bitmap !== source?.bitmap) return;
+
+    const total = plan.columns * plan.rows;
+    try {
       const parent = await files.get_directory(folder);
       if (!parent) throw new Error(`${folder} no longer exists`);
       const target = await files.create_directory(parent, split_folder_name(name));
-      for await (const tile of render_tiles(bitmap, plan)) {
-        await files.create_file(target, tile_name(name, tile.number), { content: tile.blob });
-        progress = { done: tile.number, total };
-      }
+      await cut_tiles(bitmap, plan, async (tile) => void (await files.create_file(target, tile_name(name, tile.number), { content: tile.blob })));
       const target_path = `${folder === "/" ? "" : folder}/${target.name}`;
       notifications.notify(app_id, {
         title: `Saved ${total} ${total === 1 ? "tile" : "tiles"}`,
@@ -127,10 +144,6 @@
       });
     } catch (error) {
       report("Couldn't save the tiles", error);
-    } finally {
-      progress = null;
-      saving = null;
-      if (destroyed || bitmap !== source?.bitmap) bitmap.close();
     }
   }
 
@@ -165,7 +178,7 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />
     {#if source}
       <span class="hidden min-w-0 flex-1 truncate px-1 text-ui font-medium @md:block" title={source.path ?? source.name}>{source.name}</span>
       <span class="flex-1 @md:hidden"></span>
@@ -192,9 +205,7 @@
         }}
       />
       <Separator vertical />
-      <Button variant="primary" size="sm" disabled={!!progress} onclick={save}>
-        <FloppyDiskIcon weight="bold" /> Save tiles…
-      </Button>
+      <DownloadButton variant="primary" size="sm" busy={!!progress} results={result_files} zip_name="{split_folder_name(source.name)}.zip" onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -203,17 +214,17 @@
       <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
     {:else if load_error}
       <EmptyState icon={WarningCircleIcon} tone="error" title={load_error.title} description={load_error.description}>
-        {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+        {#snippet actions()}<OpenButton label="Open another image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
       </EmptyState>
     {:else}
       <EmptyState
         title="Cut an image into tiles"
-        description="Cuts one image into equal squares for a grid layout and saves every tile."
-        steps={["Open an image", "Pick how many tiles", "Save them into a folder"]}
+        description="Cuts one image into equal squares for a grid layout."
+        steps={["Open an image", "Pick how many tiles", "Download them as a zip"]}
         hint="Or drop an image anywhere here, or paste one."
       >
         {#snippet illustration()}<ToolArt tool="split" />{/snippet}
-        {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
       </EmptyState>
     {/if}
   {:else}
@@ -229,7 +240,7 @@
 
     <StatusBar>
       {#if progress}
-        <span class="flex items-center gap-1.5 text-foreground"><Spinner label="Saving" /> Saving {progress.done} of {progress.total}</span>
+        <span class="flex items-center gap-1.5 text-foreground"><Spinner label="Cutting" /> Tile {progress.done} of {progress.total}</span>
       {/if}
       {#if layout}
         <span>{layout.columns} × {layout.rows} tiles</span>

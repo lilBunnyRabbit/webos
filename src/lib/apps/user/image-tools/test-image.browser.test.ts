@@ -72,7 +72,7 @@ function first_difference(actual: Uint8ClampedArray, wanted: Uint8ClampedArray, 
 async function generate(spec: TestImageSpec, output: Partial<TestOutput>, path: string) {
   const result = await generate_test_image("image-tools", spec, { ...DEFAULT_OUTPUT, ...output }, path);
   if (!result.ok) throw new Error(result.error);
-  return result;
+  return { ...result, path, size: result.blob.size };
 }
 
 test("streamed PNG and BMP decode in the browser to exactly the pattern", async () => {

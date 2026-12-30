@@ -1,12 +1,12 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type SettingsService } from "$lib/core/api";
-  import { Button, EmptyState, IconButton, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { resolve_token } from "$lib/core/utils";
   import {
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
     SquareHalf as SquareHalfIcon,
   } from "phosphor-svelte";
@@ -55,8 +55,6 @@
 
   const pair = new ImagePair({
     app_id,
-    win,
-    titles: { original: "Open the before image", edited: "Open the after image" },
     on_load: (slot) => {
       if (slot === Slot.EDITED) stage?.reset();
     },
@@ -151,7 +149,7 @@
     >
       {#snippet illustration()}<ToolArt tool="compare" />{/snippet}
       {#snippet actions()}
-        <Button variant="primary" onclick={() => pair.pick(Slot.ORIGINAL)}><FolderOpenIcon weight="bold" /> Open the before…</Button>
+        <OpenButton variant="primary" label="Open the before" accept={["image/*"]} multiple start_path={pair.start_path} onopen={(paths) => pair.open(Slot.ORIGINAL, paths)} />
       {/snippet}
     </EmptyState>
   {:else}
@@ -226,7 +224,14 @@
               description={before ? "The version to hold up against the first." : "The version to compare against."}
             >
               {#snippet actions()}
-                <Button variant="primary" onclick={() => pair.pick(before ? Slot.EDITED : Slot.ORIGINAL)}><FolderOpenIcon weight="bold" /> Open…</Button>
+                <OpenButton
+                  variant="primary"
+                  label={before ? "Open the after" : "Open the before"}
+                  accept={["image/*"]}
+                  multiple
+                  start_path={pair.start_path}
+                  onopen={(paths) => pair.open(before ? Slot.EDITED : Slot.ORIGINAL, paths)}
+                />
               {/snippet}
             </EmptyState>
           {/if}

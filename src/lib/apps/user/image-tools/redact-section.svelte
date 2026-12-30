@@ -1,13 +1,13 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type SettingsService } from "$lib/core/api";
-  import { Button, EmptyState, IconButton, Segmented, Select, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Segmented, Select, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { error_message, format_bytes, resolve_token } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
@@ -16,7 +16,7 @@
   } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
   import { parent_path } from "$lib/core/api/services/files/path";
-  import { has_files, image_files, load_image, load_image_at, paint, save_image, type SourceImage } from "$kit/utils/image";
+  import { encode_image, has_files, image_files, load_image, load_image_at, paint, save_image, type SourceImage } from "$kit/utils/image";
   import { kept_format, redacted_name } from "./naming";
   import { RestoreMode, drag_rect, draw_ops, type Rect, type RestoreOp } from "./patch";
   import { Effect, MIN_BLOCK, MIN_BLUR, area_at, area_bounds, redact, type RedactArea } from "./redact";
@@ -126,10 +126,7 @@
 
   const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Redact an image" });
-    if (chosen) load(() => load_image_at(chosen));
-  }
+  const open = (paths: string[]) => load(() => load_image_at(paths[0]));
 
   function take(files: File[]) {
     const [file] = files;
@@ -332,6 +329,12 @@
     draw_ops(context, [draft], preview_scale);
   }
 
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!source || !listed.length) return null;
+    const { format, extension } = kept_format(source.name, false);
+    return { name: redacted_name(source.name, extension), blob: await encode_image(redact({ source: source.bitmap, areas, block, radius }), format) };
+  }
+
   function save() {
     if (!source || !listed.length) return;
     const { format, extension } = kept_format(source.name, false);
@@ -341,7 +344,7 @@
       canvas: redact({ source: source.bitmap, areas, block, radius }),
       name: redacted_name(source.name, extension),
       format,
-      start_path: start_path ?? null,
+      start_path,
     });
   }
 
@@ -367,10 +370,10 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
     {#if source && !loading && !error}
-      <Button variant="primary" size="sm" disabled={!listed.length} onclick={save}><FloppyDiskIcon weight="bold" /> Save…</Button>
+      <DownloadButton variant="primary" size="sm" disabled={!listed.length} results={result_file} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -378,17 +381,17 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the image" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !source || !preview}
     <EmptyState
       title="Hide what shouldn't be seen"
       description="Covers names, faces or numbers with a box, pixels or a heavy blur, and saves a fresh copy without the original's metadata."
-      steps={["Open a screenshot or photo", "Draw over what to hide", "Save the clean copy"]}
+      steps={["Open a screenshot or photo", "Draw over what to hide", "Download the clean copy"]}
       hint="Or drop an image anywhere here, or paste one."
     >
       {#snippet illustration()}<ToolArt tool="redact" />{/snippet}
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     {@const width = source.bitmap.width}

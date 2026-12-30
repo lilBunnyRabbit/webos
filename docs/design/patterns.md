@@ -50,7 +50,13 @@ A notice about the open document (Text Editor's "changed on disk") is a strip be
 - Order: navigation (back, reload) → location (breadcrumb or title) → `flex-1` → filter → separator → actions.
 - Controls are `size="sm"`. Icon buttons are `quiet`.
 - A filter field narrows below `@lg` (`w-28`) rather than disappearing, and below `@md` stretches onto its own toolbar row, so an active filter can always be seen and cleared.
-- Open… is followed by "Open from device…" (`Devices` icon, `pick_device_files`), and an empty state's "Open a file…" by a "From device…" `Button`. A file on the phone or PC opens without an upload first (ADR-031).
+- **Files in, files out** ([ADR-104](../adrs/104-device-first-files.md)): a tool or viewer opens with `OpenButton` (`icon_only size="sm"`, first after navigation) and ends with `DownloadButton` as its primary action, both from `$lib/core/components/device`. Both go straight to the device; WebOS files are behind the arrow. The same `OpenButton`, labelled and primary, is the empty state's action.
+  ```svelte
+  <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={(paths) => load_at(paths[0])} />
+  <DownloadButton variant="primary" size="sm" results={async () => ({ name, blob: await encode() })} onsave_as={save} />
+  ```
+- **When the result takes a step of its own** (Image Tools › Fit), the toolbar shows that step's button until there's a result, then `DownloadButton` in its place, so the way out never sits below the fold on a phone.
+- **A save that asks nothing** writes to `results_folder(source_path, "Pictures")` (`$lib/core/utils/results-folder`): beside the source, or in that home folder for a dropped, pasted or device file. Never `parent_path(source.path)` on its own: a device file's folder is `/tmp/device`, emptied at the next boot.
 - Status bars never wrap: they truncate and drop secondary items below `@sm`/`@md`.
 
 ## Game app
@@ -134,7 +140,7 @@ Apps that take a file or a code (image tools, QR Reader, GIF Player, PDF Tools, 
   <div {@attach active && paste_files({ win, accept: ["image/*"], multiple: true, onfiles: (files) => take(files) })}>
   ```
   It listens on the root's own document (so a popped-out window works), acts only while the window is focused with no sheet or system dialog up, and only for targets inside the window's frame (a focused window holds the keyboard on its frame, outside the app's root) or `body`. Files on the paste that match `accept` win, even in a field. Otherwise files copied in WebOS (Explorer, desktop, `copy`) when the system clipboard's text is still their paths. Otherwise text, which a field keeps unless `ontext(text, editable)` returns `true`. One usable file, or a `multiple` caller, goes straight to `onfiles`; several open the clipboard view to pick one. Anything it doesn't claim falls through to the browser.
-- **The picker pastes too.** Every Open… has **Paste…** beside "This device…", which opens the clipboard view (the system clipboard's item and the WebOS copy, thumbnails, unaccepted items dimmed); it's the way in on a phone. Ctrl+V while the picker is up pastes into it.
+- **The buttons paste too.** `OpenButton`'s arrow has **Paste…**, and the picker has it beside "This device…", which opens the clipboard view (the system clipboard's item and the WebOS copy, thumbnails, unaccepted items dimmed); it's the way in on a phone. Ctrl+V while the picker is up pastes into it.
 - Pasting means opening. Where paste means inserting into a document (Moonrabbit and Proposals pictures, Warren, Paint and Hopsprite) the app keeps its own handler.
 - A dropped or pasted file is a `File` in memory: nothing is written to OPFS until the user saves (ADR-031). The empty state says so, in its one line ("Open an image, drop it here or paste it.") or in a tool's `hint` ("Or drop an image anywhere here, or paste one.").
 

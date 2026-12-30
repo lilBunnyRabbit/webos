@@ -1,7 +1,10 @@
 <script lang="ts">
-  import kernel, { type AppListing, type AppsService, type DialogsService, type SettingsService } from "$lib/core/api";
+  import kernel, { type AppListing, type AppsService, type DialogsService, type FilesService, type SettingsService } from "$lib/core/api";
+  import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { get_app_context } from "$lib/core/contexts/app";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import AppAnnouncement, { type AnnouncedApp } from "$lib/core/components/announcement/app-announcement.svelte";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import {
     Badge,
     BoardOverlay,
@@ -80,7 +83,16 @@
   ] as const;
   type SectionId = (typeof SECTIONS)[number]["value"];
 
-  const { storage } = get_app_context();
+  const { storage, window: win } = get_app_context();
+  let opened = $state<string | null>(null);
+  const sample_file = (): DownloadFile => ({ name: "sample.txt", blob: new Blob(["A sample from the Style Guide\n"], { type: "text/plain" }) });
+
+  async function save_sample() {
+    const path = await win.pick_save({ name: "sample.txt" });
+    const folder = path && (await kernel.service<FilesService>("files").get_directory(parent_path(path)));
+    if (folder) await kernel.service<FilesService>("files").create_file(folder, base_name(path), { content: sample_file().blob, overwrite: true });
+  }
+
   const section = storage.window<SectionId>("section", "colour", z.enum(SECTIONS.map((item) => item.value)));
   const open = storage.window<boolean>("open", false, z.boolean());
   const current = $derived(SECTIONS.find((item) => item.value === section.value) ?? SECTIONS[0]);
@@ -402,6 +414,19 @@
             <code class="font-mono text-ui">3f9a1c2e</code>
             <CopyButton text="3f9a1c2e" label="Copy hash" />
             <span class="ml-auto flex items-center gap-2 text-ui text-foreground/65">Nothing to copy <CopyButton text="" /></span>
+          </div>
+        </Section>
+        <Section title="Open and Download" description="A tool's way in and out: the main part goes straight to the device, the arrow to WebOS files.">
+          <div class="flex flex-wrap items-center gap-3 px-4 py-3">
+            <OpenButton variant="primary" label="Open a file" onopen={(paths) => (opened = paths[0])} />
+            <OpenButton icon_only size="sm" label="Open a file" onopen={(paths) => (opened = paths[0])} />
+            <span class="min-w-0 flex-1 truncate font-mono text-2xs text-foreground/65">{opened ?? "Nothing opened"}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 px-4 py-3">
+            <DownloadButton results={sample_file} onsave_as={save_sample} />
+            <DownloadButton size="sm" label="No arrow" results={sample_file} />
+            <DownloadButton size="sm" label="Disabled" disabled results={sample_file} onsave_as={save_sample} />
+            <DownloadButton size="sm" label="Busy" busy results={sample_file} onsave_as={save_sample} />
           </div>
         </Section>
       {:else if section.value === "inputs"}

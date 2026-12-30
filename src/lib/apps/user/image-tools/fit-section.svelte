@@ -1,11 +1,13 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type FilesService, type NotificationsService } from "$lib/core/api";
-  import { Badge, Button, EmptyState, IconButton, Input, Select, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Badge, Button, EmptyState, Input, Select, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { error_message } from "$lib/core/utils";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { SwipeCompare } from "$kit/components/swipe-compare";
   import { decode } from "$kit/utils/codecs";
   import { ENCODER_INFO } from "$kit/utils/codecs/formats";
@@ -15,8 +17,6 @@
   import {
     ArrowsInSimple as ArrowsInSimpleIcon,
     Copy as CopyIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
@@ -25,7 +25,6 @@
   import { fitted_name } from "./naming";
   import type { SectionProps } from "./sections";
   import { empty_storage, storage_schema } from "./storage";
-  import { pictures_folder } from "./test-image-job";
 
   const CUSTOM = "custom";
   const IMAGE_ACCEPT = ["image/*", ".jxl", ".avif"];
@@ -119,11 +118,8 @@
   const initial = untrack(() => initial_paths[0]);
   if (initial) load_at(initial);
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: IMAGE_ACCEPT, start_path, title: "Fit an image under a size" });
-    if (chosen) load_at(chosen);
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => load_at(paths[0]);
 
   function take(files: File[]) {
     const [file] = files;
@@ -159,7 +155,7 @@
     if (!source || !current) return;
     try {
       const files = kernel.service<FilesService>("files");
-      const folder = source.path ? parent_path(source.path) : await pictures_folder();
+      const folder = await results_folder(source.path, "Pictures");
       const directory = await files.get_directory(folder);
       if (!directory) throw new Error(`${folder}: no such folder`);
       const handle = await files.create_file(directory, out_name, { content: current.blob });
@@ -173,7 +169,6 @@
 
   async function save_as() {
     if (!source || !current) return;
-    const start_path = source.path ? parent_path(source.path) : "/home";
     const path = await win.pick_save({ name: out_name, accept: ["image/*"], start_path });
     if (!path) return;
     try {
@@ -252,10 +247,12 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open an image…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={IMAGE_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-16 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
     {#if loading}<Spinner label="Loading image" />{/if}
-    {#if source}
+    {#if current}
+      <DownloadButton size="sm" variant="primary" results={() => current && { name: out_name, blob: current.blob }} onsave={save} onsave_as={save_as} />
+    {:else if source}
       <Button variant="primary" size="sm" disabled={running || limit === null} onclick={fit}><ArrowsInSimpleIcon weight="bold" /> Fit</Button>
     {/if}
   </Toolbar>
@@ -267,11 +264,11 @@
       <EmptyState
         title={error ?? "Fit an image under a size limit"}
         description="For a site that says “max 1 MB”: it lowers the quality first and scales down only when it has to."
-        steps={["Open an image", "Pick the limit and format", "Save the copy that fits"]}
+        steps={["Open an image", "Pick the limit and format", "Download the copy that fits"]}
         hint="Or drop an image anywhere here, or paste one."
       >
         {#snippet illustration()}<ToolArt tool="fit" />{/snippet}
-        {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={IMAGE_ACCEPT} {start_path} onopen={open} />{/snippet}
       </EmptyState>
     {/if}
   {:else}
@@ -324,14 +321,10 @@
             {#each current.warnings as warning (warning)}
               <p class="flex items-start gap-1.5 px-0.5 text-2xs text-warning"><WarningIcon weight="bold" class="mt-px size-3.5 shrink-0" />{warning}</p>
             {/each}
-            <div class="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="primary" onclick={save} title={source.path ? "Next to the original" : "To Pictures"}><FloppyDiskIcon weight="bold" /> Save</Button>
-              <Button size="sm" onclick={save_as}>Save as…</Button>
-              <Button size="sm" onclick={copy} title="As PNG: the clipboard carries no other image format">
-                <CopyIcon weight="bold" />
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            </div>
+            <Button size="sm" class="self-start" onclick={copy} title="As PNG: the clipboard carries no other image format">
+              <CopyIcon weight="bold" />
+              {copied ? "Copied" : "Copy"}
+            </Button>
             {#if current.path}
               <p class="truncate px-0.5 text-2xs text-foreground/65" title={current.path}>Saved as {base_name(current.path)}</p>
             {/if}

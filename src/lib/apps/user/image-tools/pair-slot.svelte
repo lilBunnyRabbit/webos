@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { IconButton, Spinner } from "$lib/core/components/ui";
-  import { FolderOpen as FolderOpenIcon } from "phosphor-svelte";
+  import { OpenButton } from "$lib/core/components/device";
+  import { Spinner } from "$lib/core/components/ui";
   import type { ImagePair, Slot } from "./pair.svelte";
 
   interface Props {
@@ -23,5 +23,5 @@
   {:else}
     <span class="min-w-0 flex-1 truncate text-ui text-foreground/65">None</span>
   {/if}
-  <IconButton label="Open {label.toLowerCase()}…" size="sm" onclick={() => pair.pick(slot)}><FolderOpenIcon weight="bold" /></IconButton>
+  <OpenButton icon_only size="sm" label="Open the {label.toLowerCase()} image" accept={["image/*"]} multiple start_path={pair.start_path} onopen={(paths) => pair.open(slot, paths)} />
 </div>

@@ -1,21 +1,21 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type SettingsService } from "$lib/core/api";
-  import { Button, Checkbox, EmptyState, IconButton, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Checkbox, EmptyState, IconButton, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { resolve_token } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     Bandaids as BandaidsIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
     Trash as TrashIcon,
   } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
-  import { ImageFormat, has_files, image_files, paint, save_image } from "$kit/utils/image";
+  import { ImageFormat, encode_image, has_files, image_files, paint, save_image } from "$kit/utils/image";
   import { patched_name } from "./naming";
   import {
     IDENTITY_COLORS,
@@ -97,8 +97,6 @@
 
   const pair = new ImagePair({
     app_id,
-    win,
-    titles: { original: "Open the original", edited: "Open the edited copy" },
     on_load: (slot) => {
       ops = [];
       draft = null;
@@ -337,23 +335,30 @@
     draw_ops(context, draft ? [...ops, draft] : ops, preview_scale);
   }
 
-  function save() {
-    if (!ready) return;
-    const canvas = compose({
-      original: ready.original.bitmap,
-      edited: ready.edited.bitmap,
-      alignment: ready.alignment,
+  function patched(pictures: NonNullable<typeof ready>): OffscreenCanvas {
+    return compose({
+      original: pictures.original.bitmap,
+      edited: pictures.edited.bitmap,
+      alignment: pictures.alignment,
       ops,
       colors: comparison?.colors ?? IDENTITY_COLORS,
       feather,
     });
+  }
+
+  async function result_file(): Promise<DownloadFile | null> {
+    return ready && { name: patched_name(ready.edited.name), blob: await encode_image(patched(ready), ImageFormat.PNG) };
+  }
+
+  function save() {
+    if (!ready) return;
     save_image({
       app_id,
       window: win,
-      canvas,
+      canvas: patched(ready),
       name: patched_name(ready.edited.name),
       format: ImageFormat.PNG,
-      start_path: pair.start_path ?? null,
+      start_path: pair.start_path,
     });
   }
 
@@ -382,7 +387,7 @@
     {@render picker()}
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium">{edited?.name ?? original?.name ?? ""}</span>
     {#if ready}
-      <Button variant="primary" size="sm" disabled={!restored_count} onclick={save}><FloppyDiskIcon weight="bold" /> Save…</Button>
+      <DownloadButton variant="primary" size="sm" disabled={!restored_count} results={result_file} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -390,12 +395,12 @@
     <EmptyState
       title="Take a stamp back off"
       description="An editor put its logo on your picture? Patch copies those spots back from the original you still have."
-      steps={["Open the original", "Open the edited copy", "Brush over what to restore, then save"]}
+      steps={["Open the original", "Open the edited copy", "Brush over what to restore, then download"]}
       hint="Or drop both images here, or paste them."
     >
       {#snippet illustration()}<ToolArt tool="patch" />{/snippet}
       {#snippet actions()}
-        <Button variant="primary" onclick={() => pair.pick(Slot.ORIGINAL)}><FolderOpenIcon weight="bold" /> Open the original…</Button>
+        <OpenButton variant="primary" label="Open the original" accept={["image/*"]} multiple start_path={pair.start_path} onopen={(paths) => pair.open(Slot.ORIGINAL, paths)} />
       {/snippet}
     </EmptyState>
   {:else}
@@ -478,7 +483,14 @@
               description={original ? "The version an editor exported, with its mark on it." : "The untouched version, from before the edit."}
             >
               {#snippet actions()}
-                <Button variant="primary" onclick={() => pair.pick(original ? Slot.EDITED : Slot.ORIGINAL)}><FolderOpenIcon weight="bold" /> Open…</Button>
+                <OpenButton
+                  variant="primary"
+                  label={original ? "Open the edited copy" : "Open the original"}
+                  accept={["image/*"]}
+                  multiple
+                  start_path={pair.start_path}
+                  onopen={(paths) => pair.open(original ? Slot.EDITED : Slot.ORIGINAL, paths)}
+                />
               {/snippet}
             </EmptyState>
           {/if}

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { format_bytes, format_datetime } from "$lib/core/utils";
+import { pick_device_files } from "$lib/core/utils/device-file";
 import { arg, ArgKind } from "../shell/arg";
 import { define_command } from "../shell/define";
 import { ShellError, type ShellContribution, type Tagged, type Value } from "../shell/type";
 import { is_tagged } from "../shell/values";
 import { is_read_only_path, is_system_path } from "./hierarchy";
-import { split_path } from "./path";
+import { resolve_path, split_path } from "./path";
 import type { FilesService } from "./type";
 
 export interface FileValue extends Tagged {
@@ -200,6 +201,27 @@ export function files_shell(files: FilesService): ShellContribution {
         yields: "file",
         async *run(context) {
           yield* (await logic()).du(files, context);
+        },
+      }),
+      define_command({
+        id: "download",
+        description: "Download files to your device; several, or a folder, as one zip",
+        args: z.object({ paths: z.array(arg.path()).default([]).describe("What to download, or the files piped in") }),
+        positional: ["paths"],
+        run: async (context) => (await logic()).download(files, context),
+      }),
+      define_command({
+        id: "upload",
+        description: "Copy files from your device into a folder",
+        args: z.object({ folder: arg.path().default(".").describe("Where to, the current folder by default") }),
+        positional: ["folder"],
+        yields: "file",
+        async *run(context) {
+          const folder = resolve_path(context.session.cwd, context.args.folder);
+          assert_writable(folder, context.elevated);
+          // Before any await: the chooser opens only on the Enter key's user activation.
+          const picked = pick_device_files({ multiple: true });
+          yield* (await logic()).upload(files, folder, picked, context.signal);
         },
       }),
       define_command({

@@ -5,17 +5,19 @@ import kernel, {
   type AppsService,
   type FilesService,
   type NotificationsService,
+  type TaskContext,
   type TaskJob,
   type TaskReport,
   type TasksService,
 } from "$lib/core/api";
 import type { AppId } from "$lib/core/api/services/apps/type";
 import { error_message, format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
 import { item_at, join, remove_at, write_at, ZipExtractor, type ExtractResult } from "./files";
-import { add_item, archive_name, base_name, stem, unique_name, type CreateItem } from "./create";
+import { add_item, all_sources, archive_name, base_name, stem, unique_name, type CreateItem } from "./create";
 import { Method, type StreamOptions } from "./format";
 import { read_zip, type ZipEntry } from "./read";
-import { ZipWriter } from "./write";
+import { write_zip, ZipWriter } from "./write";
 
 // Explorer's Compress and Extract here are an OS feature, so their notifications come from it unless a caller names its app.
 const SENDER: AppId = "file-explorer";
@@ -95,44 +97,46 @@ export async function free_path(folder: string, name: string): Promise<string> {
   return join(folder, unique_name(name, taken));
 }
 
-/**
- * One task per picked file or folder, then one that writes the archive: a sequential group, since the writer appends
- * entries in order.
- */
+/** One task per picked file or folder, run in order: the writer appends entries one at a time. */
+function pack_tasks(writer: ZipWriter, items: CreateItem[], context: TaskContext) {
+  const total = items.reduce((sum, item) => sum + item.size, 0);
+  let done = 0;
+  return items.map((item) =>
+    createTask<void, void>({
+      name: item.directory ? `${item.name}/` : item.name,
+      parse() {
+        if (item.directory) return { status: `${item.files} ${item.files === 1 ? "file" : "files"} · ${format_bytes(item.size)}` };
+        return { status: format_bytes(item.size) };
+      },
+      async execute() {
+        let mine = 0;
+        const stream: StreamOptions = {
+          signal: context.signal,
+          pace: context.pace,
+          on_bytes: (bytes) => {
+            mine += bytes;
+            done += bytes;
+            this.setProgress(item.size > 0 ? mine / item.size : 0);
+            context.message(`${format_bytes(done)} of ${format_bytes(total)}`);
+          },
+        };
+        for (const source of item.sources) await writer.add(source, stream);
+        this.logger.info(`Packed ${item.sources.length} ${item.sources.length === 1 ? "entry" : "entries"}`);
+      },
+    })()
+  );
+}
+
+/** Packs into an archive at `target`: the items' tasks, then one that writes it. */
 export async function zip_items(items: CreateItem[], target: string, method: Method = Method.DEFLATE, options: RunOptions = {}): Promise<string | null> {
   const app_id = options.app_id ?? SENDER;
   const existed = (await files().get_file(target)) !== null;
-  const total = items.reduce((sum, item) => sum + item.size, 0);
   let leftover: Leftover | null = null;
   let size = 0;
   const job = tasks().run(
     app_id,
     (context) => {
       const writer = new ZipWriter(method);
-      let done = 0;
-      const add = (item: CreateItem) =>
-        createTask<void, void>({
-          name: item.directory ? `${item.name}/` : item.name,
-          parse() {
-            if (item.directory) return { status: `${item.files} ${item.files === 1 ? "file" : "files"} · ${format_bytes(item.size)}` };
-            return { status: format_bytes(item.size) };
-          },
-          async execute() {
-            let mine = 0;
-            const stream: StreamOptions = {
-              signal: context.signal,
-              pace: context.pace,
-              on_bytes: (bytes) => {
-                mine += bytes;
-                done += bytes;
-                this.setProgress(item.size > 0 ? mine / item.size : 0);
-                context.message(`${format_bytes(done)} of ${format_bytes(total)}`);
-              },
-            };
-            for (const source of item.sources) await writer.add(source, stream);
-            this.logger.info(`Packed ${item.sources.length} ${item.sources.length === 1 ? "entry" : "entries"}`);
-          },
-        })();
       const write = createTask<void, string>({
         name: "Write archive",
         async execute() {
@@ -147,7 +151,7 @@ export async function zip_items(items: CreateItem[], target: string, method: Met
           return target;
         },
       });
-      return createTaskGroup({ name: `Compress ${base_name(target)}`, tasks: () => [...items.map(add), write()] })();
+      return createTaskGroup({ name: `Compress ${base_name(target)}`, tasks: () => [...pack_tasks(writer, items, context), write()] })();
     },
     {
       title: `Compressing ${base_name(target)}`,
@@ -163,6 +167,45 @@ export async function zip_items(items: CreateItem[], target: string, method: Met
   // The root is a group, which has no result of its own.
   await tracked(job, options);
   return job.status === TaskJobStatus.DONE ? target : null;
+}
+
+/** Below this a zip is done before a progress toast could be read, so it's packed without one. */
+const QUIET_ZIP_BYTES = 16 * 1024 * 1024;
+
+/** Packs in memory and hands the archive to the browser's downloads, a big one as a task. `false` when it didn't finish. */
+export async function download_zip(items: CreateItem[], name: string, options: RunOptions = {}): Promise<boolean> {
+  const total = items.reduce((sum, item) => sum + item.size, 0);
+  if (total < QUIET_ZIP_BYTES) {
+    download_blob(await write_zip(all_sources(items), { method: Method.DEFLATE, signal: options.signal }), name);
+    return true;
+  }
+  const job = tasks().run(
+    options.app_id ?? SENDER,
+    (context) => {
+      const writer = new ZipWriter(Method.DEFLATE);
+      const send = createTask<void, void>({
+        name: "Download",
+        async execute() {
+          context.signal.throwIfAborted();
+          const zip = writer.finish();
+          download_blob(zip, name);
+          this.logger.info(`${name} · ${format_bytes(zip.size)}`);
+        },
+      });
+      return createTaskGroup({ name: `Zip ${name}`, tasks: () => [...pack_tasks(writer, items, context), send()] })();
+    },
+    {
+      title: `Zipping ${name}`,
+      signal: options.signal,
+      done: () => null,
+      failed: (error, cancelled) => ({
+        title: cancelled ? "Download cancelled" : "Couldn't zip the files",
+        message: cancelled ? undefined : error_message(error),
+      }),
+    }
+  );
+  await tracked(job, options);
+  return job.status === TaskJobStatus.DONE;
 }
 
 export async function compress_into(paths: string[], folder: string): Promise<string | null> {

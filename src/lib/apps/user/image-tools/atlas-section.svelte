@@ -1,12 +1,12 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type FilesService } from "$lib/core/api";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Input, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { has_drag_paths, read_drag_paths, read_os_entries } from "$lib/core/components/files/drag";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import {
-    Export as ExportIcon,
     FolderOpen as FolderOpenIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
@@ -19,12 +19,13 @@
   import { parent_path } from "$lib/core/api/services/files/path";
   import { has_files, is_image_file, load_image, load_image_at, paint, read_pixels, type SourceImage } from "$kit/utils/image";
   import { AtlasFormat, SHEET_SIZES, natural_compare, pack, unique_names, type AtlasFrame, type Rect } from "./atlas";
-  import { draw_sheet, export_atlas, type SheetFrame } from "./atlas-render";
+  import { ATLAS_ZIP, draw_sheet, export_atlas, type SheetFrame } from "./atlas-render";
   import { is_image_name } from "./naming";
   import type { SectionProps } from "./sections";
   import { pinch_view, zoom_view, type Point, type View as Camera } from "$kit/utils/view";
   import { find_crop_bounds, type CropBounds } from "./trim";
   import { report_error } from "$kit/utils/report-error";
+  import type { DownloadFile } from "$lib/core/utils/download";
 
   interface Frame {
     image: SourceImage;
@@ -161,11 +162,6 @@
     return path ? parent_path(path) : undefined;
   });
 
-  async function pick_image() {
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Add frames", multiple: true });
-    if (chosen.length) add_paths(chosen);
-  }
-
   async function pick_folder() {
     const chosen = await win.pick_directory({ start_path, title: "Add a folder of frames" });
     if (chosen) add_paths([chosen]);
@@ -209,10 +205,9 @@
     add_entries(read_os_entries(event));
   }
 
-  async function save() {
-    if (!sheet || exporting) return;
-    const chosen = await win.pick_save({ name: "atlas.zip", accept: [".zip"], start_path, title: "Export atlas as" });
-    if (!chosen || !sheet) return;
+  /** Drawn now, so a frame removed while it encodes changes nothing. */
+  async function export_to(target: string | null): Promise<Blob | null> {
+    if (!sheet || exporting) return null;
     const canvas = draw_sheet(sheet, sheet_frames, whole(extrude));
     const entries: AtlasFrame[] = frames.map(({ image }, i) => ({
       name: names[i],
@@ -222,10 +217,21 @@
     }));
     exporting = true;
     try {
-      await export_atlas(app_id, canvas, entries, format, chosen);
+      return await export_atlas(app_id, canvas, entries, format, target);
     } finally {
       exporting = false;
     }
+  }
+
+  async function result_file(): Promise<DownloadFile | null> {
+    const blob = await export_to(null);
+    return blob && { name: ATLAS_ZIP, blob };
+  }
+
+  async function save() {
+    if (!sheet || exporting) return;
+    const chosen = await win.pick_save({ name: ATLAS_ZIP, accept: [".zip"], start_path, title: "Export atlas as" });
+    if (chosen) await export_to(chosen);
   }
 
   function screen_point(event: { clientX: number; clientY: number }): Point {
@@ -357,12 +363,12 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Add images…" size="sm" onclick={pick_image}><PlusIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" icon={PlusIcon} label="Add images" accept={["image/*"]} multiple {start_path} onopen={add_paths} />
     <IconButton label="Add a folder…" size="sm" onclick={pick_folder}><FolderOpenIcon weight="bold" /></IconButton>
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium">{frames.length ? `${frames.length} ${frames.length === 1 ? "frame" : "frames"}` : ""}</span>
     {#if loading}<Spinner label="Loading images" />{/if}
     {#if frames.length}
-      <Button variant="primary" size="sm" disabled={!sheet || exporting} onclick={save}><ExportIcon weight="bold" /> Export…</Button>
+      <DownloadButton variant="primary" size="sm" disabled={!sheet} busy={exporting} results={result_file} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -373,13 +379,13 @@
       <EmptyState
         title="Pack images into one sheet"
         description="Packs many small images into one sprite sheet, with a JSON or CSS map of where each one went."
-        steps={["Add a folder of frames", "Pick the map format and size", "Export the sheet and its map"]}
+        steps={["Add images or a folder of frames", "Pick the map format and size", "Download the sheet and its map"]}
         hint="Or drop images anywhere here, or paste them."
       >
         {#snippet illustration()}<ToolArt tool="atlas" />{/snippet}
         {#snippet actions()}
-          <Button variant="primary" onclick={pick_folder}><FolderOpenIcon weight="bold" /> Add a folder…</Button>
-          <Button onclick={pick_image}><PlusIcon weight="bold" /> Add images…</Button>
+          <OpenButton variant="primary" icon={PlusIcon} label="Add images" accept={["image/*"]} multiple {start_path} onopen={add_paths} />
+          <Button onclick={pick_folder}><FolderOpenIcon weight="bold" /> Add a folder…</Button>
         {/snippet}
       </EmptyState>
     {/if}

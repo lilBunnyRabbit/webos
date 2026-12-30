@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { Button, Input, Segmented, Select, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import { Input, Segmented, Select, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { format_bytes, parse_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { paint } from "$kit/utils/image";
-  import { FloppyDisk as FloppyDiskIcon, WarningCircle as WarningCircleIcon } from "phosphor-svelte";
+  import { WarningCircle as WarningCircleIcon } from "phosphor-svelte";
   import type { Snippet } from "svelte";
   import {
     Gradient,
@@ -16,7 +19,7 @@
     test_image_schema,
     type TestImageSpec,
   } from "./test-image";
-  import { generate_test_image, pictures_folder } from "./test-image-job";
+  import { generate_test_image } from "./test-image-job";
   import { empty_storage, storage_schema } from "./storage";
   import { render_canvas } from "./test-image-render";
 
@@ -89,13 +92,19 @@
     if (width && height) update({ width, height });
   }
 
-  async function generate() {
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!plan.ok) return null;
+    const name = test_image_name(spec, plan.width, plan.height, output.format);
+    const made = await generate_test_image(app_id, $state.snapshot(spec), $state.snapshot(output), null);
+    return made.ok ? { name, blob: made.blob } : null;
+  }
+
+  async function save() {
     if (!plan.ok) return;
-    const folder = await pictures_folder().catch(() => "/home");
     const path = await win.pick_save({
-      name: test_image_name(spec, plan.width, plan.height, data.value["test-image"].format),
+      name: test_image_name(spec, plan.width, plan.height, output.format),
       accept: ["image/*"],
-      start_path: folder,
+      start_path: await results_folder(null, "Pictures").catch(() => "/home"),
       title: "Save test image as",
     });
     if (path) await generate_test_image(app_id, $state.snapshot(spec), $state.snapshot(output), path);
@@ -127,9 +136,9 @@
 <div class="grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
   <Toolbar>
     {@render picker()}
-    <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">Test image</span>
+    <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium"><span class="hidden @2xl:inline">Test image</span></span>
     <Select size="sm" class="w-auto" aria-label="Format" options={FORMATS} bind:value={data.value["test-image"].format} />
-    <Button variant="primary" size="sm" disabled={!plan.ok} onclick={generate}><FloppyDiskIcon weight="bold" /> Generate…</Button>
+    <DownloadButton variant="primary" size="sm" disabled={!plan.ok} results={result_file} onsave_as={save} />
   </Toolbar>
 
   <div class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] @2xl:grid-cols-[18rem_minmax(0,1fr)] @2xl:grid-rows-[minmax(0,1fr)]">

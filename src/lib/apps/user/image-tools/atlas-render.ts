@@ -3,6 +3,7 @@ import kernel, { TaskJobStatus, type AppsService, type TasksService } from "$lib
 import type { AppId } from "$lib/core/api/services/apps/type";
 import { base_name } from "$lib/core/api/services/files/path";
 import { format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
 import { write_at } from "$lib/core/utils/zip/files";
 import { Method } from "$lib/core/utils/zip/format";
 import { ZipWriter } from "$lib/core/utils/zip/write";
@@ -42,10 +43,15 @@ export function draw_sheet(sheet: Size, frames: SheetFrame[], extrude: number, s
 }
 
 export const ATLAS_IMAGE = "atlas.png";
+export const ATLAS_ZIP = "atlas.zip";
 
-/** The sheet comes drawn, so removing frames while a big one encodes, or on Retry, can't break it. */
-export async function export_atlas(app_id: AppId, sheet: OffscreenCanvas, frames: AtlasFrame[], format: AtlasFormat, target: string): Promise<boolean> {
-  let size = 0;
+/**
+ * The sheet comes drawn, so removing frames while a big one encodes, or on Retry, can't break it. Resolves the zip, also
+ * written to `target` unless that's `null` (a download); `null` when it failed or was cancelled.
+ */
+export async function export_atlas(app_id: AppId, sheet: OffscreenCanvas, frames: AtlasFrame[], format: AtlasFormat, target: string | null): Promise<Blob | null> {
+  const name = target === null ? ATLAS_ZIP : base_name(target);
+  let zip: Blob | null = null;
   const job = kernel.service<TasksService>("tasks").run(
     app_id,
     (context) => {
@@ -60,10 +66,10 @@ export async function export_atlas(app_id: AppId, sheet: OffscreenCanvas, frames
         },
       });
       const write = createTask<void, void>({
-        name: "Write archive",
+        name: target === null ? "Zip" : "Write archive",
         async execute() {
           context.signal.throwIfAborted();
-          context.message(`Writing ${base_name(target)}`);
+          context.message(`Writing ${name}`);
           const png = this.query.getResult(encode);
           const data =
             format === AtlasFormat.JSON
@@ -72,24 +78,27 @@ export async function export_atlas(app_id: AppId, sheet: OffscreenCanvas, frames
           const writer = new ZipWriter(Method.DEFLATE);
           await writer.add({ name: ATLAS_IMAGE, data: png }, { signal: context.signal });
           await writer.add({ name: data.name, data: new Blob([data.text]) }, { signal: context.signal });
-          const zip = writer.finish();
-          await write_at(target, zip);
-          size = zip.size;
+          const packed = writer.finish();
+          if (target !== null) await write_at(target, packed);
+          zip = packed;
           context.message(null);
-          this.logger.info(`${target} · ${format_bytes(zip.size)}`);
+          this.logger.info(`${target ?? name} · ${format_bytes(packed.size)}`);
         },
       });
       return createTaskGroup({ name: `Pack ${frames.length} frames`, tasks: () => [encode(), write()] })();
     },
     {
-      title: `Saving ${base_name(target)}`,
-      done: () => ({
-        title: "Atlas saved",
-        message: `${target} · ${format_bytes(size)}`,
-        actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(target) }],
-      }),
+      title: `${target === null ? "Packing" : "Saving"} ${name}`,
+      done: () =>
+        target === null
+          ? { title: "Atlas ready", message: format_bytes(zip!.size), actions: [{ label: "Download again", on_click: () => download_blob(zip!, name) }] }
+          : {
+              title: "Atlas saved",
+              message: `${target} · ${format_bytes(zip!.size)}`,
+              actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(target) }],
+            },
     }
   );
   await job.done;
-  return job.status === TaskJobStatus.DONE;
+  return job.status === TaskJobStatus.DONE ? zip : null;
 }

@@ -1,13 +1,13 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Select, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { format_bytes, error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     ArrowRight as ArrowRightIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Plus as PlusIcon,
     Warning as WarningIcon,
     X as XIcon,
@@ -19,6 +19,7 @@
   import {
     FORMAT_OPTIONS,
     ImageFormat,
+    encode_image,
     extension_for,
     has_files,
     image_files,
@@ -82,11 +83,8 @@
   const initial = untrack(() => initial_paths[0]);
   if (initial) load(() => load_image_at(initial));
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Remove a background" });
-    if (chosen) load(() => load_image_at(chosen));
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => load(() => load_image_at(paths[0]));
 
   function take(files: File[]) {
     const [file] = files;
@@ -110,6 +108,11 @@
     take(image_files(event.dataTransfer));
   }
 
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!source || !result) return null;
+    return { name: transparent_name(source.name, extension_for(format)), blob: await encode_image(result, format) };
+  }
+
   function save() {
     if (!source || !result) return;
     save_image({
@@ -118,7 +121,7 @@
       canvas: result,
       name: transparent_name(source.name, extension_for(format)),
       format,
-      start_path: source.path ? parent_path(source.path) : null,
+      start_path,
     });
   }
 </script>
@@ -151,11 +154,11 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
-    <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
+    <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />
+    <span class="min-w-24 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
     {#if source && result && !loading && !error}
       <Select size="sm" class="w-auto" options={FORMATS} bind:value={format} aria-label="Format" />
-      <Button variant="primary" size="sm" onclick={save}><FloppyDiskIcon weight="bold" /> Save…</Button>
+      <DownloadButton variant="primary" size="sm" results={result_file} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -163,17 +166,17 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the image" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !source || !result}
     <EmptyState
       title="Make a backdrop see-through"
       description="Turns the colours you pick transparent, like the flat background behind a logo or a product shot."
-      steps={["Open an image", "Pick the colours to remove", "Save it as PNG or WebP"]}
+      steps={["Open an image", "Pick the colours to remove", "Download it as PNG or WebP"]}
       hint="Or drop an image anywhere here, or paste one."
     >
       {#snippet illustration()}<ToolArt tool="remove-background" />{/snippet}
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] @2xl:grid-cols-[15rem_minmax(0,1fr)] @2xl:grid-rows-[minmax(0,1fr)]">

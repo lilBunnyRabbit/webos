@@ -4,15 +4,16 @@ Image Tools opens on its home: a card per tool with what it does and what it tak
 
 ## Bringing images in
 
-- Use the open button, drop files onto the tool, or paste with Ctrl+V.
+- Use the open button to pick from your device, drop files onto the tool, or paste with Ctrl+V. The arrow beside the open button picks from WebOS files instead.
 - Join, Squash and Atlas take many images at once. Compare and Patch take two: the before and the after, or the original and the edited copy.
 - In File Explorer, right-click an image and pick Image Tools under **Open with**. It opens on Remove background.
 
-## Saving
+## Getting results out
 
-- A button ending in "…" asks where to save. Split and Sprites write a new folder of files inside the one you pick.
-- **Save** in Fit and Convert writes next to the original, or to Pictures for an image you dropped or pasted. Squash does the same unless you pick a folder under **Save to**.
-- Redact always saves a fresh copy, without the original's metadata.
+- **Download** puts the result straight in your browser's downloads. Several files, like Split's tiles or a batch from Squash, come as one zip.
+- The arrow beside **Download** saves into WebOS files. An entry ending in "…" asks where; Split and Sprites write a new folder of files inside the one you pick.
+- The others save next to the original, or to Pictures (Documents for a poster) for an image you opened from your device, dropped or pasted. Squash has its own **WebOS folder** setting.
+- Redact always makes a fresh copy, without the original's metadata.
 
 ## Working on the picture
 

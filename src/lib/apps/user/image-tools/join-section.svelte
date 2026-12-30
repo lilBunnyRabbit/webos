@@ -1,11 +1,11 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
-  import { Button, EmptyState, IconButton, Input, Segmented, Select, Separator, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Input, Segmented, Select, Separator, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import {
     Columns as ColumnsIcon,
-    FloppyDisk as FloppyDiskIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
     Plus as PlusIcon,
@@ -20,6 +20,7 @@
   import {
     FORMAT_OPTIONS,
     ImageFormat,
+    encode_image,
     extension_for,
     has_files,
     image_files,
@@ -30,6 +31,7 @@
     type SourceImage,
   } from "$kit/utils/image";
   import { parent_path } from "$lib/core/api/services/files/path";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { report_error } from "$kit/utils/report-error";
 
   const MIN_ZOOM = 10;
@@ -109,9 +111,8 @@
     return path ? parent_path(path) : undefined;
   });
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Add to Join", multiple: true });
-    add(chosen.map((path) => () => load_image_at(path)));
+  function open(paths: string[]) {
+    add(paths.map((path) => () => load_image_at(path)));
   }
 
   function take(files: File[]) {
@@ -151,6 +152,10 @@
     zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom + delta));
   }
 
+  async function result_file(): Promise<DownloadFile | null> {
+    return result && { name: joined_name(extension_for(format)), blob: await encode_image(result, format) };
+  }
+
   function save() {
     if (!result) return;
     save_image({
@@ -159,7 +164,7 @@
       canvas: result,
       name: joined_name(extension_for(format)),
       format,
-      start_path: start_path ?? null,
+      start_path,
     });
   }
 </script>
@@ -177,7 +182,7 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Add images…" size="sm" onclick={pick}><PlusIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" icon={PlusIcon} label="Add images" accept={["image/*"]} multiple {start_path} onopen={open} />
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium">{images.length ? `${images.length} ${images.length === 1 ? "image" : "images"}` : ""}</span>
     {#if result}
       {#if loading}<Spinner label="Loading images" />{/if}
@@ -191,7 +196,7 @@
       </IconButton>
       <Separator vertical />
       <Select size="sm" class="w-auto" options={FORMAT_OPTIONS} bind:value={format} aria-label="Format" />
-      <Button variant="primary" size="sm" onclick={save}><FloppyDiskIcon weight="bold" /> Save…</Button>
+      <DownloadButton variant="primary" size="sm" results={result_file} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -202,11 +207,11 @@
       <EmptyState
         title="Put images together"
         description="Joins two or more images into one, stacked top to bottom or side by side."
-        steps={["Add two or more images", "Pick the direction and alignment", "Save the joined image"]}
+        steps={["Add two or more images", "Pick the direction and alignment", "Download the joined image"]}
         hint="Or drop images anywhere here, or paste them."
       >
         {#snippet illustration()}<ToolArt tool="join" />{/snippet}
-        {#snippet actions()}<Button variant="primary" onclick={pick}><PlusIcon weight="bold" /> Add images…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" icon={PlusIcon} label="Add images" accept={["image/*"]} multiple {start_path} onopen={open} />{/snippet}
       </EmptyState>
     {/if}
   {:else}

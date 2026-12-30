@@ -5,6 +5,9 @@ import { FilesService } from "$lib/core/api/services/files/service.svelte";
 import { NotificationsService } from "$lib/core/api/services/notifications/service.svelte";
 import type { CommandContext } from "$lib/core/api/services/shell/type";
 import { TasksService } from "$lib/core/api/services/tasks/service.svelte";
+import { store_device_files } from "$lib/core/components/files/picker";
+import { SquashFormat } from "./squash";
+import { squash_images } from "./squash-job";
 import { squash, type SquashArgs } from "./shell";
 
 let files: FilesService;
@@ -84,4 +87,19 @@ test("takes every image in a folder and writes JPEG into --to", async () => {
 test("refuses files that aren't images", async () => {
   await files.create_file((await files.get_directory("/home"))!, "notes.txt", { content: "hi" });
   await expect(squash(context({ paths: ["notes.txt"] }))).rejects.toThrow("not an image");
+});
+
+test("a device image's copy goes to Pictures, never next to its temporary copy in /tmp", async () => {
+  await seed("/home", "a.png", 40, 20);
+  const [path] = await store_device_files(files, [(await files.get_file("/home/a.png"))!]);
+  expect(path).toBe("/tmp/device/a.png");
+  const source = { name: "a.png", path, file: (await files.get_file(path))! };
+  const run = { app_id: "image-tools", sources: [source], options: { format: SquashFormat.WEBP, quality: 80, max: null }, folder: null };
+
+  const saved = await squash_images(run);
+  expect(saved.results[0]?.path).toBe("/home/Pictures/a-squashed.webp");
+
+  const made = await squash_images({ ...run, in_memory: true });
+  expect(made.results[0]).toMatchObject({ path: null, blob: { type: "image/webp" } });
+  expect(await files.list((await files.get_directory("/home/Pictures"))!)).toHaveLength(1);
 });

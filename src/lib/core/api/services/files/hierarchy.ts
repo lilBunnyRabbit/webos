@@ -40,6 +40,11 @@ export function is_system_path(path: string): boolean {
   return SYSTEM_DIRECTORIES.some((dir) => path === dir || path.startsWith(`${dir}/`));
 }
 
+/** In `/tmp`, emptied at every boot: nothing the user should keep goes there (ADR-104). */
+export function is_temporary_path(path: string): boolean {
+  return path === PATHS.tmp || path.startsWith(`${PATHS.tmp}/`);
+}
+
 const LAYOUT_PATHS: readonly string[] = Object.values(PATHS);
 
 /** The mount point a path sits in (`/mnt/Photos` for `/mnt/Photos/a.png`), or `null` outside `/mnt` (ADR-044). */

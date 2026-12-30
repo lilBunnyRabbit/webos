@@ -5,6 +5,8 @@ import kernel, { type AppsService } from "$lib/core/api";
 import type { AppId } from "$lib/core/api/services/apps/type";
 import { base_name } from "$lib/core/api/services/files/path";
 import { format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
+import { poster_name } from "./naming";
 import {
   MAP_FOOTER,
   MAP_MARGIN,
@@ -31,7 +33,8 @@ export interface PosterJob {
   layout: PosterLayout;
   marks: boolean;
   map: boolean;
-  target: string;
+  /** Where to write the PDF; `null` only makes it, for a download. */
+  target: string | null;
   signal?: AbortSignal;
 }
 
@@ -187,10 +190,12 @@ async function draw_map(page: PDFPage, document: PDFDocument, fonts: Fonts, job:
   }
 }
 
-export function write_poster(job: PosterJob): Promise<boolean> {
-  const { layout } = job;
+/** Resolves the PDF, or `null` when it failed or was cancelled. */
+export async function write_poster(job: PosterJob): Promise<Blob | null> {
+  const { layout, target } = job;
   const count = layout.sheets.length;
-  return run_job(
+  let pdf: Blob | null = null;
+  const done = await run_job(
     job.app_id,
     `Making a ${count}-sheet poster`,
     () => {
@@ -236,17 +241,26 @@ export function write_poster(job: PosterJob): Promise<boolean> {
         name: "Write PDF",
         async run() {
           const bytes = await writer.finish();
-          await write_at(job.target, bytes);
-          return `Saved ${format_bytes(bytes.byteLength)}`;
+          if (target !== null) await write_at(target, bytes);
+          pdf = new Blob([bytes as BlobPart], { type: "application/pdf" });
+          return `${target === null ? "Made" : "Saved"} ${format_bytes(bytes.byteLength)}`;
         },
       });
       return units;
     },
-    () => ({
-      title: "Poster saved",
-      message: base_name(job.target),
-      actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(job.target) }],
-    }),
+    () =>
+      target === null
+        ? {
+            title: "Poster ready",
+            message: `${count} ${count === 1 ? "sheet" : "sheets"}`,
+            actions: [{ label: "Download again", on_click: () => download_blob(pdf!, poster_name(job.name)) }],
+          }
+        : {
+            title: "Poster saved",
+            message: base_name(target),
+            actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(target) }],
+          },
     job.signal
   );
+  return done ? pdf : null;
 }

@@ -5,6 +5,28 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.26.0",
+    date: "2026-12-30",
+    title: "Straight to your device",
+    changes: [
+      {
+        kind: NEW,
+        apps: ["image-tools"],
+        text: "Image Tools opens pictures straight from your device and downloads results in one click, several as one zip; the arrow beside each button has your WebOS files.",
+      },
+      {
+        kind: NEW,
+        apps: ["terminal"],
+        text: "Type download in the Terminal to send files or folders to your device, and upload to bring files in.",
+      },
+      {
+        kind: FIXED,
+        apps: ["image-tools"],
+        text: "Image Tools no longer loses what you save from a picture opened from your device: Convert, Squash and Fit keep it in Pictures, posters go to Documents.",
+      },
+    ],
+  },
+  {
     version: "4.25.3",
     date: "2026-12-26",
     title: "Portfolio update",

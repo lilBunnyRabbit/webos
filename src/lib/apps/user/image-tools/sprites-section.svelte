@@ -3,6 +3,7 @@
   import kernel, { NotificationType, type AppsService, type FilesService, type NotificationsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import {
     Button,
     Checkbox,
@@ -18,6 +19,7 @@
     Toolbar,
   } from "$lib/core/components/ui";
   import { cn, error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
     ArrowsDownUp as ArrowsDownUpIcon,
@@ -26,8 +28,6 @@
     Crosshair as CrosshairIcon,
     Eye as EyeIcon,
     EyeSlash as EyeSlashIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
     Rows as RowsIcon,
@@ -161,10 +161,7 @@
     }
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ["image/*"], title: "Open a sprite sheet", start_path });
-    if (chosen) open_path(chosen);
-  }
+  const open = (paths: string[]) => open_path(paths[0]);
 
   const initial = untrack(() => initial_paths[0]);
   if (initial) open_path(initial);
@@ -188,67 +185,92 @@
     };
   }
 
-  async function save_frames() {
-    if (!source || !sprite.sequence.length || exporting) return;
-    const { bitmap, name } = source;
-    const frames = grid.frames;
-    const sequence = sprite.sequence;
-    const options = export_options();
-    const stem = file_stem(name);
+  /** What an export needs, held together: the sheet, grid and sequence can change while one runs. */
+  function export_plan() {
+    if (!source || !sprite.sequence.length || exporting) return null;
+    return { bitmap: source.bitmap, stem: file_stem(source.name), frames: grid.frames, sequence: sprite.sequence, options: export_options() };
+  }
+  type ExportPlan = NonNullable<ReturnType<typeof export_plan>>;
 
-    const folder = await win.pick_directory({ title: "Save frames to…", start_path });
-    if (!folder || bitmap !== sprite.source?.bitmap) return;
-
-    const total = sequence.length;
+  async function running<T>(bitmap: ImageBitmap, total: number, work: () => Promise<T>): Promise<T> {
     exporting = { done: 0, total };
     saving = bitmap;
     try {
-      const parent = await files.get_directory(folder);
-      if (!parent) throw new Error(`${folder} no longer exists`);
-      const target = await files.create_directory(parent, `${stem}-frames`);
-      for await (const frame of render_frames(bitmap, frames, sequence, options)) {
-        await files.create_file(target, frame_file_name(stem, frame.order, total), { content: frame.blob });
-        exporting = { done: frame.order + 1, total };
-      }
-      await files.create_file(target, `${stem}.json`, { content: frames_metadata(frames, sequence, options) });
-      const target_path = `${folder === "/" ? "" : folder}/${target.name}`;
-      notifications.notify(app_id, { title: `Saved ${total} ${total === 1 ? "frame" : "frames"}`, message: target_path, actions: show_folder_action(target_path) });
-    } catch (error) {
-      report("Couldn't save the frames", error);
+      return await work();
     } finally {
       exporting = null;
       done_saving(bitmap);
     }
   }
 
+  function write_frames({ bitmap, stem, frames, sequence, options }: ExportPlan, write: (name: string, content: Blob) => Promise<void>) {
+    const total = sequence.length;
+    return running(bitmap, total, async () => {
+      for await (const frame of render_frames(bitmap, frames, sequence, options)) {
+        await write(frame_file_name(stem, frame.order, total), frame.blob);
+        exporting = { done: frame.order + 1, total };
+      }
+      await write(`${stem}.json`, new Blob([frames_metadata(frames, sequence, options)], { type: "application/json" }));
+    });
+  }
+
+  async function frame_files(): Promise<DownloadFile[] | null> {
+    const plan = export_plan();
+    if (!plan) return null;
+    const made: DownloadFile[] = [];
+    await write_frames(plan, async (name, blob) => void made.push({ name, blob }));
+    return made;
+  }
+
+  async function sheet_files(): Promise<DownloadFile[] | null> {
+    const plan = export_plan();
+    if (!plan) return null;
+    const { png, json } = await running(plan.bitmap, 1, () => render_sheet(plan.bitmap, plan.frames, plan.sequence, plan.options));
+    return [
+      { name: `${plan.stem}_sheet.png`, blob: png },
+      { name: `${plan.stem}_sheet.json`, blob: new Blob([json], { type: "application/json" }) },
+    ];
+  }
+
+  async function save_frames() {
+    const plan = export_plan();
+    if (!plan) return;
+    const folder = await win.pick_directory({ title: "Save frames to…", start_path });
+    if (!folder || plan.bitmap !== sprite.source?.bitmap) return;
+
+    const total = plan.sequence.length;
+    try {
+      const parent = await files.get_directory(folder);
+      if (!parent) throw new Error(`${folder} no longer exists`);
+      const target = await files.create_directory(parent, `${plan.stem}-frames`);
+      await write_frames(plan, async (name, content) => void (await files.create_file(target, name, { content })));
+      const target_path = `${folder === "/" ? "" : folder}/${target.name}`;
+      notifications.notify(app_id, { title: `Saved ${total} ${total === 1 ? "frame" : "frames"}`, message: target_path, actions: show_folder_action(target_path) });
+    } catch (error) {
+      report("Couldn't save the frames", error);
+    }
+  }
+
   async function save_sheet() {
-    if (!source || !sprite.sequence.length || exporting) return;
-    const { bitmap, name } = source;
-    const frames = grid.frames;
-    const sequence = sprite.sequence;
-    const options = export_options();
+    const plan = export_plan();
+    if (!plan) return;
+    const chosen = await win.pick_save({ name: `${plan.stem}_sheet.png`, accept: [".png"], start_path, title: "Save sheet as" });
+    if (!chosen || plan.bitmap !== sprite.source?.bitmap) return;
 
-    const chosen = await win.pick_save({ name: `${file_stem(name)}_sheet.png`, accept: [".png"], start_path, title: "Save sheet as" });
-    if (!chosen || bitmap !== sprite.source?.bitmap) return;
-
-    exporting = { done: 0, total: 1 };
-    saving = bitmap;
     try {
       const folder = parent_path(chosen);
       const file_name = base_name(chosen);
       const directory = await files.get_directory(folder);
       if (!directory) throw new Error(`${folder} no longer exists`);
-      const { png, json } = await render_sheet(bitmap, frames, sequence, options);
-      await files.create_file(directory, file_name, { content: png, overwrite: true });
-      // The picker only asked about replacing the PNG, so the metadata never overwrites; it takes a free name.
-      const meta = await files.create_file(directory, `${file_stem(file_name)}.json`, { content: json });
-      exporting = { done: 1, total: 1 };
-      notifications.notify(app_id, { title: "Saved the sheet", message: `${chosen} and ${meta.name}`, actions: show_folder_action(folder) });
+      await running(plan.bitmap, 1, async () => {
+        const { png, json } = await render_sheet(plan.bitmap, plan.frames, plan.sequence, plan.options);
+        await files.create_file(directory, file_name, { content: png, overwrite: true });
+        // The picker only asked about replacing the PNG, so the metadata never overwrites; it takes a free name.
+        const meta = await files.create_file(directory, `${file_stem(file_name)}.json`, { content: json });
+        notifications.notify(app_id, { title: "Saved the sheet", message: `${chosen} and ${meta.name}`, actions: show_folder_action(folder) });
+      });
     } catch (error) {
       report("Couldn't save the sheet", error);
-    } finally {
-      exporting = null;
-      done_saving(bitmap);
     }
   }
 
@@ -349,7 +371,7 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a sprite sheet" accept={["image/*"]} {start_path} onopen={open} />
     {#if source}
       <span class="hidden min-w-0 flex-1 truncate px-1 text-ui font-medium @md:block" title={source.path ?? source.name}>{source.name}</span>
       <span class="flex-1 @md:hidden"></span>
@@ -374,17 +396,17 @@
       <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
     {:else if load_error}
       <EmptyState icon={WarningCircleIcon} tone="error" title={load_error.title} description={load_error.description}>
-        {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+        {#snippet actions()}<OpenButton label="Open another image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
       </EmptyState>
     {:else}
       <EmptyState
         title="Slice a sprite sheet"
         description="Cuts a sheet of animation frames apart, lets you fix the ones that don't line up and plays the result."
-        steps={["Open a sprite sheet", "Set the grid or detect it", "Preview, then export the frames"]}
+        steps={["Open a sprite sheet", "Set the grid or detect it", "Preview, then download the frames"]}
         hint="Or drop a sheet anywhere here, or paste one."
       >
         {#snippet illustration()}<ToolArt tool="sprites" />{/snippet}
-        {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a sheet…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" label="Open a sprite sheet" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
       </EmptyState>
     {/if}
   {:else}
@@ -475,7 +497,7 @@
           </Button>
         </Section>
 
-        <Section title="Export" description="Both include a JSON file with the source rects and order." flush>
+        <Section title="Export" description="Each comes as a zip with a JSON file of the source rects and order." flush>
           <label class="flex flex-col gap-1" title="Where a smaller frame sits inside the cell">
             <span class="text-2xs text-foreground/65">Anchor</span>
             <Select size="sm" bind:value={sprite.anchor} options={ANCHORS} />
@@ -492,12 +514,23 @@
             value={sheet_columns}
             onchange={(v) => (sheet_columns = Math.max(0, v))}
           />
-          <Button variant="primary" size="sm" disabled={!sprite.sequence.length || !!exporting} onclick={save_frames}>
-            <FloppyDiskIcon weight="bold" /> Save frames…
-          </Button>
-          <Button size="sm" disabled={!sprite.sequence.length || !!exporting} onclick={save_sheet}>
-            <FloppyDiskIcon weight="bold" /> Save clean sheet…
-          </Button>
+          <DownloadButton
+            variant="primary"
+            size="sm"
+            label="Download frames"
+            disabled={!sprite.sequence.length || !!exporting}
+            results={frame_files}
+            zip_name="{file_stem(source.name)}-frames.zip"
+            onsave_as={save_frames}
+          />
+          <DownloadButton
+            size="sm"
+            label="Download clean sheet"
+            disabled={!sprite.sequence.length || !!exporting}
+            results={sheet_files}
+            zip_name="{file_stem(source.name)}_sheet.zip"
+            onsave_as={save_sheet}
+          />
         </Section>
       </aside>
 
@@ -544,7 +577,7 @@
 
     <StatusBar>
       {#if exporting}
-        <span class="flex items-center gap-1.5 text-foreground"><Spinner label="Saving" /> Saving {exporting.done} of {exporting.total}</span>
+        <span class="flex items-center gap-1.5 text-foreground"><Spinner label="Exporting" /> Exporting {exporting.done} of {exporting.total}</span>
       {/if}
       <span>{grid.frames.length} frames</span>
       <span>{sprite.sequence.length} in sequence</span>

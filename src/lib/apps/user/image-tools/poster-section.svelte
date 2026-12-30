@@ -1,14 +1,18 @@
 <script lang="ts">
   import ToolArt from "./tool-art.svelte";
   import kernel, { type FilesService } from "$lib/core/api";
-  import { Button, EmptyState, IconButton, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { available_name } from "$lib/core/api/services/files/opfs";
-  import { parent_path } from "$lib/core/api/services/files/path";
+  import { join_path, parent_path, split_path } from "$lib/core/api/services/files/path";
   import { error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
+  import { report_error } from "$kit/utils/report-error";
   import { has_files, image_files, load_image, load_image_at, paint, type SourceImage } from "$kit/utils/image";
-  import { FilePdf as FilePdfIcon, FolderOpen as FolderOpenIcon, Warning as WarningIcon } from "phosphor-svelte";
+  import { Warning as WarningIcon } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
   import { poster_name } from "./naming";
   import {
@@ -127,11 +131,8 @@
   const initial = untrack(() => initial_paths[0]);
   if (initial) load(() => load_image_at(initial));
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Print an image as a poster" });
-    if (chosen) load(() => load_image_at(chosen));
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => load(() => load_image_at(paths[0]));
 
   function take(list: File[]) {
     const [file] = list;
@@ -155,31 +156,18 @@
     take(image_files(event.dataTransfer));
   }
 
-  async function target_for(image: SourceImage): Promise<string | null> {
-    const name = poster_name(image.name);
-    if (image.path) {
-      const folder = parent_path(image.path);
-      const directory = await files.get_directory(folder);
-      if (directory) return `${folder === "/" ? "" : folder}/${await available_name(directory, name)}`;
-    }
-    return win.pick_save({ name, accept: [".pdf", "application/pdf"], start_path: "/home", title: "Save poster as" });
-  }
-
-  async function make() {
-    if (!source || !layout || busy || too_many) return;
+  async function make(target: string | null): Promise<Blob | null> {
+    if (!source || !layout || busy || too_many) return null;
     const image = source;
-    const plan = layout;
-    const target = await target_for(image);
-    if (!target || destroyed) return;
     busy = true;
     saving = image.bitmap;
     try {
-      await write_poster({
+      return await write_poster({
         app_id,
         bitmap: image.bitmap,
         name: image.name,
         paper: data.value.poster.paper,
-        layout: plan,
+        layout,
         marks: data.value.poster.marks,
         map: data.value.poster.map,
         target,
@@ -188,6 +176,27 @@
       busy = false;
       saving = null;
       if (destroyed || image !== source) image.bitmap.close();
+    }
+  }
+
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!source) return null;
+    const name = poster_name(source.name);
+    const blob = await make(null);
+    return blob && { name, blob };
+  }
+
+  async function save() {
+    if (!source) return;
+    const image = source;
+    try {
+      const folder = await results_folder(image.path, "Documents");
+      const directory = await files.get_directory(folder);
+      if (!directory) throw new Error(`${folder}: no such folder`);
+      if (image !== source) return;
+      await make(join_path([...split_path(folder), await available_name(directory, poster_name(image.name))]));
+    } catch (reason) {
+      report_error(app_id, "Couldn't save the poster", reason);
     }
   }
 
@@ -222,10 +231,10 @@
 >
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium" title={source?.path ?? source?.name}>{source?.name ?? ""}</span>
     {#if source && layout && !loading && !error}
-      <Button variant="primary" size="sm" disabled={busy || too_many} onclick={make}><FilePdfIcon weight="bold" /> Make PDF</Button>
+      <DownloadButton variant="primary" size="sm" label="Download PDF" disabled={too_many} {busy} results={result_file} onsave={save} />
     {/if}
   </Toolbar>
 
@@ -233,17 +242,17 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
   {:else if error && !source}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the image" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !source || !preview || !layout}
     <EmptyState
       title="Print one image across many sheets"
       description="Makes a PDF that spreads your image over several pages, with overlap, crop marks and a map for taping it together."
-      steps={["Open an image", "Pick the paper and sheets across", "Make the PDF and print it"]}
+      steps={["Open an image", "Pick the paper and sheets across", "Download the PDF and print it"]}
       hint="Or drop an image anywhere here, or paste one."
     >
       {#snippet illustration()}<ToolArt tool="poster" />{/snippet}
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     {@const grid = layout.grid}

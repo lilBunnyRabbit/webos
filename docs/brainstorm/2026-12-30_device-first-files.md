@@ -28,7 +28,7 @@ A file picked with "This device…" lives in `/tmp/device`, and tools that save 
 - No change to `pick_file` or `WindowHandle`: two shared components on top of what exists.
 
 ## Action items
-- [ ] `OpenButton`, `DownloadButton`, download helper, shell commands, Image Tools as the first app
+- [x] `OpenButton`, `DownloadButton`, download helper, shell commands, Image Tools as the first app
 - [ ] The other tools and viewers
 - [ ] Document apps: Download and From device
 

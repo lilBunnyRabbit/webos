@@ -6,6 +6,8 @@
 
 > **Revision 2026-10-17: multi-pick.** The picker gained `multiple: true` (ADR-025 revision), so "This device…" copies several files into `/tmp/device/` and those apps pick several at once again. Video Tools and Funky DSL lost their own "From device…" button; the exceptions above keep theirs.
 
+> **Revision 2026-12-30: the device comes first.** [ADR-104](104-device-first-files.md) reverses "one Open button per app, WebOS files first": tools and viewers open with `OpenButton`, whose main part is the device's file chooser and whose arrow holds "From WebOS files…" and "Paste…". Mounts, the picker and its sources stay as they are. A tool that saves next to its source no longer writes into `/tmp/device`, where results were lost at the next boot.
+
 ## Context
 
 Apps pick files two ways today, and each app draws both buttons itself (37 places): "Open…" shows File Explorer in picker mode (ADR-025) and returns a WebOS path; "From device…" calls `pick_device_files()` (`core/utils/device-file.ts`), reading files in memory without a path. Explorer's Upload copies files only. Nothing reads a real folder on the disk in place, which Disk Usage and Bulk Rename need ([brainstorm](../brainstorm/2026-10-17_app-wave-7.md)).
