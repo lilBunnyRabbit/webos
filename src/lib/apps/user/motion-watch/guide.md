@@ -14,7 +14,7 @@
 
 ## Events
 
-Pick a day. Each mark on the 24-hour strip, and each row in the list, plays that clip; the percentage is how much of the watched picture moved. **Live** goes back to the camera.
+Pick a day. Each mark on the 24-hour strip, and each row in the list, plays that clip; the percentage is how much of the watched picture moved. **Download** sends the clip you're watching to your device. **Live** goes back to the camera.
 
 ## Limits
 

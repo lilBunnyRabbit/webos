@@ -285,7 +285,7 @@ The rule: generic helpers used by three or more user apps are stable.
 | `$lib/core/utils/detached-root.svelte` | `detached_root` |
 | `$lib/core/utils/print` | `print_html` (ADR-035) |
 
-Internal, though bundled apps use them: `utils/zip/*` (Archive); `components/device` (`OpenButton`, `DownloadButton`), `utils/download` and `utils/results-folder` (Image Tools, ADR-104); `utils/install.svelte`; `$lib/core/utils`'s `tv` and `ov`; `files/opfs`, `files/hierarchy`'s `PATHS`; `components/files/drag`; `settings/themes`; `services/scheduler` (Clock, Recipe Box, Pomodoro, Calendar), `scheduler/occurrence` (Calendar: `next_occurrence`, `pending`), `scheduler/chime` (Pomodoro); `utils/zoned` (Clock, Calendar); `utils/font-loader` (Warren). The app kit's internal modules are listed under [App kit](#app-kit-kit). An app that copies one of these and needs it stable should ask for it to be promoted (a minor).
+Internal, though bundled apps use them: `utils/zip/*` (Archive); `components/device` (`OpenButton`, `DownloadButton`), `utils/download` and `utils/results-folder` (every app that opens or makes files, ADR-104); `utils/install.svelte`; `$lib/core/utils`'s `tv` and `ov`; `files/opfs`, `files/hierarchy`'s `PATHS`; `components/files/drag`; `settings/themes`; `services/scheduler` (Clock, Recipe Box, Pomodoro, Calendar), `scheduler/occurrence` (Calendar: `next_occurrence`, `pending`), `scheduler/chime` (Pomodoro); `utils/zoned` (Clock, Calendar); `utils/font-loader` (Warren). The app kit's internal modules are listed under [App kit](#app-kit-kit). An app that copies one of these and needs it stable should ask for it to be promoted (a minor).
 
 ## Storage locations
 

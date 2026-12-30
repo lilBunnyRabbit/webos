@@ -21,8 +21,8 @@ export const CHANGELOG: Release[] = [
       },
       {
         kind: NEW,
-        apps: ["recorder", "glimpse", "doodlehop", "soundboard"],
-        text: "Recordings, Glimpse photos, Doodlehop drawings and Soundboard sounds download straight to your device, a whole Glimpse batch as one zip.",
+        apps: ["recorder", "glimpse", "doodlehop", "soundboard", "motion-watch"],
+        text: "Recordings, Glimpse photos, Doodlehop drawings, Motion Watch clips and Soundboard sounds download straight to your device, a whole Glimpse batch as one zip.",
       },
       {
         kind: NEW,

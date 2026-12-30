@@ -74,7 +74,7 @@ On each clip start: `notify({ title: "Motion", message: "Seen at 14:03. Recordin
 
 ### Window
 
-- **Stage.** The live preview (the job's `MediaStream`) with the zone overlay, a Watching / Recording / "Light changed, ignored" chip, and the motion meter. A played clip replaces it with controls and a Live button. Disarmed or elsewhere, a placeholder with the state.
+- **Stage.** The live preview (the job's `MediaStream`) with the zone overlay, a Watching / Recording / "Light changed, ignored" chip, and the motion meter. A played clip replaces it with controls, a Download button (`{day} {clip}`, ADR-104) and a Live button. Disarmed or elsewhere, a placeholder with the state.
 - **Panel.** Arm / Disarm, clips this run and the last motion, sensitivity, Zones (with the watched count and Watch all), Keep clips for (1, 3, 7, 14, 30 days), and Events: a day picker, a 24-hour strip with a mark per event (click plays) and the list newest first with time, length and peak.
 - **Layout.** Container queries: from `@2xl` the stage sits left and the panel is a 20 rem column; below, the stage is full width on top and the panel a rounded sheet under it that scrolls.
 - **Phone.** Dim covers the window with the darkest surface (tap to wake), a screen wake lock is held while this window shows a running watch and is visible, and a note says the OS stops the camera when the screen turns off or the browser goes to the background. Back closes the player, then Dim, then zone editing.

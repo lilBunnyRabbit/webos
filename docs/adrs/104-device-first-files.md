@@ -1,6 +1,6 @@
 # ADR-104: Device-first files
 **Date:** 2026-12-30
-**Status:** Accepted
+**Status:** Implemented
 
 > **Revision 2026-12-30: part 1 as built** (the two buttons, the helpers, the shell commands, Image Tools). Both buttons are in `$lib/core/components/device`, not the UI kit: the kit's barrel is part of the boot chunk, and there they took it over the 180 KB budget. `DownloadButton` takes two saves, since apps have two kinds: `onsave` writes without asking ("Save to WebOS files") and `onsave_as` opens the save picker ("Save to WebOS files…", or "Save as…" beside the first). Its `results` run on click, so a tool can make the file only when it's asked for. Point 4 is `results_folder(source, fallback)` (`$lib/core/utils/results-folder`). The save and folder pickers had the same trouble: an app that starts them next to a device file landed in read-only `/tmp/device`, so any `start_path` under `/tmp` now opens `/home`. Folder pickers ("Add a folder…" in Squash and Atlas) still start in WebOS files.
 

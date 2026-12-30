@@ -23,15 +23,19 @@ Tools and viewers are device first. Document apps keep Save on the WebOS documen
 ### Results lost in /tmp (bug)
 A file picked with "This device…" lives in `/tmp/device`, and tools that save next to the original wrote there. Fixed as part of this work.
 
+### Later decisions
+- `/tmp` is emptied only when no other tab is open. Rejected: deleting files older than a day, leaving it.
+- Jigsaw keeps one copy of a device picture in its own folder. Rejected: a copy in Pictures, losing the puzzle.
+
 ## Key takeaways
 - [ADR-104](../adrs/104-device-first-files.md) reverses ADR-044's "WebOS files first".
 - No change to `pick_file` or `WindowHandle`: two shared components on top of what exists.
 
 ## Action items
 - [x] `OpenButton`, `DownloadButton`, download helper, shell commands, Image Tools as the first app
-- [x] The system viewers, Settings, Archive, Hex Viewer, Dev Tools, Diff, Link Preview, Speed Reader, Ask, Music Visualizer, Recorder, Soundboard, Jigsaw, Doodlehop, Cards, Web App, Glimpse, Shopping List, P2P Transfer
-- [ ] The other tools and viewers
+- [x] The system viewers, Settings, Archive, Hex Viewer, Dev Tools, Diff, Link Preview, Speed Reader, Ask, Music Visualizer, Recorder, Soundboard, Jigsaw, Doodlehop, Cards, Web App, Glimpse, Shopping List, P2P Transfer, Motion Watch
+- [x] The other tools: PDF Tools, Format Lab, Metadata, Icon Pack, SVG Workbench, the QR apps, Video Tools, Birdseye, GIF Player, Doc Scan, Markdown to PDF, Font Viewer
 - [x] Document apps: Download and From device
 
 ## Next session topics
-- None.
+- "Add a folder" in Squash and Atlas still starts in WebOS files; a folder straight from the device is open.

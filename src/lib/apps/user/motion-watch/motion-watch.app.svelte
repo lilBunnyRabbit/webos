@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { Platform, type BackgroundService, type FilesService, type NotificationsService } from "$lib/core/api";
   import { app_data_path, get_app_context, json_file } from "$lib/core/contexts/app";
+  import { DownloadButton } from "$lib/core/components/device";
   import { Button, EmptyState, Select, Slider } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { report_error } from "$kit/utils/report-error";
@@ -38,7 +39,7 @@
   let days = $state<string[]>([]);
   let day = $state(day_of(Date.now()));
   let events = $state.raw<MotionEvent[]>([]);
-  let playing = $state.raw<{ event: MotionEvent; url: string } | null>(null);
+  let playing = $state.raw<{ event: MotionEvent; file: File; name: string; url: string } | null>(null);
 
   $effect(() => {
     files.revision(MOTION_DIR);
@@ -107,7 +108,7 @@
       const file = await files.get_file(clip_path(day, event.clip));
       if (!file) throw new Error(`${event.clip} is gone`);
       close_player();
-      playing = { event, url: URL.createObjectURL(file) };
+      playing = { event, file, name: `${day} ${event.clip}`, url: URL.createObjectURL(file) };
     } catch (error) {
       report_error(APP_ID, "Couldn't play the clip", error);
     }
@@ -177,7 +178,10 @@
             <video src={playing.url} controls autoplay playsinline class="size-full object-contain"></video>
             <div class="absolute top-2 right-2 left-2 flex items-center gap-2">
               <span class="rounded-md bg-background/80 px-2 py-1 font-mono text-2xs backdrop-blur">{time_of(playing.event.at)} · {seconds(playing.event)} s</span>
-              <Button size="sm" class="ml-auto" onclick={close_player}><XIcon weight="bold" />Live</Button>
+              <div class="ml-auto flex gap-1 rounded-lg bg-background/80 p-1 backdrop-blur">
+                <DownloadButton size="sm" results={() => playing && { name: playing.name, blob: playing.file }} />
+                <Button size="sm" onclick={close_player}><XIcon weight="bold" />Live</Button>
+              </div>
             </div>
           {:else if live?.stream}
             <video {@attach show_stream(live.stream)} autoplay muted playsinline class="size-full object-cover"></video>
