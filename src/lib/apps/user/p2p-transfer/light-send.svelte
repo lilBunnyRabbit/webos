@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Button, IconButton, Segmented, Spinner } from "$lib/core/components/ui";
   import { format_bytes } from "$lib/core/utils";
-  import { Play as PlayIcon, Stop as StopIcon, Sun as SunIcon, X as XIcon } from "phosphor-svelte";
-  import AddButton from "./add-button.svelte";
+  import { Play as PlayIcon, Plus as PlusIcon, Stop as StopIcon, Sun as SunIcon, X as XIcon } from "phosphor-svelte";
+  import { OpenButton } from "$lib/core/components/device";
   import LightBeam from "./light-beam.svelte";
   import { SPEEDS, Speed, type LightSender } from "./light.svelte";
 
@@ -56,7 +56,7 @@
       <p class="px-3 py-6 text-center text-ui text-foreground/65">One file, sent as a stream of codes the other phone films. No network needed.</p>
     {/if}
     <div class="flex flex-wrap gap-1 border-t border-foreground/8 p-1">
-      <AddButton label={sender.file ? "Pick another file" : "Pick a file"} onadd={([file]) => void sender.pick(file)} />
+      <OpenButton size="sm" label={sender.file ? "Pick another file" : "Pick a file"} icon={PlusIcon} onfiles={([file]) => void sender.pick(file)} />
     </div>
   </section>
 

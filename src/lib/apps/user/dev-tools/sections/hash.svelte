@@ -1,18 +1,14 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
-  import SplitButton from "$lib/core/components/device/split-button.svelte";
-  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import { OpenButton } from "$lib/core/components/device";
   import { CopyButton, IconButton, Section, Spinner, Textarea } from "$lib/core/components/ui";
-  import { get_app_context } from "$lib/core/contexts/app";
   import { format_bytes, error_message } from "$lib/core/utils";
-  import { pick_device_files } from "$lib/core/utils/device-file";
-  import { ClipboardText as ClipboardTextIcon, Folder as FolderIcon, FolderOpen as FolderOpenIcon, X as XIcon } from "phosphor-svelte";
+  import { X as XIcon } from "phosphor-svelte";
   import { digest_all, type HashResult } from "../hash";
   import type { DevToolsState } from "../tools";
 
   let { value = $bindable() }: { value: DevToolsState["hash"] } = $props();
 
-  const { window: win } = get_app_context();
   const files = $derived(kernel.service<FilesService>("files"));
 
   interface PickedFile {
@@ -32,9 +28,7 @@
     picked = { label, size: file.size, hashes: file.arrayBuffer().then(digest_all) };
   }
 
-  async function pick() {
-    const path = await win.pick_file({ title: "Hash a file" });
-    if (!path) return;
+  async function open(path: string) {
     try {
       const file = await files.get_file(path);
       if (!file) throw new Error("The file is gone.");
@@ -43,16 +37,6 @@
       picked = null;
       file_error = error_message(reason);
     }
-  }
-
-  async function pick_device() {
-    const [file] = await pick_device_files();
-    if (file) hash(file, file.name);
-  }
-
-  async function paste() {
-    const [item] = (await choose_from_clipboard(win.id, {})) ?? [];
-    if (item) hash(item.file, item.path ?? item.file.name);
   }
 </script>
 
@@ -83,19 +67,7 @@
 
 <Section title="File" flush>
   {#snippet actions()}
-    <!-- Not OpenButton: that copies the file into /tmp first, for nothing when it's only read once. -->
-    <SplitButton
-      size="sm"
-      label="Choose a file…"
-      tooltip="Choose a file from this device"
-      icon={FolderOpenIcon}
-      onclick={pick_device}
-      menu_label="Choose a file from somewhere else"
-      items={[
-        { label: "From WebOS files…", icon: FolderIcon, run: pick },
-        { label: "Paste…", icon: ClipboardTextIcon, run: paste },
-      ]}
-    />
+    <OpenButton size="sm" label="Choose a file" onfiles={([file]) => hash(file, file.name)} onopen={([path]) => void open(path)} />
   {/snippet}
   {#if file_error}
     <p role="alert" class="rounded-md bg-error/12 px-3 py-2 text-ui text-error">Couldn't read the file: {file_error}</p>

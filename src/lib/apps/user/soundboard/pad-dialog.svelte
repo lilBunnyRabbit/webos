@@ -1,8 +1,9 @@
 <script lang="ts" module>
   import type { Pad } from "./board";
 
-  export type ImageSource = "device" | "files";
-  export type PadEdit = { action: "save"; pad: Pad } | { action: "delete" };
+  export type ImageSource = "device" | "files" | "clipboard";
+  /** `picture` is a new one to copy in; a picture that's already in WebOS is `pad.image`. */
+  export type PadEdit = { action: "save"; pad: Pad; picture: File | null } | { action: "delete" };
 </script>
 
 <script lang="ts">
@@ -13,6 +14,7 @@
   import { cn, error_message } from "$lib/core/utils";
   import {
     CaretRight as CaretIcon,
+    ClipboardText as ClipboardTextIcon,
     Folder as FolderIcon,
     Image as ImageIcon,
     Palette as PaletteIcon,
@@ -37,12 +39,14 @@
     pad: Pad;
     keys: string[];
     preview: (pad: Pad) => void;
-    choose_image: (from: ImageSource) => Promise<string | null>;
+    choose_image: (from: ImageSource) => Promise<string | File | null>;
   } = $props();
 
   const files = $derived(kernel.service<FilesService>("files"));
 
   let draft = $state(untrack(() => ({ ...pad })));
+  let picture = $state.raw<File | null>(null);
+  const image_name = $derived(picture?.name ?? (draft.image && base_name(draft.image)));
   const NONE = "none";
   const key_options = $derived([{ value: NONE, label: "None" }, ...keys.map((key) => ({ value: key, label: key.toUpperCase() }))]);
   let key = $state(untrack(() => pad.key ?? NONE));
@@ -63,7 +67,7 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     committed = draft.sound;
-    resolve({ action: "save", pad: { ...draft, label: draft.label.trim() || pad.label, key: key === NONE ? null : key } });
+    resolve({ action: "save", pad: { ...draft, label: draft.label.trim() || pad.label, key: key === NONE ? null : key }, picture });
   }
 
   const color_label = (color: PadColor) => color[0].toUpperCase() + color.slice(1);
@@ -71,8 +75,10 @@
   let custom_value = $state(untrack(() => (is_hex(pad.color) ? pad.color : "#7f7f7f")));
 
   async function set_image(from: ImageSource) {
-    const path = await choose_image(from);
-    if (path) draft.image = path;
+    const chosen = await choose_image(from);
+    if (!chosen) return;
+    picture = chosen instanceof File ? chosen : null;
+    draft.image = chosen instanceof File ? null : chosen;
   }
 
   async function open_editor() {
@@ -164,16 +170,19 @@
       <!-- Not OpenButton: that needs the app's context, which a dialog is outside of. -->
       <SplitButton
         size="sm"
-        label={draft.image ? "Change…" : "Choose image…"}
+        label={image_name ? "Change…" : "Choose image…"}
         tooltip="Choose an image from this device"
         icon={ImageIcon}
         onclick={() => void set_image("device")}
         menu_label="Choose an image from somewhere else"
-        items={[{ label: "From WebOS files…", icon: FolderIcon, run: () => set_image("files") }]}
+        items={[
+          { label: "From WebOS files…", icon: FolderIcon, run: () => set_image("files") },
+          { label: "Paste…", icon: ClipboardTextIcon, run: () => set_image("clipboard") },
+        ]}
       />
-      {#if draft.image}
-        <span class="min-w-0 flex-1 truncate font-mono text-2xs" title={draft.image}>{base_name(draft.image)}</span>
-        <IconButton label="Remove image" size="sm" onclick={() => (draft.image = null)}><XIcon weight="bold" /></IconButton>
+      {#if image_name}
+        <span class="min-w-0 flex-1 truncate font-mono text-2xs" title={draft.image ?? image_name}>{image_name}</span>
+        <IconButton label="Remove image" size="sm" onclick={() => ((draft.image = null), (picture = null))}><XIcon weight="bold" /></IconButton>
       {/if}
     </div>
   </div>

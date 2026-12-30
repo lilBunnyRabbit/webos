@@ -1,31 +1,27 @@
 <script lang="ts">
-  import kernel, { type FilesService, type TaskJob } from "$lib/core/api";
-  import { DownloadButton } from "$lib/core/components/device";
-  import SplitButton from "$lib/core/components/device/split-button.svelte";
-  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import kernel, { NotificationType, type FilesService, type NotificationsService, type TaskJob } from "$lib/core/api";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, Checkbox, EmptyState, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message, format_bytes } from "$lib/core/utils";
   import {
     ArrowLineDown as ArrowLineDownIcon,
     CaretRight as CaretRightIcon,
-    ClipboardText as ClipboardTextIcon,
     File as FileIcon,
     FileZip as FileZipIcon,
     Folder as FolderIcon,
-    FolderOpen as FolderOpenIcon,
     Lock as LockIcon,
     Stop as StopIcon,
   } from "phosphor-svelte";
   import { untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
+  import { unpack } from "./unpack";
   import ArchivePreview from "./archive-preview.svelte";
   import { parent_path } from "$lib/core/utils/zip/create";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import type { DownloadFile } from "$lib/core/utils/download";
   import { extract_blob } from "$lib/core/utils/zip/operations";
   import { build_tree, entries_to_extract, folder_keys, format_ratio, is_covered, visible_rows, type TreeNode } from "./tree";
-  import { entry_blob, read_zip, readable, type ZipArchive } from "$lib/core/utils/zip/read";
+  import { read_zip, readable, type ZipArchive, type ZipEntry } from "$lib/core/utils/zip/read";
 
   interface Opened {
     blob: Blob;
@@ -36,6 +32,7 @@
   }
 
   const AUTO_EXPAND_LIMIT = 200;
+  const NAMED_SKIPS = 3;
 
   const {
     tabs,
@@ -45,6 +42,7 @@
 
   const { app_id, window: win } = get_app_context();
   const files = $derived(kernel.service<FilesService>("files"));
+  const notifications = $derived(kernel.service<NotificationsService>("notifications"));
 
   let opened = $state.raw<Opened | null>(null);
   let loading = $state(false);
@@ -57,7 +55,8 @@
   const rows = $derived(opened ? visible_rows(opened.tree, expanded) : []);
   const folder_count = $derived(opened?.archive.entries.filter((entry) => entry.directory).length ?? 0);
   const selected = $derived(opened && checked.size ? entries_to_extract(opened.archive.entries, checked) : []);
-  const selected_files = $derived(selected.filter((entry) => !entry.directory).length);
+  const wanted = $derived(selected.filter((entry) => !entry.directory && readable(entry)));
+  const locked = $derived(selected.filter((entry) => !entry.directory && !readable(entry)));
 
   $effect(() => win.set_title(opened?.name ?? null));
 
@@ -93,32 +92,22 @@
   const initial = untrack(() => initial_path);
   if (initial) open_path(initial);
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: [".zip"], start_path: opened?.path ? parent_path(opened.path) : undefined, title: "Open a zip" });
-    if (chosen) open_path(chosen);
+  async function unpacked(entries: ZipEntry[]): Promise<DownloadFile | null> {
+    if (!opened || job) return null;
+    return unpack(opened.blob, entries, opened.name, { app_id, on_job: (next) => (job = next) });
   }
 
-  const open_file = (file: File, path: string | null = null) => open(async () => ({ blob: file, name: file.name, path }));
-
-  async function pick_device() {
-    const [file] = await pick_device_files({ accept: [".zip"] });
-    if (file) await open_file(file);
-  }
-
-  async function paste() {
-    const [item] = (await choose_from_clipboard(win.id, { accept: [".zip"] })) ?? [];
-    if (item) await open_file(item.file, item.path);
-  }
-
-  /** The ticked files: one comes as it is, several keep their folders inside the zip. */
-  async function selected_results(): Promise<DownloadFile[] | null> {
-    if (!opened) return null;
-    const { blob } = opened;
-    const wanted = selected.filter((entry) => !entry.directory && readable(entry));
-    if (!wanted.length) throw new Error("These files are password-protected or packed in a way Archive can't read.");
-    const made: DownloadFile[] = [];
-    for (const entry of wanted) {
-      made.push({ name: wanted.length === 1 ? entry.path.at(-1)! : entry.path.join("/"), blob: await entry_blob(blob, entry) });
+  async function selected_results(): Promise<DownloadFile | null> {
+    const skipped = locked;
+    const made = await unpacked(selected.filter((entry) => entry.directory || readable(entry)));
+    if (made && skipped.length) {
+      const names = skipped.slice(0, NAMED_SKIPS).map((entry) => entry.path.at(-1)).join(", ");
+      const more = skipped.length - NAMED_SKIPS;
+      notifications.notify(app_id, {
+        type: NotificationType.WARNING,
+        title: skipped.length === 1 ? "1 file was left out" : `${skipped.length} files were left out`,
+        message: `Password-protected or packed in a way Archive can't read: ${names}${more > 0 ? ` and ${more} more` : ""}.`,
+      });
     }
     return made;
   }
@@ -145,21 +134,16 @@
   }
 </script>
 
-<!-- Not OpenButton: that copies the file into /tmp first, and only the parts of a zip that are read need to come into memory. -->
 {#snippet open_button(label: string, small = false)}
-  <SplitButton
+  <OpenButton
     icon_only={small}
     size={small ? "sm" : "md"}
     variant={small ? "secondary" : "primary"}
-    label="{label}…"
-    tooltip="{label} from this device"
-    icon={FolderOpenIcon}
-    onclick={pick_device}
-    menu_label="{label} from somewhere else"
-    items={[
-      { label: "From WebOS files…", icon: FolderIcon, run: pick },
-      { label: "Paste…", icon: ClipboardTextIcon, run: paste },
-    ]}
+    {label}
+    accept={[".zip"]}
+    start_path={opened?.path ? parent_path(opened.path) : undefined}
+    onfiles={([file]) => void open(async () => ({ blob: file, name: file.name, path: null }))}
+    onopen={([path]) => open_path(path)}
   />
 {/snippet}
 
@@ -172,18 +156,16 @@
       <Separator vertical class="hidden @lg:block" />
       {#if job}
         <Button size="sm" onclick={() => job?.cancel()}><StopIcon weight="fill" /> Cancel</Button>
-      {:else if checked.size}
+      {:else if wanted.length}
         <DownloadButton
           variant="primary"
           size="sm"
-          label="Download {selected_files} {selected_files === 1 ? "file" : "files"}"
-          disabled={!selected_files}
+          label="Download {wanted.length} {wanted.length === 1 ? "file" : "files"}"
           results={selected_results}
-          zip_name={opened.name}
           onsave_as={extract}
         />
       {:else}
-        <Button variant="primary" size="sm" onclick={extract}><ArrowLineDownIcon weight="bold" /> Extract all…</Button>
+        <Button variant="primary" size="sm" onclick={extract}><ArrowLineDownIcon weight="bold" /> {checked.size ? "Extract selected…" : "Extract all…"}</Button>
       {/if}
     {/if}
   </Toolbar>
@@ -262,6 +244,7 @@
             <ArchivePreview
               blob={opened.blob}
               entry={active.entry}
+              download={() => (active?.entry ? unpacked([active.entry]) : null)}
               on_close={() => (active = null)}
               on_analyze={(text) => active?.entry && on_analyze(text, active.name)}
             />
@@ -282,9 +265,10 @@
         <span class="h-1 w-24 shrink-0 overflow-hidden rounded-full bg-foreground/10">
           <span class="block h-full rounded-full bg-primary transition-[width] duration-200" style:width="{job.progress * 100}%"></span>
         </span>
-        Extracting · {job.message ?? ""}
+        Unpacking · {job.message ?? ""}
       </span>
     {:else if opened}
+      {#if locked.length}<span class="shrink-0 text-warning" title="Archive can't read these, so a download leaves them out">{locked.length} locked, left out</span>{/if}
       <span>{opened.tree.files} {opened.tree.files === 1 ? "file" : "files"}{folder_count ? ` · ${folder_count} folders` : ""}</span>
       <span class="hidden @sm:block">{format_bytes(opened.tree.size)} → {format_bytes(opened.blob.size)}</span>
       <span class="hidden @md:block">saved {format_ratio(opened.tree.size, opened.tree.compressed_size)}</span>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import kernel, { type AppsService, type FilesService } from "$lib/core/api";
-  import { DownloadButton } from "$lib/core/components/device";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import type { DownloadFile } from "$lib/core/utils/download";
   import { Button, IconButton, Segmented, Spinner, Toolbar } from "$lib/core/components/ui";
   import { format_bytes } from "$lib/core/utils";
@@ -9,12 +9,12 @@
     DownloadSimple as DownloadSimpleIcon,
     FolderOpen as FolderOpenIcon,
     Lightbulb as LightbulbIcon,
+    Plus as PlusIcon,
     QrCode as QrCodeIcon,
     UploadSimple as UploadSimpleIcon,
     WifiHigh as WifiHighIcon,
     X as XIcon,
   } from "phosphor-svelte";
-  import AddButton from "./add-button.svelte";
   import BlockBar from "./block-bar.svelte";
   import CodeDisplay from "./code-display.svelte";
   import CodeScanner from "./code-scanner.svelte";
@@ -179,7 +179,7 @@
               <p class="px-3 py-6 text-center text-ui text-foreground/65">Add the files to send. They're read on this device and go straight to the other one.</p>
             {/each}
             <div class="flex flex-wrap gap-1 border-t border-foreground/8 p-1">
-              <AddButton label="Add files" multiple onadd={(files) => sender.add(files)} />
+              <OpenButton size="sm" label="Add files" icon={PlusIcon} multiple onfiles={(files) => sender.add(files)} />
             </div>
           </section>
           <Button variant="primary" class="self-center" disabled={sender.files.length === 0} onclick={() => sender.offer()}>

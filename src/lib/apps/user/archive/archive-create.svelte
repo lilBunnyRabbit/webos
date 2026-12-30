@@ -1,15 +1,11 @@
 <script lang="ts">
   import kernel, { NotificationType, type NotificationsService, type TaskJob } from "$lib/core/api";
-  import { DownloadButton } from "$lib/core/components/device";
-  import SplitButton from "$lib/core/components/device/split-button.svelte";
-  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Separator, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { empty_storage, storage_schema } from "./storage";
   import { format_bytes } from "$lib/core/utils";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import {
-    ClipboardText as ClipboardTextIcon,
     File as FileIcon,
     FilePlus as FilePlusIcon,
     FileZip as FileZipIcon,
@@ -23,10 +19,8 @@
   import { device_item, item_at } from "$lib/core/utils/zip/files";
   import { add_item, archive_name, parent_path, type CreateItem } from "$lib/core/utils/zip/create";
   import { Method } from "$lib/core/utils/zip/format";
-  import { zip_items } from "$lib/core/utils/zip/operations";
-  import type { DownloadFile } from "$lib/core/utils/download";
+  import { download_zip, zip_items } from "$lib/core/utils/zip/operations";
   import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
-  import { zip_in_memory } from "./zip-in-memory";
   import { report_error } from "$kit/utils/report-error";
 
   const { tabs, initial_paths }: { tabs: Snippet; initial_paths: string[] } = $props();
@@ -70,34 +64,17 @@
   const initial = untrack(() => initial_paths);
   if (initial.length) add_paths(initial);
 
-  async function pick_files() {
-    const chosen = await win.pick_file({ title: "Add to the archive", multiple: true, start_path: start_path ? parent_path(start_path) : undefined });
-    if (chosen.length) add_paths(chosen);
-  }
-
   async function pick_folder() {
     const chosen = await win.pick_directory({ title: "Add a folder to the archive", start_path: start_path ? parent_path(start_path) : undefined });
     if (chosen) add_paths([chosen]);
   }
 
-  async function pick_device() {
-    for (const file of await pick_device_files({ multiple: true })) add(device_item(file));
-  }
-
-  async function paste() {
-    for (const { file, path } of (await choose_from_clipboard(win.id, { multiple: true })) ?? []) {
-      if (path) await add_paths([path]);
-      else add(device_item(file));
-    }
-  }
-
   const zip_method = $derived(data.value.method === "store" ? Method.STORE : Method.DEFLATE);
 
-  async function result(): Promise<DownloadFile | null> {
-    if (!items.length || job) return null;
-    const name = archive_name(items);
-    const blob = await zip_in_memory(items, name, zip_method, { app_id, on_job: (next) => (job = next) });
-    return blob && { name, blob };
+  /** Sends the zip itself, with the chosen method; the button would pack loose files with Deflate. */
+  async function download(): Promise<null> {
+    if (items.length && !job) await download_zip(items, archive_name(items), { app_id, method: zip_method, on_job: (next) => (job = next) });
+    return null;
   }
 
   function remove(id: string) {
@@ -113,23 +90,18 @@
   }
 </script>
 
-<!-- Not OpenButton: device files are packed from where they are, without a copy in /tmp. -->
 {#snippet add_button(small: boolean)}
-  <SplitButton
+  <OpenButton
     icon_only={small}
     size={small ? "sm" : "md"}
     variant={small ? "secondary" : "primary"}
     disabled={!!job}
-    label="Add files…"
-    tooltip="Add files from this device"
+    label="Add files"
     icon={FilePlusIcon}
-    onclick={pick_device}
-    menu_label="Add from somewhere else"
-    items={[
-      { label: "From WebOS files…", icon: FolderIcon, run: pick_files },
-      { label: "Folder from WebOS files…", icon: FolderPlusIcon, run: pick_folder },
-      { label: "Paste…", icon: ClipboardTextIcon, run: paste },
-    ]}
+    multiple
+    start_path={start_path ? parent_path(start_path) : undefined}
+    onfiles={(list) => list.forEach((file) => add(device_item(file)))}
+    onopen={(paths) => void add_paths(paths)}
   />
 {/snippet}
 
@@ -138,12 +110,13 @@
     {@render tabs()}
     <span class="min-w-0 flex-1"></span>
     {@render add_button(true)}
+    <IconButton label="Add a folder…" size="sm" onclick={pick_folder} disabled={!!job}><FolderPlusIcon weight="bold" /></IconButton>
     <Separator vertical class="hidden @lg:block" />
     <Segmented size="sm" label="Compression" options={METHODS} bind:value={data.value.method} />
     {#if job}
       <Button size="sm" onclick={() => job?.cancel()}><StopIcon weight="fill" /> Cancel</Button>
     {:else}
-      <DownloadButton variant="primary" size="sm" disabled={!items.length || adding > 0} results={result} onsave_as={save} />
+      <DownloadButton variant="primary" size="sm" disabled={!items.length || adding > 0} results={download} onsave_as={save} />
     {/if}
   </Toolbar>
 
@@ -152,6 +125,7 @@
       <EmptyState icon={FileZipIcon} title="Nothing to compress yet" description="Add files and folders, then download them as one zip. Deflate makes it smaller; Store only bundles.">
         {#snippet actions()}
           {@render add_button(false)}
+          <Button onclick={pick_folder}><FolderPlusIcon weight="bold" /> Add a folder…</Button>
         {/snippet}
       </EmptyState>
     {:else}

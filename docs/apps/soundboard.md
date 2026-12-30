@@ -42,7 +42,7 @@ In the pad dialog, opening Edit audio scrolls the editor into view; Save audio w
 
 ### Colour and picture
 
-A pad's `color` is a theme token name (`primary`, `secondary`, `tertiary`, `accent`, `info`, `success`, `warning`) or any `#rrggbb`. Any colour is an owner-approved exception to "theme tokens only", as user content. Both kinds set one `--pad` custom property (`pad_tone`, `colors.ts`), so token and hex tiles share the same tint classes. `image` is a path to a picture anywhere in the file system, read on render and shown as the tile background; a missing file falls back to the colour. One chosen from the device is copied to `~/Pictures` first (`choose_image`), since `/tmp` is emptied at every boot. A pad's menu has Download, which sends its sound file as it is stored.
+A pad's `color` is a theme token name (`primary`, `secondary`, `tertiary`, `accent`, `info`, `success`, `warning`) or any `#rrggbb`. Any colour is an owner-approved exception to "theme tokens only", as user content. Both kinds set one `--pad` custom property (`pad_tone`, `colors.ts`), so token and hex tiles share the same tint classes. `image` is a path to a picture anywhere in the file system, read on render and shown as the tile background; a missing file falls back to the colour. One from the device or the clipboard has no lasting path, so Save copies it into `images/` beside the sounds (`import_image`); Cancel leaves nothing. That copy is deleted when no pad shows it any more. A pad's menu has Download, which sends its sound file as it is stored.
 
 ## Data
 
@@ -51,6 +51,7 @@ A pad's `color` is a theme token name (`primary`, `secondary`, `tertiary`, `acce
 | Boards | `/var/lib/apps/soundboard/board.json` (`storage.file`) | `{ version: 1, boards: [{ id, name, pads }] }`, at least one board, zod-checked (`BoardFileSchema`, `board.ts:48`) |
 | Pad | inside a board | `{ id, label, sound, color, volume (0–1), key, loop, image }`: `sound` a file name in the sounds folder; `key` one of `1`–`9`, `a`–`z` or `null`, unique on its board; `image` a path or `null` (optional on read, added without a version bump) |
 | Sounds | `/var/lib/apps/soundboard/sounds/` | The board's own copy of every added file, and the WAVs made by trims and videos. A sound is deleted when no pad on any board uses it any more |
+| Pad pictures | `/var/lib/apps/soundboard/images/` | Copies of pictures from the device or the clipboard, made on Save; a picture is deleted when no pad shows it any more |
 | Volume, play mode | `/var/lib/apps/soundboard/storage.json` (`StorageSchema`, `board.ts`) | `{ volume, mode }`: number 0–1 (default 0.8); `restart` or `overlap`, each falling back on its own. The names are the old `app.soundboard.*` keys, moved in by the 4.0 boot copy. The shared player starts on the defaults and reads the file through `live_file`; an open window drives it from its own handle |
 | Per window | `board`, `imported` | The open board; whether the `path` prop was already added, so a restored window doesn't add it again |
 
@@ -70,7 +71,7 @@ None of its own. It uses the app kit (`$kit/utils/audio`, `$kit/components/wavef
 - The record fallback takes as long as the video and needs the tab to keep playing it.
 - When a pad moves to an edited sound, its original copy stays in the sounds folder with no pad using it (an open question in the brainstorm).
 - Decode and encode times and WAV sizes on real files are unmeasured.
-- Pad images are references: moving or deleting the picture drops it from the tile.
+- Pad images picked from WebOS files are references: moving or deleting the picture drops it from the tile.
 
 ## Decisions
 

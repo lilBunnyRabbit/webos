@@ -8,7 +8,7 @@ import { clear_opfs } from "$lib/core/api/services/files/opfs";
 import { BoardFileSchema, EMPTY_FILE, PlayMode, type Pad } from "./board";
 import { add, list } from "./shell";
 import { SoundPlayer } from "./player.svelte";
-import { delete_sound, import_sound, read_sound, SOUNDS_DIR } from "./store";
+import { delete_image, delete_sound, import_image, import_sound, read_sound, SOUNDS_DIR } from "./store";
 
 function wav(seconds = 0.2, rate = 8000): File {
   const samples = Math.round(seconds * rate);
@@ -147,4 +147,13 @@ describe("shell", () => {
     await expect(collect(add(context({ paths: ["missing.wav"], board: undefined })))).rejects.toThrow("no such file");
     window_board.release();
   });
+});
+
+test("only the app's own copy of a pad picture is deleted", async () => {
+  const copy = await import_image(files, new File(["a"], "cat.png"));
+  await files.create_file(await files.create_directory(null, "pets"), "dog.png", { content: "b" });
+  await delete_image(files, copy);
+  await delete_image(files, "/pets/dog.png");
+  expect(await files.get_file(copy)).toBeNull();
+  expect(await files.get_file("/pets/dog.png")).not.toBeNull();
 });

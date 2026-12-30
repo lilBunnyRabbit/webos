@@ -24,4 +24,4 @@
 
 ## Saving
 
-A puzzle made from a WebOS file is kept as you go and comes back next time. One from your device, pasted or dropped isn't: to keep it, save the picture to WebOS first and open it with the arrow.
+The puzzle you're on is kept as you go and comes back next time, also when its picture came from your device, was pasted or dropped: Jigsaw keeps its own copy of that one. Starting another puzzle replaces it.

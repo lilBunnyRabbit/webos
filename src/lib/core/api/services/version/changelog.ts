@@ -44,6 +44,11 @@ export const CHANGELOG: Release[] = [
         apps: ["soundboard"],
         text: "A Soundboard pad keeps a picture you chose from your device after a reload.",
       },
+      {
+        kind: IMPROVED,
+        apps: ["jigsaw"],
+        text: "Jigsaw keeps your puzzle after a reload when its picture came from your device, was pasted or dropped.",
+      },
     ],
   },
   {

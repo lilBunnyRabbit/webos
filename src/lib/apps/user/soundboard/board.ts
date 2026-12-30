@@ -144,6 +144,10 @@ export function sounds_freed_by_board(file: BoardFile, board_id: string): string
   return [...new Set(board.pads.map((pad) => pad.sound))].filter((sound) => !elsewhere.has(sound));
 }
 
+export function image_in_use(file: BoardFile, image: string): boolean {
+  return file.boards.some((board) => board.pads.some((pad) => pad.image === image));
+}
+
 export function unique_board_name(boards: readonly Board[], base: string): string {
   const taken = new Set(boards.map((board) => board.name));
   if (!taken.has(base)) return base;

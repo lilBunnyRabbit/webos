@@ -2,18 +2,12 @@
   import kernel, { type ClipboardService, type FilesService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
-  import { pick_device_files } from "$lib/core/utils/device-file";
-  import { DownloadButton } from "$lib/core/components/device";
-  import SplitButton from "$lib/core/components/device/split-button.svelte";
-  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { EmptyState, IconButton, Input, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { clamp, cn, error_message, format_bytes } from "$lib/core/utils";
   import {
     Binary as BinaryIcon,
-    ClipboardText as ClipboardTextIcon,
     Copy as CopyIcon,
-    Folder as FolderIcon,
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
     TextT as TextTIcon,
     Warning as WarningIcon,
@@ -111,21 +105,6 @@
     } finally {
       if (token === load_token) loading = false;
     }
-  }
-
-  async function pick() {
-    const chosen = await win.pick_file({ title: "Open in Hex Viewer" });
-    if (chosen) await open_path(chosen);
-  }
-
-  async function pick_device() {
-    const [picked] = await pick_device_files();
-    if (picked) void load(picked);
-  }
-
-  async function paste() {
-    const [item] = (await choose_from_clipboard(win.id, {})) ?? [];
-    if (item) void load(item.file);
   }
 
   const initial = untrack(() => ({ path, offset }));
@@ -328,21 +307,13 @@
   }
 </script>
 
-<!-- Not OpenButton: that copies the file into /tmp first, and this app opens files of any size where they are. -->
 {#snippet open_button(small: boolean)}
-  <SplitButton
+  <OpenButton
     icon_only={small}
     size={small ? "sm" : "md"}
     variant={small ? "secondary" : "primary"}
-    label="Open a file…"
-    tooltip="Open a file from this device"
-    icon={FolderOpenIcon}
-    onclick={pick_device}
-    menu_label="Open a file from somewhere else"
-    items={[
-      { label: "From WebOS files…", icon: FolderIcon, run: pick },
-      { label: "Paste…", icon: ClipboardTextIcon, run: paste },
-    ]}
+    onfiles={([file]) => void load(file)}
+    onopen={([path]) => void open_path(path)}
   />
 {/snippet}
 

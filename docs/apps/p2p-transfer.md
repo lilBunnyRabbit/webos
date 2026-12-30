@@ -4,7 +4,7 @@ Id `p2p-transfer` · Source: `src/lib/apps/user/p2p-transfer/`, pairing in `src/
 
 ## What it does
 
-Sends files straight from one device to another over WebRTC, with no server of ours anywhere. The two devices pair by scanning each other's QR code; the files land in the receiver's `/home/Downloads`, each with a Download button to the receiving device itself, and Download all (one zip) at the end. Files to send come from the device, WebOS files or the clipboard (`add-button.svelte`), read where they are: nothing is copied into `/tmp` first (ADR-104). The screen shows the real connection: route, round trip, endpoints, cipher, bytes on the wire and a timestamped log, so you can see that nothing passes through a server.
+Sends files straight from one device to another over WebRTC, with no server of ours anywhere. The two devices pair by scanning each other's QR code; the files land in the receiver's `/home/Downloads`, each with a Download button to the receiving device itself, and Download all (one zip) at the end. Files to send come from the device, WebOS files or the clipboard (`OpenButton` with `onfiles`), read where they are: nothing is copied into `/tmp` first (ADR-104). The screen shows the real connection: route, round trip, endpoints, cipher, bytes on the wire and a timestamped log, so you can see that nothing passes through a server.
 
 A second mode, **By light**, needs no network at all: the sender flashes one file (up to 2 MB) as a stream of QR codes, the receiver films them and saves the file once its SHA-256 matches. One-way, no back-channel; the sender loops until stopped.
 

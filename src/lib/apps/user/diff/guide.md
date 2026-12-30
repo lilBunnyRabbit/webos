@@ -13,4 +13,4 @@
 
 ## Editing
 
-The sides are editors, and the diff updates as you type (in Unified, only the changed side). Each side's download button puts its text on your device. A side opened from WebOS files saves back to its file with the arrow beside that button, or Ctrl+S (Cmd+S on a Mac). If the file changed on disk meanwhile, you're asked before it's overwritten. System files show a lock and can't be edited.
+The sides are editors, and the diff updates as you type (in Unified, only the changed side). Each side's download button puts its text on your device. A side opened from WebOS files saves back to its file with the arrow beside that button, or Ctrl+S (Cmd+S on a Mac); one from your device asks where in WebOS to keep it. You're asked before edits to an opened file are lost. If the file changed on disk meanwhile, you're asked before it's overwritten. System files show a lock and can't be edited.

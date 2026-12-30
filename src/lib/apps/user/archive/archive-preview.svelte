@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { Button, EmptyState, IconButton, Spinner } from "$lib/core/components/ui";
   import { error_message, format_bytes, format_datetime } from "$lib/core/utils";
   import { File as FileIcon, Lightbulb as LightbulbIcon, Lock as LockIcon, X as XIcon } from "phosphor-svelte";
@@ -11,7 +12,7 @@
 
   type Loaded = { kind: "text"; text: string; truncated: boolean } | { kind: "image"; url: string } | { kind: "none"; reason: string };
 
-  const { blob, entry, on_close, on_analyze }: { blob: Blob; entry: ZipEntry; on_close: () => void; on_analyze: (text: string) => void } = $props();
+  const { blob, entry, download, on_close, on_analyze }: { blob: Blob; entry: ZipEntry; download: () => Promise<DownloadFile | null> | null; on_close: () => void; on_analyze: (text: string) => void } = $props();
 
   const kind = $derived(preview_kind(entry.name));
   const name = $derived(entry.path.at(-1) ?? entry.name);
@@ -60,7 +61,7 @@
       <Button size="sm" onclick={() => loaded?.kind === "text" && on_analyze(loaded.text.slice(0, HOW_LIMIT))}><LightbulbIcon weight="bold" /> How it compresses</Button>
     {/if}
     {#if readable(entry)}
-      <DownloadButton icon_only size="sm" results={async () => ({ name, blob: await entry_blob(blob, entry) })} />
+      <DownloadButton icon_only size="sm" results={download} />
     {/if}
     <IconButton label="Close preview" size="sm" onclick={on_close}><XIcon weight="bold" /></IconButton>
   </div>

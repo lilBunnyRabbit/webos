@@ -20,6 +20,7 @@
     Shuffle as ShuffleIcon,
   } from "phosphor-svelte";
   import { untrack } from "svelte";
+  import { z } from "zod";
   import { fit_view, pinch_view, to_image, zoom_view, type Point, type View } from "$kit/utils/view";
   import {
     bounds,
@@ -44,6 +45,7 @@
     type Board,
     type Saved,
   } from "./board";
+  import { drop_other_pictures, is_kept_picture, keep_picture } from "./picture-store";
   import { cut, grid_for, piece_counts, tab_margin, type Cuts, type PieceCount } from "./cuts";
   import { draw, load_picture, piece_at, read_palette, render_pieces, type Palette, type Sprite } from "./render";
 
@@ -64,6 +66,7 @@
   let picture = $state.raw<ImageBitmap | null>(null);
   let source_path = $state<string | null>(null);
   let source_name = $state("");
+  let source_blob: Blob | null = null;
   let cuts = $state.raw<Cuts | null>(null);
   let seed = 0;
   let board = $state.raw<Board | null>(null);
@@ -114,8 +117,10 @@
     });
   }
 
-  function save() {
+  function save(starting = false) {
     if (!board || !source_path || !cuts) return;
+    // Another window started a puzzle since: the saved game is that one, and this one's copy went with it.
+    if (!starting && is_kept_picture(source_path) && data.value.game?.path !== source_path) return;
     const entry: Saved = {
       path: source_path,
       pieces,
@@ -150,18 +155,45 @@
     revision++;
     view = null;
     fit();
-    save();
+    save(true);
+  }
+
+  async function keep(blob: Blob, name: string): Promise<string | null> {
+    try {
+      return await keep_picture(files, blob, name);
+    } catch (reason) {
+      report("This puzzle won't be kept", reason);
+      return null;
+    }
+  }
+
+  async function start_over(count: PieceCount) {
+    if (source_blob && source_path && is_kept_picture(source_path) && data.value.game?.path !== source_path) {
+      source_path = await keep(source_blob, source_name);
+    }
+    start(count, null);
+  }
+
+  async function forget_others(path: string) {
+    try {
+      await drop_other_pictures(files, path);
+    } catch (reason) {
+      console.warn("[Jigsaw] Couldn't delete an earlier picture", reason);
+    }
   }
 
   async function open(blob: Blob, name: string, path: string | null, saved: Saved | null = null) {
     loading = true;
     try {
       const next = await load_picture(blob);
+      const kept = path ?? (await keep(blob, name));
       picture?.close();
       picture = next;
-      source_path = path;
+      source_path = kept;
       source_name = name;
+      source_blob = blob;
       start(saved?.pieces ?? fitting.filter((count) => count <= pieces).at(-1) ?? fitting[0], saved);
+      if (kept) await forget_others(kept);
     } catch (reason) {
       report("Couldn't open the picture", reason);
     } finally {
@@ -173,7 +205,7 @@
     try {
       const file = await files.get_file(target);
       if (!file) return report("File not found", target);
-      // A device picture's copy in /tmp is gone after a reload, so a game saved with it couldn't come back.
+      // A device picture's path is in /tmp and doesn't last, so it's kept as the app's own copy instead.
       await open(file, file.name, is_temporary_path(target) ? null : target, saved);
     } catch (reason) {
       report("Couldn't read the file", reason);
@@ -201,16 +233,21 @@
       pieces = next;
       return;
     }
-    if (await confirm_restart(`Start over with ${next} pieces?`)) start(next, null);
+    if (await confirm_restart(`Start over with ${next} pieces?`)) await start_over(next);
   }
 
   async function reshuffle() {
-    if (await confirm_restart("Start over with a new cut?")) start(pieces, null);
+    if (await confirm_restart("Start over with a new cut?")) await start_over(pieces);
   }
 
   const saved_game = untrack(() => $state.snapshot(data.value.game));
   const initial_path = untrack(() => path_prop);
-  if (initial_path) void open_path(initial_path, saved_game?.path === initial_path ? saved_game : null);
+  // A restored window gets its launch path again, by then maybe gone or no longer the puzzle being solved.
+  const launched = storage.window("launched", "", z.string());
+  if (initial_path && (launched.value !== initial_path || !saved_game)) {
+    launched.value = initial_path;
+    void open_path(initial_path, saved_game?.path === initial_path ? saved_game : null);
+  }
   else if (saved_game) void open_path(saved_game.path, saved_game);
 
   $effect(() => {

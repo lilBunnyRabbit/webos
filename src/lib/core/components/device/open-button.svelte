@@ -11,7 +11,12 @@
 
   interface Props extends SplitLook {
     /** The chosen files' WebOS paths, at least one; not called on cancel. Device and pasted files are copies in /tmp. */
-    onopen: (paths: string[]) => void;
+    onopen?: (paths: string[]) => void;
+    /**
+     * For apps that take files of any size: device and pasted files as they are, in memory, with no copy in /tmp. WebOS
+     * files still go to `onopen`; without it they come here too.
+     */
+    onfiles?: (files: File[]) => void;
     /** Extensions (".md") or MIME patterns ("image/*"). Empty = anything. */
     accept?: string[];
     multiple?: boolean;
@@ -25,6 +30,7 @@
   // Needs an app window around it: the WebOS picker and the clipboard view are sheets of that window.
   let {
     onopen,
+    onfiles,
     accept,
     multiple = false,
     start_path,
@@ -40,8 +46,17 @@
 
   let copying = $state(false);
 
-  function deliver(paths: string[]) {
-    if (paths.length > 0) onopen(paths);
+  async function deliver(paths: string[]) {
+    if (paths.length === 0) return;
+    if (onopen) return onopen(paths);
+    try {
+      const found = await Promise.all(paths.map((path) => files.get_file(path)));
+      const gone = found.indexOf(null);
+      if (gone >= 0) throw new Error(`${paths[gone]} no longer exists.`);
+      onfiles?.(found.filter((file) => file !== null));
+    } catch (reason) {
+      report(paths.length === 1 ? "Couldn't read the file" : "Couldn't read the files", reason);
+    }
   }
 
   function report(title: string, reason: unknown) {
@@ -53,10 +68,11 @@
     // Before any await: the chooser opens only on the click's user activation.
     const picked = await pick_device_files({ accept, multiple });
     if (picked.length === 0) return;
+    if (onfiles) return onfiles(picked);
     // Only the copy shows as busy: a browser may close its chooser without telling us.
     copying = true;
     try {
-      deliver(await store_device_files(files, picked));
+      await deliver(await store_device_files(files, picked));
     } catch (reason) {
       report(picked.length === 1 ? "Couldn't read the file" : "Couldn't read the files", reason);
     } finally {
@@ -74,7 +90,11 @@
   async function from_clipboard() {
     try {
       const items = await choose_from_clipboard(win.id, { accept, multiple });
-      if (items) deliver(await pasted_paths(items));
+      if (!items?.length) return;
+      if (!onfiles) return await deliver(await pasted_paths(items));
+      const loose = items.filter((item) => item.path === null || !onopen);
+      if (loose.length > 0) onfiles(loose.map((item) => item.file));
+      await deliver(items.flatMap((item) => (onopen && item.path) || []));
     } catch (reason) {
       report("Couldn't paste", reason);
     }

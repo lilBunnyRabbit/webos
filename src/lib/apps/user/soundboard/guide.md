@@ -15,7 +15,7 @@
 
 Right-click a pad, long-press it on a phone, or use its ⋯ button. **Download** puts its sound on your device. **Edit…** sets the label, colour, picture, volume, key and loop. **Edit audio** in there trims the start and end, cuts out a selection with **Delete**, or keeps only the selection with **Keep**.
 
-A picture you choose from your device is copied to Pictures, so the pad keeps it.
+A picture you choose from your device is copied into the board when you save, so the pad keeps it.
 
 Drag pads to reorder them, or use **Move earlier** and **Move later** in the menu.
 

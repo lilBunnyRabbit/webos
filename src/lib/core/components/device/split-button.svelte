@@ -16,6 +16,9 @@
     /** Shows a spinner for the icon and takes no clicks. */
     busy?: boolean;
     class?: string;
+    /** For the main part, from the row it sits in (`SettingRow`). */
+    id?: string;
+    "aria-describedby"?: string;
   }
 </script>
 
@@ -49,6 +52,8 @@
     menu_label,
     items,
     class: class_name,
+    id,
+    "aria-describedby": describedby,
   }: Props = $props();
 
   const dialogs = $derived(kernel.service<DialogsService>("dialogs"));
@@ -70,6 +75,8 @@
 <div bind:this={group} role="group" aria-label={label} class={cn("inline-flex max-w-full shrink-0 gap-px", class_name)}>
   <button
     type="button"
+    {id}
+    aria-describedby={describedby}
     title={tooltip}
     aria-label={icon_only ? label : undefined}
     disabled={disabled || busy}

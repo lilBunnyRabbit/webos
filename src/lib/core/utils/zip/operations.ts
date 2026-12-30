@@ -170,19 +170,24 @@ export async function zip_items(items: CreateItem[], target: string, method: Met
 }
 
 /** Below this a zip is done before a progress toast could be read, so it's packed without one. */
-const QUIET_ZIP_BYTES = 16 * 1024 * 1024;
+export const QUIET_ZIP_BYTES = 16 * 1024 * 1024;
+
+export interface DownloadZipOptions extends RunOptions {
+  method?: Method;
+}
 
 /** Packs in memory and hands the archive to the browser's downloads, a big one as a task. `false` when it didn't finish. */
-export async function download_zip(items: CreateItem[], name: string, options: RunOptions = {}): Promise<boolean> {
+export async function download_zip(items: CreateItem[], name: string, options: DownloadZipOptions = {}): Promise<boolean> {
+  const method = options.method ?? Method.DEFLATE;
   const total = items.reduce((sum, item) => sum + item.size, 0);
   if (total < QUIET_ZIP_BYTES) {
-    download_blob(await write_zip(all_sources(items), { method: Method.DEFLATE, signal: options.signal }), name);
+    download_blob(await write_zip(all_sources(items), { method, signal: options.signal }), name);
     return true;
   }
   const job = tasks().run(
     options.app_id ?? SENDER,
     (context) => {
-      const writer = new ZipWriter(Method.DEFLATE);
+      const writer = new ZipWriter(method);
       const send = createTask<void, void>({
         name: "Download",
         async execute() {

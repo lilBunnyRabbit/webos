@@ -2,6 +2,7 @@
   import kernel, { NotificationType, ShortcutCategory, type DialogsService, type FilesService, type NotificationsService, type ShortcutsService } from "$lib/core/api";
   import { OpenButton } from "$lib/core/components/device";
   import { EmptyState, IconButton, Segmented, Select, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
   import { has_drag_paths, read_drag_paths } from "$lib/core/components/files/drag";
   import { get_app_context } from "$lib/core/contexts/app";
   import { has_files } from "$kit/utils/image";
@@ -36,6 +37,7 @@
     EMPTY_STORAGE,
     free_keys,
     decode_bytes,
+    image_in_use,
     is_audio,
     is_video,
     LONG_VIDEO_SECONDS,
@@ -53,12 +55,11 @@
   import PadDialog, { type ImageSource, type PadEdit } from "./pad-dialog.svelte";
   import PadTile from "./pad-tile.svelte";
   import { acquire_player } from "./player.svelte";
-  import { delete_sound, import_sound, read_sound } from "./store";
+  import { delete_image, delete_sound, import_image, import_sound, read_sound } from "./store";
   import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { error_message, format_bytes } from "$lib/core/utils";
   import { pick_device_files } from "$lib/core/utils/device-file";
   import { download_blob } from "$lib/core/utils/download";
-  import { results_folder } from "$lib/core/utils/results-folder";
   import { probe_tracks, type MediaTracks } from "$kit/utils/video/capture";
   import { VIDEO_ACCEPT } from "$lib/apps/user/video-tools/kinds";
 
@@ -178,18 +179,17 @@
     await add_files(found.filter((file): file is File => file !== null));
   }
 
-  /** A pad points at its picture's path, so one from the device is copied to Pictures: /tmp is emptied at every boot. */
-  async function choose_image(from: ImageSource): Promise<string | null> {
+  /** A WebOS file as its path, anything without a lasting one as a `File`: the pad's own copy is made on Save. */
+  async function choose_image(from: ImageSource): Promise<string | File | null> {
+    const accept = ["image/*"];
     try {
-      let picked: File | null = null;
-      if (from === "device") [picked = null] = await pick_device_files({ accept: ["image/*"] });
-      else {
-        const path = await win.pick_file({ accept: ["image/*"], title: "Pad image" });
-        if (!path || !is_temporary_path(path)) return path;
-        picked = await files.get_file(path);
+      if (from === "device") return (await pick_device_files({ accept }))[0] ?? null;
+      if (from === "clipboard") {
+        const [item] = (await choose_from_clipboard(window_id, { accept })) ?? [];
+        return item ? (item.path ?? item.file) : null;
       }
-      if (!picked) return null;
-      return (await files.import_entries(await results_folder(null, "Pictures"), [picked]))[0];
+      const path = await win.pick_file({ accept, title: "Pad image" });
+      return path && is_temporary_path(path) ? files.get_file(path) : path;
     } catch (reason) {
       report("Couldn't use the picture", reason);
       return null;
@@ -233,10 +233,29 @@
     player.stop(`preview-${pad.id}`);
     if (!result) return;
     if (result.action === "delete") return remove(pad);
+    let image = result.pad.image;
+    if (result.picture) {
+      try {
+        image = await import_image(files, result.picture);
+      } catch (reason) {
+        image = pad.image;
+        report("Couldn't keep the picture", reason);
+      }
+    }
     const current = find_pad(pad.id);
-    if (!current) return;
-    Object.assign(current, result.pad);
+    if (!current) return free_images([image]);
+    const previous = current.image;
+    Object.assign(current, result.pad, { image });
     player.set_loop(pad.id, result.pad.loop);
+    await free_images([previous]);
+  }
+
+  async function free_images(images: (string | null)[]) {
+    try {
+      for (const image of images) if (image && !image_in_use(data.value, image)) await delete_image(files, image);
+    } catch (reason) {
+      report("Couldn't delete the pad's picture", reason);
+    }
   }
 
   async function remove(pad: Pad) {
@@ -248,7 +267,9 @@
     if (!confirmed) return;
     player.stop(pad.id);
     const keep = sound_in_use(data.value, pad.sound, pad.id);
+    const { image } = pad;
     board.pads = board.pads.filter((entry) => entry.id !== pad.id);
+    await free_images([image]);
     if (keep) return;
     player.forget(pad.sound);
     try {
@@ -315,9 +336,11 @@
     });
     if (!confirmed) return;
     const freed = sounds_freed_by_board(data.value, target.id);
+    const images = target.pads.map((pad) => pad.image);
     for (const pad of target.pads) player.stop(pad.id);
     data.value.boards = data.value.boards.filter((entry) => entry.id !== target.id);
     active_id.value = data.value.boards[0].id;
+    await free_images(images);
     try {
       for (const sound of freed) {
         player.forget(sound);

@@ -420,6 +420,7 @@
           <div class="flex flex-wrap items-center gap-3 px-4 py-3">
             <OpenButton variant="primary" label="Open a file" onopen={(paths) => (opened = paths[0])} />
             <OpenButton icon_only size="sm" label="Open a file" onopen={(paths) => (opened = paths[0])} />
+            <OpenButton size="sm" label="In memory" onfiles={([file]) => (opened = `${file.name}, no copy in /tmp`)} />
             <span class="min-w-0 flex-1 truncate font-mono text-2xs text-foreground/65">{opened ?? "Nothing opened"}</span>
           </div>
           <div class="flex flex-wrap items-center gap-3 px-4 py-3">

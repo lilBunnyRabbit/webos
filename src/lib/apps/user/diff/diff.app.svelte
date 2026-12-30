@@ -271,6 +271,11 @@
 
   async function save_side(side: DiffSide): Promise<boolean> {
     try {
+      if (side.from_device) {
+        const target = await win.pick_save({ name: side.name ?? undefined, accept: DIFF_ACCEPT, title: "Save to WebOS files" });
+        if (target) await side.save_as(target);
+        return target !== null;
+      }
       return await side.save(() =>
         win.confirm(`“${side.name}” changed on disk`, {
           detail: "Saving replaces the newer version with yours.",
@@ -353,6 +358,7 @@
       disabled={side.empty}
       results={() => result(side, role)}
       onsave={side.path && !side.read_only ? async () => void (await save_side(side)) : undefined}
+      onsave_as={side.from_device ? async () => void (await save_side(side)) : undefined}
     />
   </div>
 {/snippet}

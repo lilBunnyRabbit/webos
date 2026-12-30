@@ -105,7 +105,7 @@
 <Section setting="wallpaper-image" title="Image" description="A picture of your own, from this device or your WebOS files. You can also paste one.">
   <SettingRow label="Picture" description={image ? "A copy is kept, so the original can move or go." : "None chosen yet."}>
     {#snippet children({ id, describedby })}
-      <OpenButton label="Choose image" icon={ImageIcon} accept={["image/*"]} {busy} onopen={([path]) => void set_image(path)} />
+      <OpenButton {id} aria-describedby={describedby} label="Choose image" icon={ImageIcon} accept={["image/*"]} {busy} onopen={([path]) => void set_image(path)} />
     {/snippet}
   </SettingRow>
   {#if image}
