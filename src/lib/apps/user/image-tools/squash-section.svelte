@@ -181,7 +181,11 @@
         folder,
         in_memory,
         on_result: (index, result) => {
-          results = new Map(results).set(list[index].id, { key: run_key, result });
+          const id = list[index].id;
+          const before = results.get(id);
+          // A download with the same settings keeps the row's link to the copy already in WebOS.
+          const path = result.path ?? (before?.key === run_key ? before.result.path : null);
+          results = new Map(results).set(id, { key: run_key, result: { ...result, path } });
         },
       });
     } finally {

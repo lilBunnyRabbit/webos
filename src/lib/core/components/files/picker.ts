@@ -42,8 +42,10 @@ export async function store_device_files(files: FilesService, picked: File[]): P
   if (picked.length === 0) return [];
   const tmp = await files.get_directory(PATHS.tmp);
   if (!tmp) throw new Error(`${PATHS.tmp} doesn't exist`);
-  await get_directory_handle(tmp, "device", { create: true });
-  return files.import_entries(DEVICE_PATH, picked);
+  // A folder per pick: in a shared one, opening photo.png twice would make the second "photo (1).png", results included.
+  const id = crypto.randomUUID().slice(0, 8);
+  await get_directory_handle(await get_directory_handle(tmp, "device", { create: true }), id, { create: true });
+  return files.import_entries(`${DEVICE_PATH}/${id}`, picked);
 }
 
 /** Pasted files as picker paths: WebOS copies keep their own, device data lands in `DEVICE_PATH` (ADR-076). */

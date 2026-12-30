@@ -92,7 +92,7 @@ test("refuses files that aren't images", async () => {
 test("a device image's copy goes to Pictures, never next to its temporary copy in /tmp", async () => {
   await seed("/home", "a.png", 40, 20);
   const [path] = await store_device_files(files, [(await files.get_file("/home/a.png"))!]);
-  expect(path).toBe("/tmp/device/a.png");
+  expect(path).toMatch(/^\/tmp\/device\/\w+\/a\.png$/);
   const source = { name: "a.png", path, file: (await files.get_file(path))! };
   const run = { app_id: "image-tools", sources: [source], options: { format: SquashFormat.WEBP, quality: 80, max: null }, folder: null };
 

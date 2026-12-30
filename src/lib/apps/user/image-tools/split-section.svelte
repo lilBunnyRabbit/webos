@@ -134,9 +134,14 @@
     try {
       const parent = await files.get_directory(folder);
       if (!parent) throw new Error(`${folder} no longer exists`);
-      const target = await files.create_directory(parent, split_folder_name(name));
-      await cut_tiles(bitmap, plan, async (tile) => void (await files.create_file(target, tile_name(name, tile.number), { content: tile.blob })));
-      const target_path = `${folder === "/" ? "" : folder}/${target.name}`;
+      // Made with the first tile: an await before cut_tiles would let another image close this bitmap.
+      let target: FileSystemDirectoryHandle | null = null;
+      let target_path = "";
+      await cut_tiles(bitmap, plan, async (tile) => {
+        target ??= await files.create_directory(parent, split_folder_name(name));
+        target_path = `${folder === "/" ? "" : folder}/${target.name}`;
+        await files.create_file(target, tile_name(name, tile.number), { content: tile.blob });
+      });
       notifications.notify(app_id, {
         title: `Saved ${total} ${total === 1 ? "tile" : "tiles"}`,
         message: target_path,

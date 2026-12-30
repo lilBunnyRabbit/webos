@@ -242,9 +242,14 @@
     try {
       const parent = await files.get_directory(folder);
       if (!parent) throw new Error(`${folder} no longer exists`);
-      const target = await files.create_directory(parent, `${plan.stem}-frames`);
-      await write_frames(plan, async (name, content) => void (await files.create_file(target, name, { content })));
-      const target_path = `${folder === "/" ? "" : folder}/${target.name}`;
+      // Made with the first frame: an await before write_frames would let another sheet close this bitmap.
+      let target: FileSystemDirectoryHandle | null = null;
+      let target_path = "";
+      await write_frames(plan, async (name, content) => {
+        target ??= await files.create_directory(parent, `${plan.stem}-frames`);
+        target_path = `${folder === "/" ? "" : folder}/${target.name}`;
+        await files.create_file(target, name, { content });
+      });
       notifications.notify(app_id, { title: `Saved ${total} ${total === 1 ? "frame" : "frames"}`, message: target_path, actions: show_folder_action(target_path) });
     } catch (error) {
       report("Couldn't save the frames", error);

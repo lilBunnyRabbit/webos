@@ -143,8 +143,12 @@ describe("shell", () => {
 describe("This device…", () => {
   test("copies picks into /tmp/device and returns their paths", async () => {
     const picked = [new File(["one"], "a.txt"), new File(["two"], "a.txt")];
-    expect(await store_device_files(files, picked)).toEqual(["/tmp/device/a.txt", "/tmp/device/a (1).txt"]);
-    expect(await (await files.get_file("/tmp/device/a (1).txt"))?.text()).toBe("two");
+    const [one, two] = await store_device_files(files, picked);
+    expect(one).toMatch(/^\/tmp\/device\/\w+\/a\.txt$/);
+    expect(await (await files.get_file(two))?.text()).toBe("two");
+    const [again] = await store_device_files(files, picked.slice(0, 1));
+    expect(again).toMatch(/\/a\.txt$/);
+    expect(again).not.toBe(one);
     expect(await store_device_files(files, [])).toEqual([]);
   });
 });

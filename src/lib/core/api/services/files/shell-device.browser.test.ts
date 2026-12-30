@@ -51,4 +51,5 @@ test("download sends a file as it is and a folder as a zip", async () => {
   await run("download", { paths: ["note.txt", "/home/Desktop"] });
   expect(sent).toEqual(["note.txt", "Documents.zip", "Archive.zip"]);
   await expect(run("download", { paths: ["gone.txt"] })).rejects.toThrow("no such file");
+  await expect(run("download", { paths: ["/"] })).rejects.toThrow("whole disk");
 });

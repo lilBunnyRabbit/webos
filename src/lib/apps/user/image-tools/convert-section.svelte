@@ -95,9 +95,9 @@
     }
   }
 
-  async function write(name: string, content: Blob): Promise<string> {
+  async function write(source: string | null, name: string, content: Blob): Promise<string> {
     const files = kernel.service<FilesService>("files");
-    const folder = await results_folder(input?.path, "Pictures");
+    const folder = await results_folder(source, "Pictures");
     const directory = await files.get_directory(folder);
     if (!directory) throw new Error(`${folder}: no such folder`);
     const handle = await files.create_file(directory, name, { content });
@@ -113,7 +113,7 @@
   async function save(card: ConvertCard) {
     if (!input || !card.blob) return;
     try {
-      saved = new Map(saved).set(card.format, await write(converted_name(input.name, card.format), card.blob));
+      saved = new Map(saved).set(card.format, await write(input.path, converted_name(input.name, card.format), card.blob));
     } catch (reason) {
       report_error(app_id, "Couldn't save the image", reason);
     }
@@ -121,9 +121,10 @@
 
   async function save_zip() {
     if (!input || !written.length) return;
+    const { name, path } = input;
     zipping = true;
     try {
-      await write(formats_zip_name(input.name), await zip_cards(input.name, written));
+      await write(path, formats_zip_name(name), await zip_cards(name, written));
     } catch (reason) {
       report_error(app_id, "Couldn't save the zip", reason);
     } finally {

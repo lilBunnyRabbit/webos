@@ -200,6 +200,13 @@
     }
   }
 
+  async function save_as() {
+    if (!source) return;
+    const image = source;
+    const path = await win.pick_save({ name: poster_name(image.name), accept: [".pdf", "application/pdf"], start_path, title: "Save poster as" });
+    if (path && image === source) await make(path);
+  }
+
   function place(box: Box, grid: { width: number; height: number }) {
     return {
       left: `${(box.x / grid.width) * 100}%`,
@@ -234,7 +241,7 @@
     <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open} />
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium" title={source?.path ?? source?.name}>{source?.name ?? ""}</span>
     {#if source && layout && !loading && !error}
-      <DownloadButton variant="primary" size="sm" label="Download PDF" disabled={too_many} {busy} results={result_file} onsave={save} />
+      <DownloadButton variant="primary" size="sm" label="Download PDF" disabled={too_many} {busy} results={result_file} onsave={save} onsave_as={save_as} />
     {/if}
   </Toolbar>
 

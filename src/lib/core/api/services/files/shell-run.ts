@@ -2,6 +2,7 @@ import { error_message, format_bytes } from "$lib/core/utils";
 import { download_blob } from "$lib/core/utils/download";
 import { archive_name } from "$lib/core/utils/zip/create";
 import { ShellError, type CommandContext, type Completion, type ShellSession } from "../shell/type";
+import { TaskJobStatus, type TaskJob } from "../tasks/type";
 import { is_locked_path, mount_point_of, PATHS } from "./hierarchy";
 import { join_path, resolve_path, split_path } from "./path";
 import { apply_renames } from "./rename-batch";
@@ -276,6 +277,7 @@ export async function umount(files: FilesService, { args, session }: CommandCont
 export async function download(files: FilesService, context: CommandContext<{ paths: string[] }>) {
   const paths = await paths_from(context.args.paths, context);
   if (paths.length === 0) throw new ShellError("download: nothing to download");
+  if (paths.includes("/")) throw new ShellError("download: / is the whole disk. Pick a folder, like /home");
   const found: FileValue[] = [];
   for (const path of paths) found.push(await require_stat(files, path));
 
@@ -286,13 +288,18 @@ export async function download(files: FilesService, context: CommandContext<{ pa
   }
   const { download_zip, items_at } = await import("$lib/core/utils/zip/operations");
   const items = await items_at(paths);
-  if (!(await download_zip(items, archive_name(items), { signal: context.signal }))) throw new ShellError("download: stopped");
+  let job: TaskJob | null = null;
+  const sent = await download_zip(items, archive_name(items), { signal: context.signal, on_job: (next) => (job = next ?? job) });
+  if (sent) return;
+  const { status, error } = job! as TaskJob;
+  throw new ShellError(`download: ${status === TaskJobStatus.CANCELLED ? "stopped" : (error ?? "couldn't zip the files")}`);
 }
 
 export async function* upload(files: FilesService, folder: string, picked: Promise<File[]>, signal: AbortSignal) {
+  // The chooser is already open; a wrong folder is reported now rather than after the files are picked.
+  await require_directory(files, folder);
   const chosen = await picked;
   signal.throwIfAborted();
   if (chosen.length === 0) return;
-  await require_directory(files, folder);
   for (const path of await files.import_entries(folder, chosen)) yield await require_stat(files, path);
 }

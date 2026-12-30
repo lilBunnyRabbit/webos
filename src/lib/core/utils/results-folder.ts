@@ -7,11 +7,11 @@ export type ResultsFallback = "Documents" | "Music" | "Pictures" | "Videos";
 /**
  * Where a tool saves a result: beside its source, or in `~/{fallback}` (created when missing) when the source has no
  * folder to keep it in. That's a dropped or pasted file (`null`) and anything under /tmp, where files picked from the
- * device are copied and which every boot empties (ADR-104).
+ * device are copied and which every boot empties (ADR-104). A source whose folder is gone counts as having none.
  */
 export async function results_folder(source: string | null | undefined, fallback: ResultsFallback): Promise<string> {
-  if (source && !is_temporary_path(source)) return parent_path(source);
   const files = kernel.service<FilesService>("files");
+  if (source && !is_temporary_path(source) && (await files.get_directory(parent_path(source)))) return parent_path(source);
   const path = join_path([...split_path(PATHS.home), fallback]);
   if (await files.get_directory(path)) return path;
   const home = await files.get_directory(PATHS.home);
