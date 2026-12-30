@@ -1,5 +1,5 @@
 import type { FilesService } from "$lib/core/api";
-import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+import { is_system_path, is_temporary_path } from "$lib/core/api/services/files/hierarchy";
 import { language_for } from "$kit/components/code";
 import { base_name, parent_path } from "$lib/core/api/services/files/path";
 
@@ -14,7 +14,7 @@ export class DiffSide {
 
   readonly name = $derived(this.path ? base_name(this.path) : this.label);
   readonly dirty = $derived(this.path !== null && this.text !== this.saved);
-  /** OS files (/etc, /var, /tmp) are compared, never written. */
+  /** OS files (/etc, /var) are compared, never written. */
   readonly read_only = $derived(this.path !== null && is_system_path(this.path));
   readonly language = $derived(language_for(this.name ?? ""));
   readonly empty = $derived(this.text === "" && this.path === null && this.label === null);
@@ -25,6 +25,11 @@ export class DiffSide {
     const file = await this.files().get_file(path);
     if (!file) return false;
     const content = await file.text();
+    // A device file's copy in /tmp: edits written back to it would go at the next boot, so it's text with a name.
+    if (is_temporary_path(path)) {
+      this.set_text(content, base_name(path));
+      return true;
+    }
     this.path = path;
     this.label = null;
     this.base_modified = file.lastModified;

@@ -7,12 +7,16 @@
   import { paste_files } from "$kit/utils/paste";
   import { cn, error_message } from "$lib/core/utils";
   import { pick_device_files } from "$lib/core/utils/device-file";
+  import { download_blob, type DownloadFile } from "$lib/core/utils/download";
   import { create_barcode_detector, detect_barcode, type BarcodeDetector, type DetectedCode } from "$kit/utils/qr";
   import { has_files } from "$kit/utils/image";
   import {
     Cards as CardsIcon,
     DotsThree as DotsThreeIcon,
+    DownloadSimple as DownloadSimpleIcon,
     FileZip as FileZipIcon,
+    FloppyDisk as FloppyDiskIcon,
+    Folder as FolderIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
     PencilSimple as PencilSimpleIcon,
     Plus as PlusIcon,
@@ -264,10 +268,15 @@
     return false;
   }
 
-  async function scan_import_photo(file: File | undefined) {
-    if (!file) return;
+  async function scan_import_photo(file: File) {
     const code = await scan_image(file);
     if (code) await scan_import_code(code.value);
+  }
+
+  async function scan_import_path(path: string) {
+    const file = await files.get_file(path).catch(() => null);
+    if (file) await scan_import_photo(file);
+    else report("File not found", path);
   }
 
   async function collect_photos(): Promise<PhotoBlobs> {
@@ -282,13 +291,29 @@
     return photos;
   }
 
+  async function archive(): Promise<DownloadFile> {
+    return { name: ARCHIVE_NAME, blob: await build_archive({ version: CARDS_VERSION, cards: data.value.cards }, await collect_photos()) };
+  }
+
+  async function download_file() {
+    busy = true;
+    try {
+      const { name, blob } = await archive();
+      download_blob(blob, name);
+    } catch (reason) {
+      report("Couldn't export the cards", reason);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function export_file() {
     overlay = null;
     const target = await win.pick_save({ name: ARCHIVE_NAME, accept: [".zip"], title: "Export cards as" });
     if (!target) return;
     busy = true;
     try {
-      const zip = await build_archive({ version: CARDS_VERSION, cards: data.value.cards }, await collect_photos());
+      const { blob: zip } = await archive();
       const directory = await files.get_directory(parent_path(target));
       if (!directory) throw new Error(`Folder not found: ${parent_path(target)}`);
       await files.create_file(directory, base_name(target), { content: zip, overwrite: true });
@@ -320,6 +345,11 @@
     } finally {
       busy = false;
     }
+  }
+
+  async function import_from_device() {
+    const [file] = await pick_device_files({ accept: [".zip"] });
+    if (file) await import_file(file);
   }
 
   async function pick_import_file() {
@@ -363,12 +393,14 @@
         { id: "new", label: "New card", icon: PencilSimpleIcon },
         { id: "qr", label: "Import from QR", icon: QrCodeIcon },
         { id: "file", label: "Import file…", icon: FileZipIcon },
+        { id: "webos-file", label: "Import from WebOS files…", icon: FolderIcon },
       ],
       { anchor: anchor_of(event) }
     );
     if (choice === "new") new_card();
     else if (choice === "qr") overlay = { kind: "import" };
-    else if (choice === "file") void pick_import_file();
+    else if (choice === "file") void import_from_device();
+    else if (choice === "webos-file") void pick_import_file();
   }
 
   async function more_menu(event: MouseEvent) {
@@ -376,17 +408,21 @@
     const choice = await dialogs.menu(
       [
         { id: "share", label: "Share list as QR", icon: QrCodeIcon, disabled: empty },
-        { id: "export", label: "Export as file…", icon: FileZipIcon, disabled: empty },
+        { id: "download", label: "Download as file", icon: DownloadSimpleIcon, disabled: empty },
+        { id: "export", label: "Save to WebOS files…", icon: FloppyDiskIcon, disabled: empty },
         { separator: true },
         { id: "import-qr", label: "Import from QR", icon: QrCodeIcon },
         { id: "import-file", label: "Import file…", icon: FileZipIcon },
+        { id: "import-webos", label: "Import from WebOS files…", icon: FolderIcon },
       ],
       { anchor: anchor_of(event) }
     );
     if (choice === "share") void share_list();
+    else if (choice === "download") void download_file();
     else if (choice === "export") void export_file();
     else if (choice === "import-qr") overlay = { kind: "import" };
-    else if (choice === "import-file") void pick_import_file();
+    else if (choice === "import-file") void import_from_device();
+    else if (choice === "import-webos") void pick_import_file();
   }
 
   async function take_files(list: File[]) {
@@ -547,12 +583,12 @@
   {/if}
 
   {#if overlay?.kind === "share"}
-    <QrShare title={overlay.title} caption={overlay.caption} text={overlay.text} frames={overlay.frames} onclose={() => (overlay = null)} onfile={export_file} />
+    <QrShare title={overlay.title} caption={overlay.caption} text={overlay.text} frames={overlay.frames} onclose={() => (overlay = null)} {archive} onfile={export_file} />
   {:else if overlay?.kind === "import"}
     <QrImport
       detector={get_detector}
       oncode={scan_import_code}
-      onphoto={async () => scan_import_photo((await pick_device_files({ accept: ["image/*"] }))[0])}
+      onphoto={(path) => void scan_import_path(path)}
       onclose={() => ((overlay = null), collector.reset(), (collected = null))}
       onerror={report}
       progress={collected}

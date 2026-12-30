@@ -25,7 +25,7 @@
     type Photo,
     type ViewerItem,
   } from "./photos";
-  import { clean_orphans, delete_batch, delete_photo, erase_expired, save_shot, save_to_pictures, type BatchMeta } from "./store";
+  import { clean_orphans, delete_batch, delete_photo, erase_expired, picture_file, save_shot, save_to_pictures, type BatchMeta } from "./store";
   import Viewer from "./viewer.svelte";
 
   const { window: win, storage } = get_app_context();
@@ -197,6 +197,9 @@
     if (option && target) target.expires = Date.now() + option.ms;
   }
 
+  const picture = (photo: Photo) => picture_file(files, photo);
+  const pictures = (batch: Batch) => Promise.all(batch.photos.map(picture));
+
   async function save(photo: Photo) {
     try {
       const path = await save_to_pictures(files, photo);
@@ -240,7 +243,7 @@
       </EmptyState>
     {:else}
       <div class="h-full overflow-y-auto">
-        <Gallery {batches} {now} {focus} onopen={(id) => (viewing = id)} onrename={rename} ondelete={remove_batch} />
+        <Gallery {batches} {now} {focus} {pictures} onopen={(id) => (viewing = id)} onrename={rename} ondelete={remove_batch} />
       </div>
       <button
         type="button"
@@ -261,6 +264,7 @@
       focused={win.is_focused}
       onmove={(next) => (viewing = items[next]?.photo.id ?? null)}
       onclose={() => (viewing = null)}
+      {picture}
       onsave={save}
       onextend={extend}
       ondelete={remove_photo}

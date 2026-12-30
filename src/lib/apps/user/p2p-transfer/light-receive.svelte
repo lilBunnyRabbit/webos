@@ -2,6 +2,8 @@
   import kernel, { type AppsService, type FilesService } from "$lib/core/api";
   import { PATHS } from "$lib/core/api/services/files/hierarchy";
   import { get_app_context } from "$lib/core/contexts/app";
+  import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { Button } from "$lib/core/components/ui";
   import { error_message, format_bytes } from "$lib/core/utils";
   import { create_qr_detector, type BarcodeDetector } from "$kit/utils/qr";
@@ -45,6 +47,12 @@
     return path;
   }
 
+  async function result(): Promise<DownloadFile> {
+    const file = receiver.saved_path && (await files.get_file(receiver.saved_path));
+    if (!file) throw new Error(`${receiver.saved_path} no longer exists`);
+    return { name: file.name, blob: file };
+  }
+
   function start() {
     camera_error = null;
     if (receiver.phase === LightPhase.DONE) receiver.reset();
@@ -65,8 +73,9 @@
     <span class="max-w-full truncate text-sm font-semibold">{receiver.header?.name}</span>
     <span class="max-w-full truncate font-mono text-2xs text-foreground/80" title={receiver.saved_path}>→ {receiver.saved_path}</span>
     <div class="flex flex-wrap justify-center gap-2">
+      <DownloadButton variant="primary" size="sm" results={result} />
       <Button size="sm" onclick={() => apps.open(receiver.saved_path!)}><FolderOpenIcon weight="bold" /> Open</Button>
-      <Button variant="primary" size="sm" onclick={again}>Receive another</Button>
+      <Button size="sm" onclick={again}>Receive another</Button>
     </div>
   </section>
 {:else}

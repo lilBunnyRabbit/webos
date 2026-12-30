@@ -1,7 +1,7 @@
 ## Getting text in
 
 - Paste or type text and press **Read** (or Ctrl+Enter).
-- Or open a .txt or .md file with the folder button. Files remember where you stopped, so reading picks up there next time.
+- Or open a .txt or .md file from your device with the folder button. The arrow beside it opens one from WebOS files; those remember where you stopped, so reading picks up there next time.
 
 ## Reading
 

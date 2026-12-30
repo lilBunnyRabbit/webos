@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DownloadButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Spinner } from "$lib/core/components/ui";
   import { error_message, format_bytes, format_datetime } from "$lib/core/utils";
   import { File as FileIcon, Lightbulb as LightbulbIcon, Lock as LockIcon, X as XIcon } from "phosphor-svelte";
@@ -57,6 +58,9 @@
     <span class="min-w-0 flex-1 truncate text-ui font-medium" title={entry.name}>{name}</span>
     {#if loaded?.kind === "text"}
       <Button size="sm" onclick={() => loaded?.kind === "text" && on_analyze(loaded.text.slice(0, HOW_LIMIT))}><LightbulbIcon weight="bold" /> How it compresses</Button>
+    {/if}
+    {#if readable(entry)}
+      <DownloadButton icon_only size="sm" results={async () => ({ name, blob: await entry_blob(blob, entry) })} />
     {/if}
     <IconButton label="Close preview" size="sm" onclick={on_close}><XIcon weight="bold" /></IconButton>
   </div>

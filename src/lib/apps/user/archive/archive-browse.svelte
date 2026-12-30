@@ -1,11 +1,15 @@
 <script lang="ts">
   import kernel, { type FilesService, type TaskJob } from "$lib/core/api";
-  import { Button, Checkbox, EmptyState, IconButton, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import SplitButton from "$lib/core/components/device/split-button.svelte";
+  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import { Button, Checkbox, EmptyState, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message, format_bytes } from "$lib/core/utils";
   import {
     ArrowLineDown as ArrowLineDownIcon,
     CaretRight as CaretRightIcon,
+    ClipboardText as ClipboardTextIcon,
     File as FileIcon,
     FileZip as FileZipIcon,
     Folder as FolderIcon,
@@ -17,9 +21,11 @@
   import { SvelteSet } from "svelte/reactivity";
   import ArchivePreview from "./archive-preview.svelte";
   import { parent_path } from "$lib/core/utils/zip/create";
+  import { pick_device_files } from "$lib/core/utils/device-file";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { extract_blob } from "$lib/core/utils/zip/operations";
   import { build_tree, entries_to_extract, folder_keys, format_ratio, is_covered, visible_rows, type TreeNode } from "./tree";
-  import { read_zip, readable, type ZipArchive } from "$lib/core/utils/zip/read";
+  import { entry_blob, read_zip, readable, type ZipArchive } from "$lib/core/utils/zip/read";
 
   interface Opened {
     blob: Blob;
@@ -92,6 +98,31 @@
     if (chosen) open_path(chosen);
   }
 
+  const open_file = (file: File, path: string | null = null) => open(async () => ({ blob: file, name: file.name, path }));
+
+  async function pick_device() {
+    const [file] = await pick_device_files({ accept: [".zip"] });
+    if (file) await open_file(file);
+  }
+
+  async function paste() {
+    const [item] = (await choose_from_clipboard(win.id, { accept: [".zip"] })) ?? [];
+    if (item) await open_file(item.file, item.path);
+  }
+
+  /** The ticked files: one comes as it is, several keep their folders inside the zip. */
+  async function selected_results(): Promise<DownloadFile[] | null> {
+    if (!opened) return null;
+    const { blob } = opened;
+    const wanted = selected.filter((entry) => !entry.directory && readable(entry));
+    if (!wanted.length) throw new Error("These files are password-protected or packed in a way Archive can't read.");
+    const made: DownloadFile[] = [];
+    for (const entry of wanted) {
+      made.push({ name: wanted.length === 1 ? entry.path.at(-1)! : entry.path.join("/"), blob: await entry_blob(blob, entry) });
+    }
+    return made;
+  }
+
   function toggle_folder(node: TreeNode) {
     if (expanded.has(node.key)) expanded.delete(node.key);
     else expanded.add(node.key);
@@ -114,20 +145,45 @@
   }
 </script>
 
+<!-- Not OpenButton: that copies the file into /tmp first, and only the parts of a zip that are read need to come into memory. -->
+{#snippet open_button(label: string, small = false)}
+  <SplitButton
+    icon_only={small}
+    size={small ? "sm" : "md"}
+    variant={small ? "secondary" : "primary"}
+    label="{label}…"
+    tooltip="{label} from this device"
+    icon={FolderOpenIcon}
+    onclick={pick_device}
+    menu_label="{label} from somewhere else"
+    items={[
+      { label: "From WebOS files…", icon: FolderIcon, run: pick },
+      { label: "Paste…", icon: ClipboardTextIcon, run: paste },
+    ]}
+  />
+{/snippet}
+
 <div class="relative grid h-full grid-rows-[auto_1fr_auto]">
   <Toolbar>
     {@render tabs()}
     <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium" title={opened?.path ?? opened?.name}>{opened?.name ?? ""}</span>
-    <IconButton label="Open a zip…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    {@render open_button("Open a zip", true)}
     {#if opened}
       <Separator vertical class="hidden @lg:block" />
       {#if job}
         <Button size="sm" onclick={() => job?.cancel()}><StopIcon weight="fill" /> Cancel</Button>
+      {:else if checked.size}
+        <DownloadButton
+          variant="primary"
+          size="sm"
+          label="Download {selected_files} {selected_files === 1 ? "file" : "files"}"
+          disabled={!selected_files}
+          results={selected_results}
+          zip_name={opened.name}
+          onsave_as={extract}
+        />
       {:else}
-        <Button variant="primary" size="sm" onclick={extract} disabled={checked.size > 0 && !selected.length}>
-          <ArrowLineDownIcon weight="bold" />
-          {checked.size ? `Extract ${selected_files} ${selected_files === 1 ? "file" : "files"}…` : "Extract all…"}
-        </Button>
+        <Button variant="primary" size="sm" onclick={extract}><ArrowLineDownIcon weight="bold" /> Extract all…</Button>
       {/if}
     {/if}
   </Toolbar>
@@ -137,12 +193,12 @@
       <div class="grid h-full place-items-center"><Spinner label="Reading the archive" /></div>
     {:else if failure}
       <EmptyState icon={FileZipIcon} tone="error" title="Couldn't open the archive" description={failure}>
-        {#snippet actions()}<Button onclick={pick}>Open another…</Button>{/snippet}
+        {#snippet actions()}{@render open_button("Open another zip")}{/snippet}
       </EmptyState>
     {:else if !opened}
       <EmptyState icon={FileZipIcon} title="No archive open" description="Open a zip to see what's inside, preview files and extract them. Or make a new one in Create.">
         {#snippet actions()}
-          <Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a zip…</Button>
+          {@render open_button("Open a zip")}
         {/snippet}
       </EmptyState>
     {:else}

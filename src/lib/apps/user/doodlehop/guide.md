@@ -12,7 +12,7 @@ Your score is how many of the six words the AI recognised. A tie goes to the fas
 
 ## After the round
 
-**See drawings** shows every drawing with the AI's last guess. Save any of them as a PNG. Drawings you don't save are gone when the window closes.
+**See drawings** shows every drawing with the AI's last guess. Download any of them as a PNG, or save it to WebOS files with the arrow. Drawings you don't keep are gone when the window closes.
 
 ## Tips
 

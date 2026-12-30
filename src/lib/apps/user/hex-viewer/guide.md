@@ -1,7 +1,9 @@
 ## Opening a file
 
-- **Open a file…** picks one from WebOS, **From device…** from your computer or phone. You can also drop or paste a file into the window, or use Open with › Hex Viewer on any file.
+- **Open a file…** picks one from your computer or phone; the arrow beside it has your WebOS files. You can also drop or paste a file into the window, or use Open with › Hex Viewer on any file.
 - Each row shows 16 bytes: the offset on the left, the hex in the middle, the same bytes as text on the right. Dots stand for bytes that aren't printable text.
+
+- The download button puts a copy of the open file on your device.
 
 ## Moving and selecting
 

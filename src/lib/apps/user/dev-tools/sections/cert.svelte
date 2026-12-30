@@ -1,10 +1,12 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
-  import { Badge, Button, CopyButton, IconButton, Section, Spinner, Textarea } from "$lib/core/components/ui";
+  import { OpenButton } from "$lib/core/components/device";
+  import { Badge, CopyButton, IconButton, Section, Spinner, Textarea } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message, format_datetime } from "$lib/core/utils";
   import { Ticker } from "$lib/core/utils/ticker.svelte";
-  import { FolderOpen as FolderOpenIcon, X as XIcon } from "phosphor-svelte";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
+  import { X as XIcon } from "phosphor-svelte";
   import { CertState, cert_state, read_certificates, type CertParse, type Certificate } from "../cert";
   import type { DevToolsState } from "../tools";
 
@@ -32,13 +34,11 @@
     picked = { label, result: file.arrayBuffer().then((buffer) => read_certificates(new Uint8Array(buffer))) };
   }
 
-  async function pick() {
-    const path = await win.pick_file({ title: "Read a certificate" });
-    if (!path) return;
+  async function open(path: string) {
     try {
       const file = await files.get_file(path);
       if (!file) throw new Error("The file is gone.");
-      read(file, path);
+      read(file, is_temporary_path(path) ? file.name : path);
     } catch (reason) {
       picked = null;
       file_error = error_message(reason);
@@ -64,7 +64,7 @@
 
 <Section title="Certificate" flush>
   {#snippet actions()}
-    <Button size="sm" onclick={pick}><FolderOpenIcon weight="bold" />Choose file</Button>
+    <OpenButton size="sm" label="Choose a file" onopen={([path]) => open(path)} />
   {/snippet}
   {#if picked}
     <div class="flex min-w-0 items-center gap-2 text-ui">

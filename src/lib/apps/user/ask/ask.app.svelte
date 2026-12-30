@@ -3,6 +3,7 @@
   import { get_app_context } from "$lib/core/contexts/app";
   import { parent_path } from "$lib/core/api/services/files/path";
   import { error_message } from "$lib/core/utils";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, CopyButton, EmptyState, Grabber, IconButton, Spinner, Textarea, Toolbar } from "$lib/core/components/ui";
   import { swipe_dismiss } from "$lib/core/utils/swipe-dismiss";
   import { AiGate } from "$kit/components/ai-gate";
@@ -10,7 +11,6 @@
     CaretRight as CaretRightIcon,
     ChatCircleText as ChatCircleTextIcon,
     Database as DatabaseIcon,
-    FolderOpen as FolderOpenIcon,
     NotePencil as NotePencilIcon,
     PaperPlaneRight as PaperPlaneRightIcon,
     SpeakerHigh as SpeakerHighIcon,
@@ -138,11 +138,8 @@
   const initial = untrack(() => initial_path);
   if (initial) open_path(initial);
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: manifest.tools, start_path, title: "Ask about a file" });
-    if (chosen) open_path(chosen);
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   function new_chat() {
     controller?.abort();
@@ -250,7 +247,7 @@
   {#snippet children({ availability, notice })}
     <div class="relative grid h-full grid-rows-[auto_auto_1fr_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton icon_only size="sm" accept={manifest.tools} {start_path} onopen={open} />
         <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium" title={source?.path ?? undefined}>
           {source?.name ?? "No file open"}
         </span>
@@ -305,7 +302,7 @@
                 {#if on.length === 0 && catalogue.length > 0}
                   <Button variant="primary" onclick={() => (choosing = true)}><DatabaseIcon weight="bold" /> Choose what Ask can read…</Button>
                 {/if}
-                <Button variant={on.length === 0 && catalogue.length > 0 ? "secondary" : "primary"} onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+                <OpenButton variant={on.length === 0 && catalogue.length > 0 ? "secondary" : "primary"} accept={manifest.tools} {start_path} onopen={open} />
               {/if}
             {/snippet}
           </EmptyState>

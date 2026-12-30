@@ -6,6 +6,6 @@
 
 ## Keeping it
 
-- After you stop, play the take back first. **Save** keeps it, **Discard** throws it away.
+- After you stop, play the take back first. **Download** puts it on your device, the arrow beside it saves it to your WebOS files, and **Discard** throws it away. After a download, **Done** makes room for the next one.
 - On a screen or camera video, **Save & remove pauses…** saves it and opens it in Video Tools with Skip pauses on, ready to save a copy without the still parts.
-- Everything is saved in `/home/Recordings`. **Recent** lists it; click or tap one to open it.
+- What you save in WebOS goes to `/home/Recordings`. **Recent** lists it; click or tap one to open it.

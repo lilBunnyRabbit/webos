@@ -1,6 +1,6 @@
 ## Getting a picture
 
-- Click or tap **Open picture…** to pick an image from your files, or paste or drop one onto the window.
+- Click or tap **Open a picture…** to pick an image from your device, or paste or drop one onto the window. The arrow beside the button picks from your WebOS files.
 - You can also open an image from the file manager with Jigsaw.
 - Choose 24, 48, 100 or 200 pieces in the toolbar. A small window offers only the counts that fit; make it bigger for more pieces.
 
@@ -24,4 +24,4 @@
 
 ## Saving
 
-A puzzle from a file in your files is kept as you go and comes back next time. A pasted or dropped picture isn't kept.
+A puzzle made from a WebOS file is kept as you go and comes back next time. One from your device, pasted or dropped isn't: to keep it, save the picture to WebOS first and open it with the arrow.

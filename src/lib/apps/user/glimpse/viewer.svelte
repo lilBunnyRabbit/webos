@@ -1,5 +1,7 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
+  import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { Badge, Button, IconButton } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { fit_view, pinch_view, zoom_view, type Point, type View } from "$kit/utils/view";
@@ -7,7 +9,6 @@
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
     ClockClockwise as ClockClockwiseIcon,
-    DownloadSimple as DownloadSimpleIcon,
     Trash as TrashIcon,
     X as XIcon,
   } from "phosphor-svelte";
@@ -22,12 +23,13 @@
     focused: boolean;
     onmove: (at: number) => void;
     onclose: () => void;
-    onsave: (photo: Photo) => void;
+    picture: (photo: Photo) => Promise<DownloadFile>;
+    onsave: (photo: Photo) => Promise<void>;
     onextend: (batch: Batch, anchor: Point) => void;
     ondelete: (photo: Photo) => void;
   }
 
-  let { items, at, now, focused, onmove, onclose, onsave, onextend, ondelete }: Props = $props();
+  let { items, at, now, focused, onmove, onclose, picture, onsave, onextend, ondelete }: Props = $props();
 
   const files = $derived(kernel.service<FilesService>("files"));
   const item = $derived(items[at]);
@@ -237,7 +239,7 @@
     </div>
 
     <div class="flex items-center justify-center gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <Button onclick={() => onsave(item.photo)}><DownloadSimpleIcon />Save<span class="hidden @sm:inline"> to Pictures</span></Button>
+      <DownloadButton variant="primary" results={() => picture(item.photo)} onsave={() => onsave(item.photo)} />
       <Button onclick={(event) => onextend(item.batch, anchor(event))}><ClockClockwiseIcon />Extend</Button>
       <Button variant="quiet" onclick={() => ondelete(item.photo)}><TrashIcon />Delete</Button>
     </div>

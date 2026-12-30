@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Button, CopyButton, EmptyState, IconButton, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { CopyButton, EmptyState, IconButton, Toolbar } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { get_app_context } from "$lib/core/contexts/app";
   import { qr_path } from "$kit/utils/qr";
   import { QrFrames } from "$kit/components/qr-transfer";
-  import { FileZip as FileZipIcon, ShareNetwork as ShareNetworkIcon, Warning as WarningIcon, X as XIcon } from "phosphor-svelte";
+  import { ShareNetwork as ShareNetworkIcon, Warning as WarningIcon, X as XIcon } from "phosphor-svelte";
   import { CODE_FIELD, CODE_INK } from "./colors";
 
   interface Props {
@@ -15,10 +17,11 @@
     /** A list as cycling codes (ADR-053), instead of `text`. */
     frames?: string[];
     onclose: () => void;
-    onfile?: () => void;
+    archive: () => Promise<DownloadFile>;
+    onfile: () => Promise<void>;
   }
 
-  let { title, caption, text, frames, onclose, onfile }: Props = $props();
+  let { title, caption, text, frames, onclose, archive, onfile }: Props = $props();
 
   const { window: win } = get_app_context();
   const qr = $derived(text ? qr_path(text) : null);
@@ -65,9 +68,9 @@
         <figcaption class="text-center text-ui text-foreground/65">{caption}</figcaption>
       </figure>
     {:else}
-      <EmptyState icon={WarningIcon} title="Too many cards for one QR code" description="A phone can't read a code this dense. Save the list as a file instead; it keeps the photos too.">
+      <EmptyState icon={WarningIcon} title="Too many cards for one QR code" description="A phone can't read a code this dense. Download the list as a file instead; it keeps the photos too.">
         {#snippet actions()}
-          {#if onfile}<Button variant="primary" onclick={onfile}><FileZipIcon weight="bold" />Export as file…</Button>{/if}
+          <DownloadButton variant="primary" results={archive} onsave_as={onfile} />
         {/snippet}
       </EmptyState>
     {/if}

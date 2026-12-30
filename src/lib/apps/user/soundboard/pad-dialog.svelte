@@ -1,16 +1,19 @@
 <script lang="ts" module>
   import type { Pad } from "./board";
 
+  export type ImageSource = "device" | "files";
   export type PadEdit = { action: "save"; pad: Pad } | { action: "delete" };
 </script>
 
 <script lang="ts">
   import kernel, { type DialogProps, type FilesService } from "$lib/core/api";
   import { base_name } from "$lib/core/api/services/files/path";
+  import SplitButton from "$lib/core/components/device/split-button.svelte";
   import { Button, IconButton, Input, Select, Slider, Spinner, Switch } from "$lib/core/components/ui";
   import { cn, error_message } from "$lib/core/utils";
   import {
     CaretRight as CaretIcon,
+    Folder as FolderIcon,
     Image as ImageIcon,
     Palette as PaletteIcon,
     Play as PlayIcon,
@@ -28,13 +31,13 @@
     pad,
     keys,
     preview,
-    pick_image,
+    choose_image,
     resolve,
   }: DialogProps<PadEdit> & {
     pad: Pad;
     keys: string[];
     preview: (pad: Pad) => void;
-    pick_image: () => Promise<string | null>;
+    choose_image: (from: ImageSource) => Promise<string | null>;
   } = $props();
 
   const files = $derived(kernel.service<FilesService>("files"));
@@ -67,8 +70,8 @@
   const custom = $derived(is_hex(draft.color) ? draft.color : null);
   let custom_value = $state(untrack(() => (is_hex(pad.color) ? pad.color : "#7f7f7f")));
 
-  async function choose_image() {
-    const path = await pick_image();
+  async function set_image(from: ImageSource) {
+    const path = await choose_image(from);
     if (path) draft.image = path;
   }
 
@@ -158,7 +161,16 @@
   <div class="grid gap-1.5 text-ui text-foreground/80">
     <span>Image</span>
     <div class="flex min-w-0 items-center gap-2">
-      <Button size="sm" onclick={choose_image}><ImageIcon weight="bold" /> {draft.image ? "Change…" : "Choose image…"}</Button>
+      <!-- Not OpenButton: that needs the app's context, which a dialog is outside of. -->
+      <SplitButton
+        size="sm"
+        label={draft.image ? "Change…" : "Choose image…"}
+        tooltip="Choose an image from this device"
+        icon={ImageIcon}
+        onclick={() => void set_image("device")}
+        menu_label="Choose an image from somewhere else"
+        items={[{ label: "From WebOS files…", icon: FolderIcon, run: () => set_image("files") }]}
+      />
       {#if draft.image}
         <span class="min-w-0 flex-1 truncate font-mono text-2xs" title={draft.image}>{base_name(draft.image)}</span>
         <IconButton label="Remove image" size="sm" onclick={() => (draft.image = null)}><XIcon weight="bold" /></IconButton>

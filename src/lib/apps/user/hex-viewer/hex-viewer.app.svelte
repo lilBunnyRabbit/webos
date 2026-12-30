@@ -3,12 +3,16 @@
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { pick_device_files } from "$lib/core/utils/device-file";
-  import { Button, EmptyState, IconButton, Input, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import SplitButton from "$lib/core/components/device/split-button.svelte";
+  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import { EmptyState, IconButton, Input, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { clamp, cn, error_message, format_bytes } from "$lib/core/utils";
   import {
     Binary as BinaryIcon,
+    ClipboardText as ClipboardTextIcon,
     Copy as CopyIcon,
-    Devices as DevicesIcon,
+    Folder as FolderIcon,
     FolderOpen as FolderOpenIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
     TextT as TextTIcon,
@@ -117,6 +121,11 @@
   async function pick_device() {
     const [picked] = await pick_device_files();
     if (picked) void load(picked);
+  }
+
+  async function paste() {
+    const [item] = (await choose_from_clipboard(win.id, {})) ?? [];
+    if (item) void load(item.file);
   }
 
   const initial = untrack(() => ({ path, offset }));
@@ -319,6 +328,24 @@
   }
 </script>
 
+<!-- Not OpenButton: that copies the file into /tmp first, and this app opens files of any size where they are. -->
+{#snippet open_button(small: boolean)}
+  <SplitButton
+    icon_only={small}
+    size={small ? "sm" : "md"}
+    variant={small ? "secondary" : "primary"}
+    label="Open a file…"
+    tooltip="Open a file from this device"
+    icon={FolderOpenIcon}
+    onclick={pick_device}
+    menu_label="Open a file from somewhere else"
+    items={[
+      { label: "From WebOS files…", icon: FolderIcon, run: pick },
+      { label: "Paste…", icon: ClipboardTextIcon, run: paste },
+    ]}
+  />
+{/snippet}
+
 <div
   bind:this={root}
   {@attach paste_files({ win, onfiles: ([file]) => void load(file) })}
@@ -331,20 +358,19 @@
 >
   {#if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the file" description={error}>
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button><Button onclick={pick_device}><DevicesIcon weight="bold" /> From device…</Button>{/snippet}
+      {#snippet actions()}{@render open_button(false)}{/snippet}
     </EmptyState>
   {:else if !file}
     {#if !loading}
       <EmptyState icon={BinaryIcon} title="No file open" description="Open any file to see its bytes. Huge files are fine: only what's on screen is read. You can also drop or paste one here.">
-        {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button><Button onclick={pick_device}><DevicesIcon weight="bold" /> From device…</Button>{/snippet}
+        {#snippet actions()}{@render open_button(false)}{/snippet}
       </EmptyState>
     {/if}
   {:else}
     <div class={cn("grid h-full", show_inspector ? "grid-rows-[auto_1fr_auto_auto]" : "grid-rows-[auto_1fr_auto]")}>
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
-        <IconButton label="Open from device…" size="sm" onclick={pick_device}><DevicesIcon weight="bold" /></IconButton>
-        <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{file.name}</span>
+        {@render open_button(true)}
+        <span class="order-first min-w-0 flex-1 basis-[calc(100%-4rem)] truncate px-1 text-ui font-medium @lg:order-none @lg:basis-0">{file.name}</span>
         <form
           class="contents"
           onsubmit={(event) => {
@@ -354,7 +380,7 @@
         >
           <Input
             size="sm"
-            class="w-28 font-mono @lg:w-40"
+            class="min-w-28 flex-1 font-mono @lg:w-40 @lg:flex-none"
             placeholder="Go to 0x1f or 31"
             aria-label="Go to offset"
             aria-invalid={goto_invalid || undefined}
@@ -367,6 +393,7 @@
         <IconButton label="Copy as hex (Mod+C)" size="sm" onclick={() => copy("hex")}><CopyIcon weight="bold" /></IconButton>
         <IconButton label="Copy as text (Mod+Shift+C)" size="sm" onclick={() => copy("text")}><TextTIcon weight="bold" /></IconButton>
         <IconButton label="Byte inspector" size="sm" pressed={show_inspector} onclick={() => (show_inspector = !show_inspector)}><MagnifyingGlassIcon weight="bold" /></IconButton>
+        <DownloadButton icon_only variant="primary" size="sm" class="order-first @lg:order-none" results={() => file && { name: file.name, blob: file }} />
       </Toolbar>
 
       {#if size === 0}

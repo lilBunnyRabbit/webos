@@ -15,6 +15,7 @@ import {
   type PhotoFormat,
 } from "./media";
 import { error_message } from "$lib/core/utils";
+import type { DownloadFile } from "$lib/core/utils/download";
 
 export const Phase = {
   IDLE: "idle",
@@ -56,6 +57,8 @@ export class RecorderSession {
   /** A webcam that reports no facing mode faces the user, so its preview mirrors too. */
   facing_user = $state(true);
   silent = $state(false);
+  /** The take has gone to the browser's downloads. */
+  downloaded = $state(false);
 
   private camera: MediaStream | null = null;
   private camera_opening: Promise<void> | null = null;
@@ -77,7 +80,7 @@ export class RecorderSession {
   }
 
   get unsaved(): boolean {
-    return this.busy || this.take !== null;
+    return this.busy || (this.take !== null && !this.downloaded);
   }
 
   elapsed(now: number): number {
@@ -155,6 +158,13 @@ export class RecorderSession {
     if (!blob || this.disposed) return;
     this.close_camera();
     this.set_take(blob, TakeKind.PHOTO, Source.CAMERA, 0);
+  }
+
+  /** The take for the browser's downloads. It stays open but is kept somewhere now, so nothing warns about losing it. */
+  download(): DownloadFile | null {
+    if (!this.take) return null;
+    this.downloaded = true;
+    return { name: this.take.name, blob: this.take.blob };
   }
 
   discard(): void {
@@ -322,6 +332,7 @@ export class RecorderSession {
   }
 
   private set_take(blob: Blob, kind: TakeKind, source: Source, duration: number): void {
+    this.downloaded = false;
     this.take = {
       blob,
       url: URL.createObjectURL(blob),

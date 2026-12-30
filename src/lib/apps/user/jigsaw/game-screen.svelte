@@ -3,6 +3,8 @@
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { format_time, Stopwatch, track_play } from "$kit/games";
+  import { OpenButton } from "$lib/core/components/device";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { BoardOverlay, Button, EmptyState, IconButton, Select, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn, error_message } from "$lib/core/utils";
   import { has_files, image_files } from "$kit/utils/image";
@@ -171,7 +173,8 @@
     try {
       const file = await files.get_file(target);
       if (!file) return report("File not found", target);
-      await open(file, file.name, target, saved);
+      // A device picture's copy in /tmp is gone after a reload, so a game saved with it couldn't come back.
+      await open(file, file.name, is_temporary_path(target) ? null : target, saved);
     } catch (reason) {
       report("Couldn't read the file", reason);
     }
@@ -182,9 +185,8 @@
     return win.confirm(message, { detail: "The pieces you joined are lost.", confirm_label: "Start over" });
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ["image/*"], title: "Open a picture" });
-    if (chosen && (await confirm_restart("Open another picture?"))) await open_path(chosen);
+  async function pick([chosen]: string[]) {
+    if (await confirm_restart("Open another picture?")) await open_path(chosen);
   }
 
   async function take(list: File[]) {
@@ -431,15 +433,11 @@
   ondrop={on_drop}
 >
   <Toolbar>
-    <Button size="sm" variant="quiet" class="hidden @md:inline-flex" onclick={pick}>
-      <ImageSquareIcon weight="bold" /> Open picture…
-    </Button>
-    <IconButton size="sm" label="Open picture…" class="@md:hidden" onclick={pick}>
-      <ImageSquareIcon weight="bold" />
-    </IconButton>
-    <Select class="w-32" size="sm" aria-label="Pieces" options={count_options} bind:value={() => String(pieces), (value) => set_pieces(pieces_schema.parse(Number(value)))} />
-    <div class="flex-1"></div>
-    <IconButton size="sm" label="Edge pieces only" pressed={edge_only} disabled={!board || solved} onclick={() => (edge_only = !edge_only)}>
+    <OpenButton size="sm" class="hidden @md:inline-flex" label="Open a picture" icon={ImageSquareIcon} accept={["image/*"]} onopen={pick} />
+    <OpenButton icon_only size="sm" class="@md:hidden" label="Open a picture" icon={ImageSquareIcon} accept={["image/*"]} onopen={pick} />
+    <Select class="w-30 @md:w-32" size="sm" aria-label="Pieces" options={count_options} bind:value={() => String(pieces), (value) => set_pieces(pieces_schema.parse(Number(value)))} />
+    <div class="hidden flex-1 @md:block"></div>
+    <IconButton size="sm" class="ml-auto @md:ml-0" label="Edge pieces only" pressed={edge_only} disabled={!board || solved} onclick={() => (edge_only = !edge_only)}>
       <FrameCornersIcon weight={edge_only ? "fill" : "bold"} />
     </IconButton>
     <IconButton size="sm" label="Preview in the frame" pressed={ghost} disabled={!board} onclick={() => (ghost = !ghost)}>
@@ -479,12 +477,12 @@
         description="Open a picture to cut it into a puzzle. You can also paste or drop one here."
       >
         {#snippet actions()}
-          <Button variant="primary" onclick={pick}><ImageSquareIcon weight="bold" /> Open picture…</Button>
+          <OpenButton variant="primary" label="Open a picture" icon={ImageSquareIcon} accept={["image/*"]} onopen={pick} />
         {/snippet}
       </EmptyState>
     {:else if solved}
       <BoardOverlay title="Solved" detail="{total} pieces · {format_time(elapsed)}">
-        <Button size="sm" variant="quiet" onclick={pick}>Another picture</Button>
+        <OpenButton size="sm" label="Another picture" icon={ImageSquareIcon} accept={["image/*"]} onopen={pick} />
         <Button size="sm" variant="primary" onclick={reshuffle}>New cut</Button>
       </BoardOverlay>
     {/if}

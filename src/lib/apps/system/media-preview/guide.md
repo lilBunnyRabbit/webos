@@ -1,4 +1,4 @@
-Double-click an image, video or audio file in File Explorer, or press **Open…** and pick one. You can also paste a file with Ctrl+V.
+**Open a file…** picks an image, video or audio file from your device; the arrow beside it has your WebOS files. You can also double-click one in File Explorer, or paste it with Ctrl+V.
 
 ## Images
 
@@ -7,4 +7,4 @@ Double-click an image, video or audio file in File Explorer, or press **Open…*
 - **Fit to window** puts the zoom and rotation back.
 - **Set as wallpaper** makes the image your desktop background (not for JPEG XL).
 
-**Save to disk…** downloads a copy of the file to your device.
+The download button puts a copy of the file on your device, as it is: a rotated view doesn't change it.

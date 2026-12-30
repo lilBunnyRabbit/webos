@@ -1,21 +1,20 @@
 <script lang="ts">
   import kernel, { type AppsService, type FilesService } from "$lib/core/api";
-  import { get_app_context } from "$lib/core/contexts/app";
+  import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { Button, IconButton, Segmented, Spinner, Toolbar } from "$lib/core/components/ui";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import { format_bytes } from "$lib/core/utils";
   import {
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
-    Devices as DevicesIcon,
     DownloadSimple as DownloadSimpleIcon,
     FolderOpen as FolderOpenIcon,
     Lightbulb as LightbulbIcon,
-    Plus as PlusIcon,
     QrCode as QrCodeIcon,
     UploadSimple as UploadSimpleIcon,
     WifiHigh as WifiHighIcon,
     X as XIcon,
   } from "phosphor-svelte";
+  import AddButton from "./add-button.svelte";
   import BlockBar from "./block-bar.svelte";
   import CodeDisplay from "./code-display.svelte";
   import CodeScanner from "./code-scanner.svelte";
@@ -33,7 +32,6 @@
   type Role = "send" | "receive";
   type Mode = "direct" | "light";
 
-  const { window: win } = get_app_context();
   const files = $derived(kernel.service<FilesService>("files"));
   const apps = $derived(kernel.service<AppsService>("apps"));
 
@@ -96,15 +94,12 @@
     };
   });
 
-  async function add_from_files() {
-    const path = await win.pick_file({ title: "Send a file" });
-    if (!path) return;
-    const file = await files.get_file(path);
-    if (file) sender.add([file]);
-  }
+  const received = $derived(role === "receive" ? receiver.entries.flatMap((entry) => receiver.saved_path(entry) ?? []) : []);
 
-  async function add_from_device() {
-    sender.add(await pick_device_files({ multiple: true }));
+  async function received_file(path: string): Promise<DownloadFile> {
+    const file = await files.get_file(path);
+    if (!file) throw new Error(`${path} no longer exists`);
+    return { name: file.name, blob: file };
   }
 
   function ratio(bytes: number, total: number): number {
@@ -184,8 +179,7 @@
               <p class="px-3 py-6 text-center text-ui text-foreground/65">Add the files to send. They're read on this device and go straight to the other one.</p>
             {/each}
             <div class="flex flex-wrap gap-1 border-t border-foreground/8 p-1">
-              <Button variant="quiet" size="sm" onclick={add_from_files}><PlusIcon weight="bold" /> Add file…</Button>
-              <Button variant="quiet" size="sm" onclick={add_from_device}><DevicesIcon weight="bold" /> From device…</Button>
+              <AddButton label="Add files" multiple onadd={(files) => sender.add(files)} />
             </div>
           </section>
           <Button variant="primary" class="self-center" disabled={sender.files.length === 0} onclick={() => sender.offer()}>
@@ -276,6 +270,7 @@
                   <span class="font-mono text-2xs text-foreground/80 tabular-nums">{format_bytes(bytes)} / {format_bytes(entry.size)}</span>
                   {#if path}
                     <IconButton label="Open {path}" size="sm" onclick={() => apps.open(path)}><FolderOpenIcon weight="bold" /></IconButton>
+                    <DownloadButton icon_only variant="quiet" size="sm" label="Download {entry.name}" results={() => received_file(path)} />
                   {/if}
                 </div>
                 <BlockBar value={ratio(bytes, entry.size)} tone={bytes === entry.size ? "success" : tone} />
@@ -287,7 +282,17 @@
           </section>
 
           {#if session.phase === Phase.DONE}
-            <Button class="self-center" onclick={reset}>{role === "send" ? "Send more" : "Receive more"}</Button>
+            <div class="flex flex-wrap justify-center gap-2">
+              {#if received.length > 0}
+                <DownloadButton
+                  variant="primary"
+                  label={received.length === 1 ? "Download" : "Download all"}
+                  results={() => Promise.all(received.map(received_file))}
+                  zip_name="Received files.zip"
+                />
+              {/if}
+              <Button onclick={reset}>{role === "send" ? "Send more" : "Receive more"}</Button>
+            </div>
           {/if}
         {/if}
 

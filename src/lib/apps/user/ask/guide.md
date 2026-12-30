@@ -1,7 +1,7 @@
 ## Two ways to ask
 
 - **About your apps:** press **Read apps** and switch on what Ask may look up, like your shopping list or calendar. For each question it picks the one that fits, if any, reads it and answers from it. Under the answer, **Read** shows exactly what it looked at.
-- **About a file:** press the folder button, or use **Open with** on a text file in File Explorer. Notes, logs, code, JSON and CSV all work. Answers come from the file only.
+- **About a file:** press the folder button to pick one from your device (the arrow has your WebOS files), or use **Open with** on a text file in File Explorer. Notes, logs, code, JSON and CSV all work. Answers come from the file only.
 
 ## Chatting
 

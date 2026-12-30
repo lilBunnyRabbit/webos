@@ -4,7 +4,7 @@ Id `glimpse` · Source: `src/lib/apps/user/glimpse/` · [ADR-093](../adrs/093-gl
 
 ## What it does
 
-A camera for double-check photos (the locked door, the parked car) and a gallery of them that erases itself. Every camera session is a batch. The expiry chip (1 h · 24 h · 3 d · 1 w, 24 h each time the camera opens) sets when the batch erases. In the full-screen viewer, **Save to Pictures** keeps a copy for good and **Extend** gives the batch a new time from now.
+A camera for double-check photos (the locked door, the parked car) and a gallery of them that erases itself. Every camera session is a batch. The expiry chip (1 h · 24 h · 3 d · 1 w, 24 h each time the camera opens) sets when the batch erases. In the full-screen viewer, **Download** sends the photo to the device, its arrow's **Save to WebOS files** keeps a copy in Pictures, and **Extend** gives the batch a new time from now.
 
 It opens on the gallery, or straight on the camera when there are no live batches. No shell commands; `app launch glimpse` opens it.
 
@@ -18,7 +18,7 @@ It opens on the gallery, or straight on the camera when there are no live batche
 | `camera.svelte.ts` | `Camera`: opens and releases the stream, reads capabilities, torch, zoom, focus, wake lock, orientation; `shutter_feedback()` |
 | `camera-view.svelte` | Preview, controls, tap to focus and pinch zoom, Space to shoot, Escape to close |
 | `encode.ts`, `encode.worker.ts` | The encoder worker: rotate, JPEG 0.85, 320 px thumbnail |
-| `store.ts` | Every OPFS write, on one queue: save a shot, erase, delete, orphan sweep, Save to Pictures |
+| `store.ts` | Every OPFS write, on one queue: save a shot, erase, delete, orphan sweep, the copy in Pictures; `picture_file()` is a photo under its download name |
 | `photos.ts` | Index schema, expiry options, pure selection helpers (`expired`, `orphans`, `without_photo`, `time_left`) |
 | `orientation.ts` | Gravity to device angle, device and screen angle to the frame's turn |
 | `gallery.svelte`, `viewer.svelte`, `thumb.svelte` | Batch list, full-screen viewer, thumbnail loader |
@@ -101,7 +101,8 @@ Every write runs on one promise queue per tab (`store.ts:19`), so a save, an era
 - **Orphans.** After the erase on open, every file in `photos/` and `thumbs/` that no index photo owns is deleted. Files of shots still being written are kept out of the sweep (`writing` set), since their index entry lands only after both files are written. A file younger than 10 minutes is left alone too, since another tab may be between writing it and listing it. This cleans up after a tab closed mid-save. Two tabs writing the index at once is still newest-wins (`json_file`); that's the platform's rule for every app file.
 - **Deleting** a batch removes its files and entry; deleting a photo removes its files, and the batch goes with its last photo.
 - **Extend** sets `expires` to now plus the picked option. Changing the chip while the camera is open moves the open batch's `expires` to its `created` plus the new option.
-- **Save to Pictures** copies the photo to `/home/Pictures/Glimpse YYYY-MM-DD HH-MM-SS.jpg` (folder created if missing, name made unique by FilesService) and toasts with Open.
+- **Download** sends one photo under the same name to the browser's downloads; the download button on a batch sends all its photos as one zip.
+- **Save to WebOS files** (the arrow) copies the photo to `/home/Pictures/Glimpse YYYY-MM-DD HH-MM-SS.jpg` (folder created if missing, name made unique by FilesService) and toasts with Open.
 
 Two Glimpse windows share the index through `storage.file()`; each runs its own camera session and batch.
 

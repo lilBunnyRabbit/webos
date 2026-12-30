@@ -55,7 +55,7 @@ One detector per window, made on first use with every format Cards draws (`cards
 | Camera | `CameraScan` from the kit in the card editor: live preview, reports `{ value, format }`, releases the camera while the window isn't visible |
 | Photo, drop, paste | `scan_image` (`cards.app.svelte:171`): `createImageBitmap`, one `detect_barcode` call, a warning toast when nothing is found |
 
-Paste goes through the kit's `paste_files` (ADR-076), so it's ignored while the window isn't focused or any dialog is up, and the attachment is off while checkout is open (`cards.app.svelte:470`). An image or zip is taken from anywhere in the window, a field included; text outside a field is tried as a share payload (`take_text`, `cards.app.svelte:405`).
+Paste goes through the kit's `paste_files` (ADR-076), so it's ignored while the window isn't focused or any dialog is up, and the attachment is off while checkout is open (`cards.app.svelte:506`). An image or zip is taken from anywhere in the window, a field included; text outside a field is tried as a share payload (`take_text`, `cards.app.svelte:441`).
 
 ### Share payload: `WEBOS-CARDS:1:`
 
@@ -82,7 +82,7 @@ A complete list opens a review (`cards-review.svelte`, `review_cards`): New card
 
 ### Zip export
 
-`Cards.zip` (`archive.ts:14`), built with the core zip writer (DEFLATE), saved through the WebOS save picker:
+`Cards.zip` (`archive.ts:14`), built with the core zip writer (DEFLATE). More › Download as file sends it to the browser's downloads; Save to WebOS files… goes through the save picker (ADR-104):
 
 ```
 cards.json               the CardsFile, pretty-printed
@@ -90,7 +90,7 @@ photos/{id}-front.webp   only for cards that have them
 photos/{id}-back.webp
 ```
 
-Import (`archive.ts:25`, picked or dropped): `cards.json` must exist and pass `CardsFileSchema`; only photos the list points at are read; every card gets a new id, photo flags follow what the zip actually holds (`archive.ts:41`); duplicates by format and number are skipped.
+Import (`archive.ts:25`, from the device with Import file…, from WebOS files, or dropped): `cards.json` must exist and pass `CardsFileSchema`; only photos the list points at are read; every card gets a new id, photo flags follow what the zip actually holds (`archive.ts:41`); duplicates by format and number are skipped.
 
 ## Data
 

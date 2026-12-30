@@ -1,3 +1,4 @@
-- Open a PDF from File Explorer, use **Open…**, or paste a PDF file with Ctrl+V.
+- **Open a PDF…** picks one from your device; the arrow beside it has your WebOS files. You can also open one in File Explorer, or paste it with Ctrl+V.
+- The download button puts a copy on your device.
 - Zoom, page through, search and print with the browser's own PDF toolbar.
 - When PDF Tools is installed, the pencil button opens the same file there to edit it.

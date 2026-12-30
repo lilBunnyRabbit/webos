@@ -9,8 +9,8 @@
 ## Your photos
 
 - Batches are listed newest first, with the time left before they erase. Tap a photo to see it full size; swipe or use the arrow keys to move through all of them, pinch or scroll to zoom.
-- **Save to Pictures** keeps a copy in `/home/Pictures` for good. **Extend** gives the batch a new time from now. **Delete** removes the photo at once.
-- The pencil names a batch; the bin deletes the whole batch.
+- **Download** puts the photo on your device, and the arrow beside it keeps a copy in `/home/Pictures` for good. **Extend** gives the batch a new time from now. **Delete** removes the photo at once.
+- On a batch, the download button gets all its photos as one zip, the pencil names it, and the bin deletes it.
 
 ## Limits
 

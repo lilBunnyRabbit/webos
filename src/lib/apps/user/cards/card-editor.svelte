@@ -7,6 +7,7 @@
 
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, IconButton, Input, Select, Textarea, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn } from "$lib/core/utils";
@@ -101,20 +102,12 @@
     onerror: (reason) => onerror("Couldn't start the camera", reason),
   });
 
-  async function scan_file(file: File | undefined) {
-    if (!file) return;
+  async function scan_file(file: File) {
     const scan = await onscanimage(file);
     if (scan) apply_scan(scan);
   }
 
-  async function scan_device() {
-    const [file] = await pick_device_files({ accept: ["image/*"] });
-    await scan_file(file);
-  }
-
-  async function scan_files() {
-    const path = await win.pick_file({ accept: ["image/*"], title: "Scan a photo of the card" });
-    if (!path) return;
+  async function scan_path(path: string) {
     try {
       const file = await files.get_file(path);
       if (!file) throw new Error(`File not found: ${path}`);
@@ -171,14 +164,11 @@
           <Button size="lg" onclick={() => camera.stop()}><CameraSlashIcon weight="bold" />Stop camera</Button>
         </div>
       {:else}
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-[1fr_auto] gap-2 @md:grid-cols-2">
           <Button size="lg" disabled={camera.starting} onclick={() => camera.start()}>
             <CameraIcon weight="bold" />Scan
           </Button>
-          <Button size="lg" onclick={scan_device}><ImageSquareIcon weight="bold" />Scan a photo</Button>
-          <Button size="sm" variant="quiet" class="col-span-2 justify-self-center" onclick={scan_files}>
-            <FolderOpenIcon weight="bold" />Scan a photo from Files…
-          </Button>
+          <OpenButton size="lg" label="Scan a photo" icon={ImageSquareIcon} accept={["image/*"]} onopen={([path]) => void scan_path(path)} />
         </div>
       {/if}
 
@@ -257,7 +247,7 @@
                   <span class="flex flex-col items-center gap-1"><PlusIcon class="size-5" />Add {side}</span>
                 </button>
               {/if}
-              <Button size="sm" variant="quiet" onclick={() => add_photo(side, "files")}><FolderOpenIcon weight="bold" />From Files…</Button>
+              <Button size="sm" variant="quiet" onclick={() => add_photo(side, "files")}><FolderOpenIcon weight="bold" />WebOS files…</Button>
             </div>
           {/each}
         </div>

@@ -1,31 +1,15 @@
 <script lang="ts">
-  import kernel, { type FilesService } from "$lib/core/api";
-  import { get_app_context } from "$lib/core/contexts/app";
   import { Button, IconButton, Segmented, Spinner } from "$lib/core/components/ui";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import { format_bytes } from "$lib/core/utils";
-  import { Devices as DevicesIcon, Play as PlayIcon, Plus as PlusIcon, Stop as StopIcon, Sun as SunIcon, X as XIcon } from "phosphor-svelte";
+  import { Play as PlayIcon, Stop as StopIcon, Sun as SunIcon, X as XIcon } from "phosphor-svelte";
+  import AddButton from "./add-button.svelte";
   import LightBeam from "./light-beam.svelte";
   import { SPEEDS, Speed, type LightSender } from "./light.svelte";
 
   let { sender }: { sender: LightSender } = $props();
 
-  const { window: win } = get_app_context();
-  const files = $derived(kernel.service<FilesService>("files"));
-
   const speed = $derived(SPEEDS[sender.speed]);
   const header = $derived(sender.stream?.header ?? null);
-
-  async function add_from_files() {
-    const path = await win.pick_file({ title: "Send a file by light" });
-    if (!path) return;
-    await sender.pick((await files.get_file(path)) ?? undefined);
-  }
-
-  async function add_from_device() {
-    const [file] = await pick_device_files();
-    await sender.pick(file);
-  }
 
   function duration(seconds: number): string {
     const whole = Math.max(1, Math.ceil(seconds));
@@ -72,8 +56,7 @@
       <p class="px-3 py-6 text-center text-ui text-foreground/65">One file, sent as a stream of codes the other phone films. No network needed.</p>
     {/if}
     <div class="flex flex-wrap gap-1 border-t border-foreground/8 p-1">
-      <Button variant="quiet" size="sm" onclick={add_from_files}><PlusIcon weight="bold" /> {sender.file ? "Other file…" : "Pick file…"}</Button>
-      <Button variant="quiet" size="sm" onclick={add_from_device}><DevicesIcon weight="bold" /> From device…</Button>
+      <AddButton label={sender.file ? "Pick another file" : "Pick a file"} onadd={([file]) => void sender.pick(file)} />
     </div>
   </section>
 

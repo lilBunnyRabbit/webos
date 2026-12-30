@@ -14,6 +14,8 @@
 > - The long File menus overflowed short phones, so the mobile menu sheet now has a height limit and scrolls.
 > - Moonrabbit's Markdown export downloads first. Its photo picker still reads device files in memory: `OpenButton` would leave an unencrypted copy in `/tmp`. Kanban has no file to export or import, so it didn't change.
 
+> **Revision 2026-12-30: part 2B as built** (the system viewers, Settings and 17 user apps). Archive, Hex Viewer, Dev Tools › Hashes and P2P Transfer use the split button behind `OpenButton` directly, with the same menu, so a device file is read where it is and never copied into `/tmp`. Viewers have Download without an arrow: they make nothing that could be saved in WebOS. A device file has no lasting path, so what an app keeps by path changes: Speed Reader doesn't remember the place in one, Jigsaw doesn't keep its puzzle, Diff treats it as editable text to download, and a Soundboard pad's picture is copied to Pictures. In Recorder a downloaded take counts as kept: closing the window no longer warns about it.
+
 ## Context
 Converting one JPG to PNG meant saving into WebOS, opening File Explorer, finding the file and choosing Save to disk. Opening had the same detour: the WebOS picker first, then a small "This device…" button in its footer ([brainstorm](../brainstorm/2026-12-30_device-first-files.md)).
 

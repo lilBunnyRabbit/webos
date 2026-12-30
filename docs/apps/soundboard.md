@@ -3,7 +3,7 @@ Id `soundboard` · Source: `src/lib/apps/user/soundboard/` · [brainstorm](../br
 
 ## What it does
 
-A grid of pads that play your own sounds by click or key, on one or more boards. A pad has a label, a theme colour or any colour, an optional picture, a volume, a key and a loop switch. Its sound can be trimmed and cut in the pad dialog, and a pad can be made from a part of a video: the video opens a trim sheet with the picture following the handles, and only the chosen part is kept, as a WAV. Sounds and videos come in through Add sounds…, a drop, or Ctrl+V (`paste_files`, every pasted file at once through the same `add_files` as a device drop). Credit: LaxDOTexe and the owner (`meta.ts`).
+A grid of pads that play your own sounds by click or key, on one or more boards. A pad has a label, a theme colour or any colour, an optional picture, a volume, a key and a loop switch. Its sound can be trimmed and cut in the pad dialog, and a pad can be made from a part of a video: the video opens a trim sheet with the picture following the handles, and only the chosen part is kept, as a WAV. Sounds and videos come in through Add sounds… (`OpenButton`: the device, or WebOS files behind the arrow), a drop, or Ctrl+V (`paste_files`, every pasted file at once through the same `add_files` as a device drop). Credit: LaxDOTexe and the owner (`meta.ts`).
 
 ## How it works
 
@@ -42,7 +42,7 @@ In the pad dialog, opening Edit audio scrolls the editor into view; Save audio w
 
 ### Colour and picture
 
-A pad's `color` is a theme token name (`primary`, `secondary`, `tertiary`, `accent`, `info`, `success`, `warning`) or any `#rrggbb`. Any colour is an owner-approved exception to "theme tokens only", as user content. Both kinds set one `--pad` custom property (`pad_tone`, `colors.ts`), so token and hex tiles share the same tint classes. `image` is a path to a picture anywhere in the file system, read on render and shown as the tile background; a missing file falls back to the colour.
+A pad's `color` is a theme token name (`primary`, `secondary`, `tertiary`, `accent`, `info`, `success`, `warning`) or any `#rrggbb`. Any colour is an owner-approved exception to "theme tokens only", as user content. Both kinds set one `--pad` custom property (`pad_tone`, `colors.ts`), so token and hex tiles share the same tint classes. `image` is a path to a picture anywhere in the file system, read on render and shown as the tile background; a missing file falls back to the colour. One chosen from the device is copied to `~/Pictures` first (`choose_image`), since `/tmp` is emptied at every boot. A pad's menu has Download, which sends its sound file as it is stored.
 
 ## Data
 

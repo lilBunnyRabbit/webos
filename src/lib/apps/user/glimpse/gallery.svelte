@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { Badge, IconButton } from "$lib/core/components/ui";
   import { PencilSimple as PencilSimpleIcon, Trash as TrashIcon } from "phosphor-svelte";
   import { batch_title, time_left, type Batch } from "./photos";
@@ -9,11 +11,12 @@
     now: number;
     focus: string | null;
     onopen: (photo_id: string) => void;
+    pictures: (batch: Batch) => Promise<DownloadFile[]>;
     onrename: (batch: Batch) => void;
     ondelete: (batch: Batch) => void;
   }
 
-  let { batches, now, focus, onopen, onrename, ondelete }: Props = $props();
+  let { batches, now, focus, onopen, pictures, onrename, ondelete }: Props = $props();
 
   const SOON_MS = 3_600_000;
 
@@ -31,6 +34,7 @@
         <Badge tone={batch.expires - now < SOON_MS ? "warning" : "neutral"} class="font-mono">erases in {time_left(batch.expires, now)}</Badge>
         <span class="hidden shrink-0 text-2xs text-foreground/65 @sm:inline">{batch.photos.length} {batch.photos.length === 1 ? "photo" : "photos"}</span>
         <div class="ml-auto flex shrink-0 items-center">
+          <DownloadButton icon_only variant="quiet" size="sm" class="pointer-coarse:*:size-11" label="Download this batch" results={() => pictures(batch)} zip_name="{title.replace(/[/\\:*?"<>|]+/g, "-")}.zip" />
           <IconButton label="Name this batch" size="sm" class="pointer-coarse:size-11" onclick={() => onrename(batch)}><PencilSimpleIcon weight="bold" /></IconButton>
           <IconButton label="Delete this batch" size="sm" onclick={() => ondelete(batch)}><TrashIcon weight="bold" /></IconButton>
         </div>

@@ -16,7 +16,7 @@ Open a card and press **Show at checkout**. The code fills the window at full co
 ## Moving to another device
 
 - **More › Share list as QR** shows your whole list as a few codes in turn. On the other device, **Add › Import from QR** and hold the camera on them until it has them all.
-- **More › Export as file…** saves a zip with every card and photo; **Import file…** reads it back.
+- **More › Download as file** puts a zip with every card and photo on your device; **Import file…** reads it back. Both have a WebOS files version in the same menu.
 - Importing never removes a card. You review new and changed cards before they're added.
 
 Cards stay on this device and are part of your backups.

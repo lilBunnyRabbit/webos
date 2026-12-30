@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { NotificationType, type FilesService, type NotificationsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { format_bytes, error_message } from "$lib/core/utils";
   import { has_files } from "$kit/utils/image";
@@ -11,7 +12,6 @@
     CornersIn as CornersInIcon,
     CornersOut as CornersOutIcon,
     Equalizer as EqualizerIcon,
-    FolderOpen as FolderOpenIcon,
     Microphone as MicrophoneIcon,
     MicrophoneSlash as MicrophoneSlashIcon,
     Pause as PauseIcon,
@@ -162,10 +162,8 @@
   const initial = untrack(() => initial_path);
   if (initial) void open_path(initial);
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ACCEPT, start_path: path ? parent_path(path) : undefined, title: "Open in Music Visualizer" });
-    if (chosen) await open_path(chosen);
-  }
+  const start_path = $derived(path ? parent_path(path) : undefined);
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   function seek(event: Event & { currentTarget: HTMLInputElement }) {
     if (audio) audio.currentTime = Number(event.currentTarget.value);
@@ -238,26 +236,29 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading audio" /></div>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the audio" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another song" accept={ACCEPT} {start_path} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !file && !mic}
     <EmptyState icon={EqualizerIcon} title="Nothing playing" description="Open a song to see it as bars, a waveform or a circle. You can also drop or paste one here, or listen to the microphone.">
       {#snippet actions()}
-        <Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open audio…</Button>
+        <OpenButton variant="primary" label="Open a song" accept={ACCEPT} onopen={open} />
         <Button onclick={toggle_mic}><MicrophoneIcon weight="bold" /> Use microphone</Button>
       {/snippet}
     </EmptyState>
   {:else}
     <div class="grid h-full grid-rows-[auto_minmax(0,1fr)_auto_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
-        <span class="order-first min-w-0 basis-full truncate px-1 text-ui font-medium @lg:order-none @lg:flex-1 @lg:basis-auto">{title}</span>
+        <OpenButton icon_only size="sm" label="Open a song" accept={ACCEPT} {start_path} onopen={open} />
+        <span class="order-first min-w-0 flex-1 basis-[calc(100%-7rem)] truncate px-1 text-ui font-medium @lg:order-none @lg:basis-0">{title}</span>
         <Segmented size="sm" label="Visualization" options={MODE_OPTIONS} bind:value={data.value.mode} />
         <Separator vertical class="hidden @md:block" />
         <IconButton label={mic ? "Stop microphone" : "Use microphone"} size="sm" variant={mic ? "secondary" : "quiet"} onclick={toggle_mic}>
           {#if mic}<MicrophoneSlashIcon weight="bold" />{:else}<MicrophoneIcon weight="bold" />{/if}
         </IconButton>
-        <IconButton label="Full screen" size="sm" onclick={toggle_fullscreen}><CornersOutIcon weight="bold" /></IconButton>
+        <IconButton label="Full screen" size="sm" class="order-first @lg:order-none" onclick={toggle_fullscreen}><CornersOutIcon weight="bold" /></IconButton>
+        {#if file && !mic}
+          <DownloadButton icon_only variant="primary" size="sm" class="order-first @lg:order-none" results={() => file && { name: file.name, blob: file }} />
+        {/if}
       </Toolbar>
 
       <div bind:this={stage} role="presentation" class="stage relative min-h-0" ondblclick={toggle_fullscreen}>

@@ -174,7 +174,7 @@ The bottom of a list: a strip with "N of M in the cart" and Clear done (shown on
 `props: { list?: string, photo?: boolean | "scan" }` (`index.ts`, a zod union). Every launch opens a new window, as for any app.
 
 - `list`: the window opens on that list. An unknown id is ignored and the window keeps its own (first list by default).
-- `photo`: `true` starts the photo read at once, the same `photo()` as Read a photo in the entry bar's camera menu: device picker, crop, review. `"scan"` opens Doc Scan's sheet at once, the same `scan()` as Scan a list in that menu. The picker needs a user gesture; the launch from a widget tap reaches it within Chrome's activation window (checked: `navigator.userActivation.isActive` still true at the picker).
+- `photo`: `true` starts the photo read at once, the same `photo()` as Read a photo in the entry bar's camera menu: device picker, crop, review. An empty list's Read a photo… is an `OpenButton`, so WebOS files and Paste are there too. `"scan"` opens Doc Scan's sheet at once, the same `scan()` as Scan a list in that menu. The picker needs a user gesture; the launch from a widget tap reaches it within Chrome's activation window (checked: `navigator.userActivation.isActive` still true at the picker).
 - Both are acted on once per window, when the file is ready (`shopping-list.app.svelte:126`). The window's `launched` flag keeps a session restore from switching lists or opening the picker again.
 
 The guide (`guide.md`, `guide` in `index.ts`) shows on the first launch and from the window's ? button.

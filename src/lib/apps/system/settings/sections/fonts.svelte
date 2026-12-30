@@ -10,9 +10,10 @@
     type SettingsService,
   } from "$lib/core/api";
   import { PATHS } from "$lib/core/api/services/files/hierarchy";
+  import { OpenButton } from "$lib/core/components/device";
   import { IconButton, Section, Select, SettingRow } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
-  import { FolderOpen as FolderOpenIcon, Trash as TrashIcon } from "phosphor-svelte";
+  import { Trash as TrashIcon } from "phosphor-svelte";
   import { report_error } from "$kit/utils/report-error";
 
   const settings = $derived(kernel.service<SettingsService>("settings"));
@@ -60,9 +61,7 @@
     settings.appearance.font = { ...settings.appearance.font, [role]: decode(value) };
   }
 
-  async function add(role: FontRole) {
-    const chosen = await win.pick_file({ accept: FONT_FILE_ACCEPT, start_path: PATHS.home, title: role === FontRole.SANS ? "Choose a UI font" : "Choose a code font" });
-    if (!chosen) return;
+  async function add(role: FontRole, chosen: string) {
     try {
       await settings.use_font(role, chosen);
     } catch (reason) {
@@ -94,7 +93,7 @@
             value={encode(settings.appearance.font[item.role])}
             onchange={(event) => choose(item.role, event.currentTarget.value)}
           />
-          <IconButton label="Choose a font file…" onclick={() => add(item.role)}><FolderOpenIcon /></IconButton>
+          <OpenButton icon_only variant="quiet" label="Choose a {item.role === FontRole.SANS ? "UI" : "code"} font" accept={FONT_FILE_ACCEPT} start_path={PATHS.home} onopen={([path]) => add(item.role, path)} />
         {/snippet}
       </SettingRow>
       <p class="px-4 pb-3 text-base break-words" style:font-family="var(--font-{item.role})">

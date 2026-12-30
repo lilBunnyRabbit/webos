@@ -1,6 +1,7 @@
 import type { FilesService } from "$lib/core/api";
 import { split_path } from "$lib/core/api/services/files/path";
 import { app_data_path } from "$lib/core/contexts/app";
+import type { DownloadFile } from "$lib/core/utils/download";
 import { encode } from "./encode";
 import type { Turn } from "./orientation";
 import { APP_ID, expired, orphans, photo_file, picture_name, PHOTOS, THUMBS, without_photo, type Batch, type GlimpseIndex, type Photo } from "./photos";
@@ -120,10 +121,15 @@ export function clean_orphans(files: FilesService, index: IndexHolder, now = Dat
 export const read_photo = (files: FilesService, id: string) => files.get_file(path_of(PHOTOS, id));
 export const read_thumb = (files: FilesService, id: string) => files.get_file(path_of(THUMBS, id));
 
-export async function save_to_pictures(files: FilesService, photo: Photo): Promise<string> {
+export async function picture_file(files: FilesService, photo: Photo): Promise<DownloadFile> {
   const file = await read_photo(files, photo.id);
   if (!file) throw new Error("The photo is gone");
+  return { name: picture_name(photo.taken), blob: file };
+}
+
+export async function save_to_pictures(files: FilesService, photo: Photo): Promise<string> {
+  const { name, blob } = await picture_file(files, photo);
   const directory = (await files.get_directory(PICTURES)) ?? (await files.create_directory(await files.get_directory("/home"), "Pictures"));
-  const handle = await files.create_file(directory, picture_name(photo.taken), { content: file });
+  const handle = await files.create_file(directory, name, { content: blob });
   return `${PICTURES}/${handle.name}`;
 }

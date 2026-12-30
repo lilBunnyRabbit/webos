@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { NotificationType, Platform, type AppsService, type FilesService, type NotificationsService } from "$lib/core/api";
   import type { FileSystemFileItem } from "$lib/core/api/services/files/type";
+  import { DownloadButton } from "$lib/core/components/device";
   import { Badge, Button, EmptyState, IconButton, Section, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import type { IconComponent } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
@@ -12,11 +13,11 @@
     Camera as CameraIcon,
     CameraRotate as CameraRotateIcon,
     CameraSlash as CameraSlashIcon,
+    Check as CheckIcon,
     FastForward as FastForwardIcon,
     FileAudio as FileAudioIcon,
     FileImage as FileImageIcon,
     FileVideo as FileVideoIcon,
-    FloppyDisk as FloppyDiskIcon,
     FolderOpen as FolderOpenIcon,
     Microphone as MicrophoneIcon,
     MicrophoneSlash as MicrophoneSlashIcon,
@@ -140,6 +141,12 @@
     }
   }
 
+  function download() {
+    const take = session.take;
+    if (take) achievements.achieve(take_achievement(take.kind, take.source));
+    return session.download();
+  }
+
   async function save_and_skip_pauses() {
     const path = await save();
     if (path) apps.launch("video-tools", { path, skip_pauses: true });
@@ -148,6 +155,7 @@
   async function discard() {
     const take = session.take;
     if (!take) return;
+    if (session.downloaded) return session.discard();
     const what = take.kind === TakeKind.PHOTO ? "photo" : "recording";
     const confirmed = await win.confirm(`Discard this ${what}?`, { detail: "It hasn't been saved and can't be brought back.", confirm_label: "Discard", danger: true });
     if (confirmed && session.take === take) session.discard();
@@ -298,11 +306,13 @@
 
         <div class="flex flex-wrap items-center justify-center gap-2">
           {#if session.take}
-            <Button size="lg" onclick={discard}><TrashIcon weight="bold" /> Discard</Button>
+            <Button size="lg" onclick={discard}>
+              {#if session.downloaded}<CheckIcon weight="bold" /> Done{:else}<TrashIcon weight="bold" /> Discard{/if}
+            </Button>
             {#if session.take.kind === TakeKind.VIDEO}
               <Button size="lg" disabled={saving} onclick={save_and_skip_pauses}><FastForwardIcon weight="bold" /> Save &amp; remove pauses…</Button>
             {/if}
-            <Button size="lg" variant="primary" disabled={saving} onclick={save}><FloppyDiskIcon weight="bold" /> Save</Button>
+            <DownloadButton size="lg" variant="primary" busy={saving} results={download} onsave={async () => void (await save())} />
           {:else if session.phase !== Phase.ERROR}
             {@render record_controls()}
           {/if}
@@ -346,7 +356,7 @@
   </div>
 
   <StatusBar>
-    <span>{PHASE_LABEL[session.phase]}</span>
+    <span>{session.take && session.downloaded ? "Downloaded" : PHASE_LABEL[session.phase]}</span>
     {#if live || (session.take && session.take.kind !== TakeKind.PHOTO)}<span>{format_time(elapsed)}</span>{/if}
     {#if session.take}
       <span class="hidden @sm:inline">{session.take.blob.type || "unknown type"}</span>

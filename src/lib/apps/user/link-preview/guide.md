@@ -2,7 +2,7 @@
 
 - **URL:** type an address and press **Fetch**. Only servers that let other sites read them answer, such as your own dev server (`localhost:5173`). Many public sites refuse.
 - **HTML:** for any other page, open it, view its source, copy it all and paste it here, then press **Check** (or Ctrl+Enter). Nothing in it runs; only its tags are read.
-- **File:** open a saved `.html` file. In Files, right-click one (or hold it on a phone) and pick Link Preview under **Open with**.
+- **File:** open a saved `.html` file from your device, or from WebOS files with the arrow. In Files, right-click one (or hold it on a phone) and pick Link Preview under **Open with**.
 
 For pasted HTML or a file, set **Base URL** to the page's real address so relative image links resolve.
 

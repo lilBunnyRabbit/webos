@@ -1,19 +1,19 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
-  import { get_app_context } from "$lib/core/contexts/app";
-  import { Button, EmptyState, IconButton, Segmented, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Segmented, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { format_bytes, error_message } from "$lib/core/utils";
   import {
     ArrowClockwise as ArrowClockwiseIcon,
     Code as CodeIcon,
     Eye as EyeIcon,
     FileHtml as FileHtmlIcon,
-    FolderOpen as FolderOpenIcon,
     WarningCircle as WarningCircleIcon,
   } from "phosphor-svelte";
   import { untrack } from "svelte";
   import manifest from "./index";
-  import { base_name } from "$lib/core/api/services/files/path";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
+  import { base_name, parent_path } from "$lib/core/api/services/files/path";
 
   const { path: initial_path }: { path?: string } = $props();
 
@@ -23,12 +23,7 @@
   let view = $state<"preview" | "source">("preview");
   let revision = $state(0);
 
-  const { window: win } = get_app_context();
-
-  async function pick() {
-    const chosen = await win.pick_file({ accept: manifest.associations, title: "Open in HTML Preview" });
-    if (chosen) source = chosen;
-  }
+  const open = (paths: string[]) => (source = paths[0]);
 
   const files = $derived(kernel.service<FilesService>("files"));
   // Reading `revision` makes Reload produce a new promise, which re-reads the file and remounts the iframe.
@@ -41,8 +36,8 @@
 </script>
 
 {#if !loading}
-  <EmptyState icon={FileHtmlIcon} title="No file open" description="Pick an HTML file, or open one from File Explorer.">
-    {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+  <EmptyState icon={FileHtmlIcon} title="No file open" description="Pick an HTML file from your device or WebOS files.">
+    {#snippet actions()}<OpenButton variant="primary" accept={manifest.associations} onopen={open} />{/snippet}
   </EmptyState>
 {:else}
   {#await loading}
@@ -53,9 +48,9 @@
     {:else}
       <div class="grid h-full grid-rows-[auto_1fr_auto]">
         <Toolbar>
-          <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+          <OpenButton icon_only size="sm" accept={manifest.associations} start_path={path && parent_path(path)} onopen={open} />
           <IconButton label="Reload" size="sm" onclick={() => revision++}><ArrowClockwiseIcon weight="bold" /></IconButton>
-          <span class="min-w-0 flex-1 truncate font-mono text-2xs text-foreground/80" title={path}>{path ?? name}</span>
+          <span class="min-w-0 flex-1 truncate font-mono text-2xs text-foreground/80" title={path}>{path && !is_temporary_path(path) ? path : name}</span>
           <Segmented
             size="sm"
             label="View"
@@ -65,6 +60,7 @@
               { value: "source", label: "Source", icon: CodeIcon },
             ]}
           />
+          <DownloadButton icon_only variant="primary" size="sm" results={() => ({ name, blob: loaded.file })} />
         </Toolbar>
 
         {#if view === "preview"}

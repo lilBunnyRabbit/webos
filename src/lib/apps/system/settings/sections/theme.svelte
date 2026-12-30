@@ -14,17 +14,19 @@
     type ThemeToken,
   } from "$lib/core/api";
   import { PATHS } from "$lib/core/api/services/files/hierarchy";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, IconButton, Section, SettingRow } from "$lib/core/components/ui";
   import { report_file_error } from "$lib/core/components/files/file-explorer.errors";
   import {
     CaretRight as CaretRightIcon,
     DotsThree as DotsThreeIcon,
-    Export as ExportIcon,
-    FolderOpen as FolderOpenIcon,
+    DownloadSimple as DownloadSimpleIcon,
+    FloppyDisk as FloppyDiskIcon,
     PencilSimple as PencilSimpleIcon,
     Trash as TrashIcon,
   } from "phosphor-svelte";
   import { get_app_context } from "$lib/core/contexts/app";
+  import { download_blob } from "$lib/core/utils/download";
   import { ask_theme_name } from "../theme-name";
   import ThemeCard from "$lib/core/components/theme/theme-card.svelte";
   import ThemeImport from "./theme-import.svelte";
@@ -49,13 +51,15 @@
       [
         { id: "apply", label: "Apply" },
         { id: "rename", label: "Rename…", icon: PencilSimpleIcon },
-        { id: "export", label: "Export", icon: ExportIcon },
+        { id: "download", label: "Download", icon: DownloadSimpleIcon },
+        { id: "export", label: "Save to WebOS files", icon: FloppyDiskIcon },
         { separator: true },
         { id: "delete", label: "Delete…", icon: TrashIcon, danger: true },
       ],
       { anchor }
     );
     if (choice === "apply") settings.theme = { ...entry.theme };
+    else if (choice === "download") download_blob(new Blob([serialize_theme_file(entry)], { type: "application/json" }), theme_file_name(entry.name));
     else if (choice === "export") await export_theme(entry);
     else if (choice === "rename") {
       const name = await ask_theme_name(win, settings.saved_themes, { message: "Rename theme", confirm_label: "Rename", current: entry.name });
@@ -87,11 +91,6 @@
     }
   }
 
-  async function pick_theme_file() {
-    const chosen = await win.pick_file({ accept: [THEME_FILE_EXTENSION], start_path: PATHS.documents, title: "Import theme" });
-    if (chosen) import_path = chosen;
-  }
-
   const presets_in = (group: ThemeGroup) => THEME_PRESETS.filter((preset) => preset.group === group);
 </script>
 
@@ -107,7 +106,7 @@
     flush
   >
     {#snippet actions()}
-      <Button size="sm" variant="quiet" onclick={pick_theme_file}><FolderOpenIcon /> Import…</Button>
+      <OpenButton size="sm" variant="quiet" label="Import a theme" accept={[THEME_FILE_EXTENSION]} start_path={PATHS.documents} onopen={([path]) => (import_path = path)} />
     {/snippet}
     {#if settings.saved_themes.length > 0}
       <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">

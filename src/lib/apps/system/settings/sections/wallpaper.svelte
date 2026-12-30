@@ -2,10 +2,12 @@
   import kernel, { WallpaperFit, WallpaperPreset, type SettingsService, type Wallpaper } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
-  import { Button, Section, Segmented, SettingRow, Slider } from "$lib/core/components/ui";
+  import { OpenButton } from "$lib/core/components/device";
+  import { Section, Segmented, SettingRow, Slider } from "$lib/core/components/ui";
   import WallpaperView from "$lib/core/components/desktop/wallpaper.svelte";
   import { report_file_error } from "$lib/core/components/files/file-explorer.errors";
   import { cn } from "$lib/core/utils";
+  import { pick_device_files } from "$lib/core/utils/device-file";
   import { Check as CheckIcon, Image as ImageIcon } from "phosphor-svelte";
   import { Platform } from "$lib/core/api/kernel/platform";
   import { LIVE_WALLPAPERS, live_options_of } from "$lib/core/components/desktop/live/registry";
@@ -46,8 +48,8 @@
   }
 
   async function choose() {
-    const path = await win.pick_file({ accept: ["image/*"], title: "Choose a wallpaper" });
-    if (path) await set_image(path);
+    const [file] = await pick_device_files({ accept: ["image/*"] });
+    if (file) await set_image(file);
   }
 
   function update(change: Partial<Extract<Wallpaper, { kind: "image" }>>) {
@@ -100,10 +102,10 @@
   </div>
 </Section>
 
-<Section setting="wallpaper-image" title="Image" description="A picture of your own, from your files or this device. You can also paste one.">
+<Section setting="wallpaper-image" title="Image" description="A picture of your own, from this device or your WebOS files. You can also paste one.">
   <SettingRow label="Picture" description={image ? "A copy is kept, so the original can move or go." : "None chosen yet."}>
     {#snippet children({ id, describedby })}
-      <Button {id} aria-describedby={describedby} onclick={choose} disabled={busy}><ImageIcon /> Choose image…</Button>
+      <OpenButton label="Choose image" icon={ImageIcon} accept={["image/*"]} {busy} onopen={([path]) => void set_image(path)} />
     {/snippet}
   </SettingRow>
   {#if image}

@@ -1,10 +1,12 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
-  import { Button, CopyButton, IconButton, Section, Spinner, Textarea } from "$lib/core/components/ui";
+  import SplitButton from "$lib/core/components/device/split-button.svelte";
+  import { choose_from_clipboard } from "$lib/core/components/clipboard/paste";
+  import { CopyButton, IconButton, Section, Spinner, Textarea } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { format_bytes, error_message } from "$lib/core/utils";
   import { pick_device_files } from "$lib/core/utils/device-file";
-  import { Devices as DevicesIcon, FolderOpen as FolderOpenIcon, X as XIcon } from "phosphor-svelte";
+  import { ClipboardText as ClipboardTextIcon, Folder as FolderIcon, FolderOpen as FolderOpenIcon, X as XIcon } from "phosphor-svelte";
   import { digest_all, type HashResult } from "../hash";
   import type { DevToolsState } from "../tools";
 
@@ -47,6 +49,11 @@
     const [file] = await pick_device_files();
     if (file) hash(file, file.name);
   }
+
+  async function paste() {
+    const [item] = (await choose_from_clipboard(win.id, {})) ?? [];
+    if (item) hash(item.file, item.path ?? item.file.name);
+  }
 </script>
 
 {#snippet results(hashes: Promise<HashResult[]>)}
@@ -76,8 +83,19 @@
 
 <Section title="File" flush>
   {#snippet actions()}
-    <Button size="sm" onclick={pick}><FolderOpenIcon weight="bold" />Choose file</Button>
-    <Button size="sm" onclick={pick_device}><DevicesIcon weight="bold" />From device</Button>
+    <!-- Not OpenButton: that copies the file into /tmp first, for nothing when it's only read once. -->
+    <SplitButton
+      size="sm"
+      label="Choose a file…"
+      tooltip="Choose a file from this device"
+      icon={FolderOpenIcon}
+      onclick={pick_device}
+      menu_label="Choose a file from somewhere else"
+      items={[
+        { label: "From WebOS files…", icon: FolderIcon, run: pick },
+        { label: "Paste…", icon: ClipboardTextIcon, run: paste },
+      ]}
+    />
   {/snippet}
   {#if file_error}
     <p role="alert" class="rounded-md bg-error/12 px-3 py-2 text-ui text-error">Couldn't read the file: {file_error}</p>
@@ -89,6 +107,6 @@
     </div>
     {@render results(picked.hashes)}
   {:else}
-    <p class="text-ui text-foreground/65">Pick a file from WebOS or your device to hash its bytes.</p>
+    <p class="text-ui text-foreground/65">Pick a file from your device or WebOS files to hash its bytes.</p>
   {/if}
 </Section>

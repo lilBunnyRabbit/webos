@@ -1,13 +1,14 @@
 <script lang="ts">
   import kernel, { file_extension, type FilesService } from "$lib/core/api";
-  import { get_app_context } from "$lib/core/contexts/app";
-  import { Button, EmptyState, IconButton, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Button, EmptyState, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { format_bytes, error_message } from "$lib/core/utils";
-  import { FileCsv as FileCsvIcon, FolderOpen as FolderOpenIcon, WarningCircle as WarningCircleIcon } from "phosphor-svelte";
+  import { FileCsv as FileCsvIcon, WarningCircle as WarningCircleIcon } from "phosphor-svelte";
   import { untrack } from "svelte";
   import { column_label, delimiter_for, parse_csv } from "./csv";
   import manifest from "./index";
-  import { base_name } from "$lib/core/api/services/files/path";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
+  import { base_name, parent_path } from "$lib/core/api/services/files/path";
 
   const { path: initial_path }: { path?: string } = $props();
 
@@ -21,17 +22,12 @@
   const ROW_PAGE = 1000;
   let shown = $state(ROW_PAGE);
 
-  const { window: win } = get_app_context();
-
   function show(next: string | File) {
     source = next;
     shown = ROW_PAGE;
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: manifest.associations, title: "Open in CSV Viewer" });
-    if (chosen) show(chosen);
-  }
+  const open = (paths: string[]) => show(paths[0]);
 
   const files = $derived(kernel.service<FilesService>("files"));
   const loading = $derived(
@@ -62,8 +58,8 @@
 </script>
 
 {#if !loading}
-  <EmptyState icon={FileCsvIcon} title="No file open" description="Pick a CSV or TSV file, or open one from File Explorer.">
-    {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+  <EmptyState icon={FileCsvIcon} title="No file open" description="Pick a CSV or TSV file from your device or WebOS files.">
+    {#snippet actions()}<OpenButton variant="primary" accept={manifest.associations} onopen={open} />{/snippet}
   </EmptyState>
 {:else}
   {#await loading}
@@ -79,12 +75,13 @@
       {@const template = `${String(body.length).length + 3}ch repeat(${loaded.column_count}, 12rem)`}
       <div class="grid h-full grid-rows-[auto_1fr_auto_auto]">
         <Toolbar>
-          <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
-          <span class="min-w-24 flex-1 truncate font-mono text-2xs text-foreground/80" title={path}>{path ?? name}</span>
+          <OpenButton icon_only size="sm" accept={manifest.associations} start_path={path && parent_path(path)} onopen={open} />
+          <span class="min-w-24 flex-1 truncate font-mono text-2xs text-foreground/80" title={path}>{path && !is_temporary_path(path) ? path : name}</span>
           <label class="flex shrink-0 items-center gap-2 px-1 text-ui">
             <span class="@md:hidden">Header row</span><span class="hidden @md:inline">First row is header</span>
             <Switch bind:checked={has_header} />
           </label>
+          <DownloadButton icon_only variant="primary" size="sm" results={() => ({ name, blob: loaded.file })} />
         </Toolbar>
 
         {#if loaded.column_count === 0}

@@ -1,11 +1,17 @@
 <script lang="ts">
-  import { Button } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { format_time } from "$kit/games";
-  import { DownloadSimple as DownloadSimpleIcon } from "phosphor-svelte";
   import { Outcome, type WordResult } from "./game";
   import SketchPad from "./sketch-pad.svelte";
 
-  let { results, onsave }: { results: readonly WordResult[]; onsave: (result: WordResult) => void } = $props();
+  interface Props {
+    results: readonly WordResult[];
+    picture: (result: WordResult) => Promise<DownloadFile | null>;
+    onsave: (result: WordResult) => Promise<void>;
+  }
+
+  let { results, picture, onsave }: Props = $props();
 
   function verdict(result: WordResult): string {
     if (result.outcome === Outcome.RECOGNISED) return `Recognised in ${format_time(result.ms ?? 0, { tenths: true })}`;
@@ -27,9 +33,14 @@
             {verdict(result)}
           </p>
         </div>
-        <Button size="sm" variant="quiet" aria-label="Save {result.word} as PNG" disabled={result.strokes.length === 0} onclick={() => onsave(result)}>
-          <DownloadSimpleIcon weight="bold" /> <span class="hidden @2xl:inline">Save</span>
-        </Button>
+        <DownloadButton
+          icon_only
+          size="sm"
+          label="Download {result.word}"
+          disabled={result.strokes.length === 0}
+          results={() => picture(result)}
+          onsave_as={() => onsave(result)}
+        />
       </div>
     </li>
   {/each}

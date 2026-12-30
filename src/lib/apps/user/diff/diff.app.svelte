@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { NotificationType, ShortcutCategory, type FilesService, type NotificationsService, type ShortcutsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { load_language, token_highlight, token_theme, type Language } from "$kit/components/code";
@@ -26,8 +27,6 @@
     CaretUp as CaretUpIcon,
     ClipboardText as ClipboardTextIcon,
     Columns as ColumnsIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     GitDiff as GitDiffIcon,
     LockSimple as LockSimpleIcon,
     Paragraph as ParagraphIcon,
@@ -231,14 +230,8 @@
     }
   }
 
-  async function open_file(side: DiffSide, role: string) {
-    if (!(await replace_ok(side))) return;
-    const chosen = await win.pick_file({
-      accept: DIFF_ACCEPT,
-      start_path: side.path ? parent_path(side.path) : undefined,
-      title: `Open the ${role.toLowerCase()} file`,
-    });
-    if (chosen) await load_into(side, chosen);
+  async function open_file(side: DiffSide, path: string) {
+    if (await replace_ok(side)) await load_into(side, path);
   }
 
   async function paste(side: DiffSide) {
@@ -252,12 +245,14 @@
     }
   }
 
-  async function open_both() {
-    if (!(await replace_ok(left)) || !(await replace_ok(right))) return;
-    const [first, second] = await win.pick_file({ accept: DIFF_ACCEPT, title: "Compare two files", multiple: true });
-    if (first) await load_into(left, first);
+  async function open_both([first, second]: string[]) {
+    await load_into(left, first);
     if (second) await load_into(right, second);
-    else if (!left.empty) await open_file(right, "changed");
+  }
+
+  function result(side: DiffSide, role: string) {
+    const named = side.path !== null || side.label?.includes(".");
+    return { name: named ? side.name! : `${role}.txt`, blob: new Blob([side.text], { type: "text/plain" }) };
   }
 
   function start_typing() {
@@ -340,11 +335,25 @@
     </span>
     {#if side.dirty}<span class="size-1.5 shrink-0 rounded-full bg-primary" title="Unsaved changes"></span>{/if}
     {#if side.read_only}<LockSimpleIcon class="size-3.5 shrink-0 text-foreground/65" weight="fill" aria-label="Read-only system file" />{/if}
-    <IconButton label="Open the {role.toLowerCase()} file…" size="sm" onclick={() => open_file(side, role)}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton
+      icon_only
+      size="sm"
+      variant="quiet"
+      label="Open the {role.toLowerCase()} file"
+      accept={DIFF_ACCEPT}
+      start_path={side.path ? parent_path(side.path) : undefined}
+      onopen={([path]) => void open_file(side, path)}
+    />
     <IconButton label="Paste as the {role.toLowerCase()} text" size="sm" onclick={() => paste(side)}><ClipboardTextIcon weight="bold" /></IconButton>
-    {#if side.path && !side.read_only}
-      <IconButton label="Save {side.name}" size="sm" disabled={!side.dirty} onclick={() => save_side(side)}><FloppyDiskIcon weight="bold" /></IconButton>
-    {/if}
+    <DownloadButton
+      icon_only
+      size="sm"
+      variant="quiet"
+      label="Download the {role.toLowerCase()} text"
+      disabled={side.empty}
+      results={() => result(side, role)}
+      onsave={side.path && !side.read_only ? async () => void (await save_side(side)) : undefined}
+    />
   </div>
 {/snippet}
 
@@ -404,7 +413,7 @@
       <div class="absolute inset-0 bg-background">
         <EmptyState icon={GitDiffIcon} title="Compare two texts" description="Open two files, or paste the original and the changed text.">
           {#snippet actions()}
-            <Button variant="primary" onclick={open_both}><FolderOpenIcon weight="bold" /> Open files…</Button>
+            <OpenButton variant="primary" multiple accept={DIFF_ACCEPT} onopen={open_both} />
             <Button onclick={start_typing}><ClipboardTextIcon weight="bold" /> Paste text</Button>
           {/snippet}
         </EmptyState>

@@ -4,7 +4,7 @@ Id `doodlehop` · Source: `src/lib/apps/user/doodlehop/` · [ADR-061](../adrs/06
 
 ## What it does
 
-Quick, Draw! on the device: a round deals six words, you get 20 seconds to draw each, and Chrome's built-in model (Gemini Nano, through AiService) guesses while you draw. A right guess moves you on. The round ends with a grid of your drawings, each with the model's last guess and a Save as PNG.
+Quick, Draw! on the device: a round deals six words, you get 20 seconds to draw each, and Chrome's built-in model (Gemini Nano, through AiService) guesses while you draw. A right guess moves you on. The round ends with a grid of your drawings, each with the model's last guess and a Download as PNG.
 
 Flow: Start → word card ("Draw anchor", Go) → draw (Undo, Clear, Skip) → recognised, time up or skipped → next card → after six, "Round over" over the recap grid.
 
@@ -69,12 +69,12 @@ ai.extract(
 ### Clock and scoring
 
 - The 20 s clock is a `Stopwatch` (`$kit/games`): it only runs while the window is visible.
-- Time up with a question out: the word waits ("Time's up. Waiting for the last guess…") and the answer still counts, at the time its snapshot was taken (`time_up`, `doodle-game.svelte:140`). A stroke still in its 700 ms idle when time runs out is not sent.
+- Time up with a question out: the word waits ("Time's up. Waiting for the last guess…") and the answer still counts, at the time its snapshot was taken (`time_up`, `doodle-game.svelte:142`). A stroke still in its 700 ms idle when time runs out is not sent.
 - Score = words recognised; ties go to the smaller sum of recognition times (time on the clock when the winning snapshot was sent), `score_of` and `is_better` in `game.ts`.
 
 ### Recap and saving
 
-Each word keeps its strokes and the last guesses. The recap draws them with the same pad (read-only). Save renders the strokes again at 1024 px (`SAVE_SIZE`), black on white, and goes through the window's save picker as `{word}.png`, starting in `~/Pictures` when that folder exists, else `~/` (`save`, `doodle-game.svelte:203`).
+Each word keeps its strokes and the last guesses. The recap draws them with the same pad (read-only). `DownloadButton` renders the strokes again at 1024 px (`SAVE_SIZE`), black on white: a click sends `{word}.png` to the browser's downloads (`picture`), the arrow goes through the window's save picker as `{word}.png`, starting in `~/Pictures` when that folder exists, else `~/` (`save`, `doodle-game.svelte:216`).
 
 ## Data
 
@@ -84,7 +84,7 @@ Each word keeps its strokes and the last guesses. The recap draws them with the 
 | Drawings recognised in all | `recognised` in the same file, for the `recognised-50` achievement |
 | Achievements | `/var/lib/apps/doodlehop/achievements.json`, written by the OS ([achievements](../system/services/achievements.md)) |
 | Play time | `/var/lib/games/plays.json` through `track_play` |
-| Saved drawings | Wherever the user picks, PNG |
+| Saved drawings | The browser's downloads, or wherever the user picks in WebOS, PNG |
 
 No props, no shell commands, no daily. Drawings aren't kept after the window closes unless saved.
 

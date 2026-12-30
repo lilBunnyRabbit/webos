@@ -5,6 +5,48 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.29.0",
+    date: "2026-12-30",
+    title: "More apps straight to your device",
+    changes: [
+      {
+        kind: NEW,
+        apps: ["csv-viewer", "html-preview", "media-preview", "pdf-viewer", "hex-viewer", "music-visualizer"],
+        text: "The viewers open files straight from your device and download them in one click; the arrow beside Open has your WebOS files.",
+      },
+      {
+        kind: NEW,
+        apps: ["archive"],
+        text: "Archive downloads what you need: tick files in a zip and get just those, or make a zip and download it at once.",
+      },
+      {
+        kind: NEW,
+        apps: ["recorder", "glimpse", "doodlehop", "soundboard"],
+        text: "Recordings, Glimpse photos, Doodlehop drawings and Soundboard sounds download straight to your device, a whole Glimpse batch as one zip.",
+      },
+      {
+        kind: NEW,
+        apps: ["diff"],
+        text: "Diff opens files from your device ready to edit, and downloads either side.",
+      },
+      {
+        kind: NEW,
+        apps: ["p2p-transfer", "cards", "web-app"],
+        text: "P2P Transfer puts received files on the device itself with Download all, and Cards and Web App download their files too.",
+      },
+      {
+        kind: IMPROVED,
+        apps: ["settings", "dev-tools", "link-preview", "speed-reader", "ask", "jigsaw", "shopping-list"],
+        text: "Wallpapers, fonts, themes, puzzles, photos of lists and files to read or check come straight from your device, with WebOS files one tap away.",
+      },
+      {
+        kind: FIXED,
+        apps: ["soundboard"],
+        text: "A Soundboard pad keeps a picture you chose from your device after a reload.",
+      },
+    ],
+  },
+  {
     version: "4.28.0",
     date: "2026-12-30",
     title: "Your documents, on your device",

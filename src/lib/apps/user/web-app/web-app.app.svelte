@@ -1,12 +1,12 @@
 <script lang="ts">
   import kernel, { type DialogsService, type FilesService } from "$lib/core/api";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, CopyButton, EmptyState, IconButton, Spinner, Toolbar, button } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message } from "$lib/core/utils";
   import {
     ArrowClockwise as ArrowClockwiseIcon,
     ArrowSquareOut as ArrowSquareOutIcon,
-    FolderOpen as FolderOpenIcon,
     Globe as GlobeIcon,
     Plus as PlusIcon,
     WarningCircle as WarningCircleIcon,
@@ -17,7 +17,7 @@
   import AddDialog from "./add-dialog.svelte";
   import Favicon from "./favicon.svelte";
   import { read_web_app, write_web_app } from "./store";
-  import { ALLOW, EXTENSION, NOT_LOADING_AFTER_MS, SANDBOX, favicon_url, is_own_origin, parse_web_app } from "./web-app";
+  import { ALLOW, EXTENSION, NOT_LOADING_AFTER_MS, SANDBOX, favicon_url, file_name_for, is_own_origin, parse_web_app, serialize_web_app } from "./web-app";
   import { report_error } from "$kit/utils/report-error";
 
   const { path: initial_path }: { path?: string } = $props();
@@ -43,11 +43,6 @@
   function reload() {
     revision++;
     frame = "loading";
-  }
-
-  async function pick() {
-    const chosen = await win.pick_file({ accept: [EXTENSION], title: "Open a web app" });
-    if (chosen) show(chosen);
   }
 
   async function add() {
@@ -82,7 +77,7 @@
 
 {#if !loading}
   <EmptyState icon={GlobeIcon} title="No web app open" description="Add a website to keep it on the desktop, or open a .webapp file.">
-    {#snippet actions()}<Button variant="primary" onclick={add}><PlusIcon weight="bold" /> Add web app…</Button><Button onclick={pick}><FolderOpenIcon weight="bold" /> Open…</Button>{/snippet}
+    {#snippet actions()}<Button variant="primary" onclick={add}><PlusIcon weight="bold" /> Add web app…</Button><OpenButton label="Open a web app" accept={[EXTENSION]} onopen={([path]) => show(path)} />{/snippet}
   </EmptyState>
 {:else}
   {#await loading}
@@ -108,6 +103,12 @@
           <a href={app.url} target="_blank" rel="noopener noreferrer" aria-label="Open in a browser tab" title="Open in a browser tab" class={button({ variant: "quiet", size: "sm", icon: true })}>
             <ArrowSquareOutIcon weight="bold" />
           </a>
+          <DownloadButton
+            icon_only
+            variant="quiet"
+            size="sm"
+            results={() => ({ name: file_name_for(app.name), blob: new Blob([serialize_web_app(app)], { type: "application/json" }) })}
+          />
         </Toolbar>
 
         <div class="relative min-h-0">

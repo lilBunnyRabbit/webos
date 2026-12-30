@@ -1,5 +1,6 @@
 <script lang="ts">
-  import kernel, { Platform, type DesktopItem, type DesktopService, type DialogsService, type MenuItem, type NotificationsService } from "$lib/core/api";
+  import kernel, { Platform, type DesktopItem, type DesktopService, type DialogsService, type FilesService, type MenuItem, type NotificationsService } from "$lib/core/api";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, Grabber, IconButton, Spinner, Toolbar } from "$lib/core/components/ui";
   import { swipe_dismiss } from "$lib/core/utils/swipe-dismiss";
   import { get_app_context } from "$lib/core/contexts/app";
@@ -487,6 +488,16 @@
     if (image) choose_part(image);
   }
 
+  async function photo_at(path: string) {
+    try {
+      const image = await kernel.service<FilesService>("files").get_file(path);
+      if (!image) throw new Error(`File not found: ${path}`);
+      choose_part(image);
+    } catch (reason) {
+      report_error(app_id, "Couldn't read the photo", reason);
+    }
+  }
+
   /** Doc Scan hands back the page already straight, so it skips the frame. `null` (Cancel, or Doc Scan failing) leaves the list as it was. */
   // The sheet can take seconds to load the first time; a second tap would stack a second sheet.
   let scanning = false;
@@ -689,7 +700,7 @@
         description="Type below, tap one you bought before, or read a list from a photo or a scan."
       >
         {#snippet actions()}
-          <Button onclick={() => void photo()}><CameraIcon weight="bold" /> Read a photo…</Button>
+          <OpenButton label="Read a photo" icon={CameraIcon} accept={["image/*"]} onopen={([path]) => photo_at(path)} />
           <Button onclick={() => void scan()}><ArticleIcon weight="bold" /> Scan a list…</Button>
         {/snippet}
       </EmptyState>

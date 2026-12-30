@@ -1,14 +1,15 @@
 ## Open
 
-- Double-click a `.zip` in Files, or use the folder button to pick one.
+- **Open a zip…** picks one from your device; the arrow beside it has your WebOS files. Double-clicking a `.zip` in Files works too.
 - Click or tap a file to preview it. Folders open and close the same way.
-- **Extract all…** asks for a folder and unpacks everything there. Tick files or folders first to extract only those.
+- Tick files or folders and press **Download**: one file comes as it is, several as one zip. The arrow saves them to WebOS files instead. A file's preview has its own download button.
+- **Extract all…** asks for a WebOS folder and unpacks everything there.
 
 ## Create
 
-- Add files and folders from WebOS, or from your device, with the buttons in the toolbar.
+- **Add files…** picks from your device; the arrow has files and folders from WebOS.
 - **Deflate** makes the zip smaller; **Store** only bundles the files together.
-- **Save…** asks where to put the zip.
+- **Download** puts the zip on your device; its arrow saves it to WebOS files.
 
 ## How it works
 

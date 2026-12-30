@@ -1,13 +1,13 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Input, Separator, Slider, Spinner, Switch, Textarea, Toolbar } from "$lib/core/components/ui";
   import {
     BookOpenText as BookOpenTextIcon,
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
     ClipboardText as ClipboardTextIcon,
-    FolderOpen as FolderOpenIcon,
     Minus as MinusIcon,
     Pause as PauseIcon,
     Play as PlayIcon,
@@ -42,6 +42,7 @@
   } from "./timeline";
   import { tokenize, type ReaderToken } from "./tokens";
   import { EMPTY_TALLY, FAST_WORDS, read_through, reported, tally, type Tally } from "./reading";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { parent_path } from "$lib/core/api/services/files/path";
   import { error_message } from "$lib/core/utils";
 
@@ -130,7 +131,8 @@
   }
 
   function save_position() {
-    if (!source?.path) return;
+    // A device file's copy gets a new /tmp path every time, so a position for it would never be found again.
+    if (!source?.path || is_temporary_path(source.path)) return;
     data.value.positions = remember_position(data.value.positions, source.path, index);
   }
 
@@ -229,11 +231,8 @@
     if (initial && data.ready) untrack(() => open_path(initial));
   });
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: manifest.tools, start_path, title: "Open in Speed Reader" });
-    if (chosen) open_path(chosen);
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   function read_draft() {
     if (!draft.trim()) return;
@@ -281,13 +280,13 @@
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the file" description={error}>
       {#snippet actions()}
         <Button onclick={edit_text}><ClipboardTextIcon weight="bold" /> Paste text</Button>
-        <Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+        <OpenButton variant="primary" accept={manifest.tools} {start_path} onopen={open} />
       {/snippet}
     </EmptyState>
   {:else if !source}
     <div class="grid h-full grid-rows-[auto_1fr]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton icon_only size="sm" accept={manifest.tools} {start_path} onopen={open} />
         <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">Paste text</span>
         <Button variant="primary" size="sm" disabled={!draft.trim()} onclick={read_draft}><PlayIcon weight="fill" /> Read</Button>
       </Toolbar>
@@ -310,15 +309,15 @@
     <EmptyState icon={BookOpenTextIcon} title="Nothing to read" description="{source.name} has no words in it.">
       {#snippet actions()}
         <Button onclick={edit_text}><ClipboardTextIcon weight="bold" /> Paste text</Button>
-        <Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+        <OpenButton variant="primary" accept={manifest.tools} {start_path} onopen={open} />
       {/snippet}
     </EmptyState>
   {:else}
     <div class="grid h-full grid-rows-[auto_auto_1fr_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton icon_only size="sm" accept={manifest.tools} {start_path} onopen={open} />
         <IconButton label={source.path ? "Paste text" : "Edit text"} size="sm" onclick={edit_text}><ClipboardTextIcon weight="bold" /></IconButton>
-        <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium" title={source.path ?? undefined}>{source.name}</span>
+        <span class="order-first min-w-0 basis-full truncate px-1 text-ui font-medium @md:order-none @md:flex-1 @md:basis-0" title={source.path ?? undefined}>{source.name}</span>
 
         <div class="flex items-center gap-1">
           <IconButton label="Slower (↓)" size="sm" disabled={data.value.settings.wpm <= MIN_WPM} onclick={() => set_wpm(data.value.settings.wpm - WPM_STEP)}>

@@ -4,19 +4,19 @@
   import {
     ArrowClockwise as ArrowClockwiseIcon,
     CornersOut as CornersOutIcon,
-    HardDrives as HardDrivesIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
     MusicNote as MusicNoteIcon,
     Warning as WarningIcon,
     FileImage as FileImageIcon,
-    FolderOpen as FolderOpenIcon,
     Image as ImageIcon,
   } from "phosphor-svelte";
-  import { Button, EmptyState, IconButton, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
-  import { save_to_disk, set_wallpaper } from "$lib/core/components/files/file-actions";
+  import { set_wallpaper } from "$lib/core/components/files/file-actions";
+  import { parent_path } from "$lib/core/api/services/files/path";
   import { flushSync, untrack } from "svelte";
   import manifest from "./index";
   import { distance, fit_scale, midpoint, rotated_size, type Point, type Size } from "./zoom";
@@ -35,10 +35,7 @@
   const path = $derived(typeof source === "string" ? source : null);
   const { window: win } = get_app_context();
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: manifest.associations, title: "Open in Media Preview" });
-    if (chosen) source = chosen;
-  }
+  const open = (paths: string[]) => (source = paths[0]);
 
   const files = $derived(kernel.service<FilesService>("files"));
 
@@ -208,8 +205,8 @@
 
 <div class="contents" {@attach paste_files({ win, accept: manifest.associations, onfiles: ([file]) => (source = file) })}>
   {#if !source}
-    <EmptyState icon={FileImageIcon} title="Nothing to preview" description="Pick or paste an image, video or audio file, or open one from File Explorer.">
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+    <EmptyState icon={FileImageIcon} title="Nothing to preview" description="Pick an image, video or audio file from your device or WebOS files, or paste one.">
+      {#snippet actions()}<OpenButton variant="primary" accept={manifest.associations} onopen={open} />{/snippet}
     </EmptyState>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't read the file" description={error} />
@@ -220,9 +217,9 @@
   {:else}
     <div class="grid h-full grid-rows-[auto_1fr_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
-        <!-- Below @lg the controls don't leave the name room, so it takes the first row of the wrapping toolbar. -->
-        <span class="order-first min-w-0 basis-full truncate px-1 text-ui font-medium @lg:order-none @lg:flex-1 @lg:basis-auto">{file.name}</span>
+        <OpenButton icon_only size="sm" accept={manifest.associations} start_path={path ? parent_path(path) : undefined} onopen={open} />
+        <!-- Below @lg the controls don't leave the name room, so it and Download take the first row of the wrapping toolbar. -->
+        <span class="order-first min-w-0 flex-1 basis-[calc(100%-4rem)] truncate px-1 text-ui font-medium @lg:order-none @lg:basis-0">{file.name}</span>
 
         {#if kind === "image"}
           <IconButton label="Zoom out" size="sm" disabled={scale <= min_zoom} onclick={() => zoom_by(-ZOOM_STEP)}>
@@ -247,11 +244,13 @@
             <ImageIcon weight="bold" />
           </IconButton>
         {/if}
-        {#if path}
-          <IconButton label="Save to disk…" size="sm" class={cn((kind !== "image" || is_jxl(file)) && "ml-auto @lg:ml-0")} onclick={() => path && save_to_disk(path)}>
-            <HardDrivesIcon weight="bold" />
-          </IconButton>
-        {/if}
+        <DownloadButton
+          icon_only
+          variant="primary"
+          size="sm"
+          class="order-first @lg:order-none"
+          results={() => (file ? { name: file.name, blob: file } : null)}
+        />
       </Toolbar>
 
       <div class="stage min-h-0 overflow-auto" bind:this={stage} bind:clientWidth={stage_width} bind:clientHeight={stage_height}>

@@ -12,6 +12,7 @@
   import { BoardOverlay, Button, IconButton, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { format_time, Stopwatch, track_play } from "$kit/games";
   import { can_undo, create_history, current, push, undo, type History } from "$kit/utils/history";
   import { ImageFormat, save_image } from "$kit/utils/image";
@@ -207,6 +208,11 @@
     queue?.replaced();
   }
 
+  async function picture(result: WordResult): Promise<DownloadFile | null> {
+    const blob = await snapshot_png(result.strokes, SAVE_SIZE);
+    return blob && { name: `${result.word}.png`, blob };
+  }
+
   async function save(result: WordResult) {
     const canvas = render_snapshot(result.strokes, SAVE_SIZE);
     if (!canvas) return;
@@ -257,7 +263,7 @@
   {#if status === Status.OVER}
     <div class="relative min-h-0">
       <div class="h-full overflow-auto p-3" inert={!recap_open}>
-        <Recap {results} onsave={save} />
+        <Recap {results} {picture} onsave={save} />
       </div>
       {#if !recap_open}
         <BoardOverlay title="Round over" detail={summary}>

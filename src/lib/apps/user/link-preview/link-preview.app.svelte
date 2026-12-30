@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
   import { base_name } from "$lib/core/api/services/files/path";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Input, Segmented, Spinner, StatusBar, Textarea, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message, format_bytes } from "$lib/core/utils";
@@ -8,7 +9,6 @@
     ArrowClockwise as ArrowClockwiseIcon,
     Code as CodeIcon,
     FileHtml as FileHtmlIcon,
-    FolderOpen as FolderOpenIcon,
     Globe as GlobeIcon,
     ShareNetwork as ShareNetworkIcon,
   } from "phosphor-svelte";
@@ -156,10 +156,7 @@
     await read(await files.get_file(target).catch(() => null), target);
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: manifest.tools, title: "Open in Link Preview" });
-    if (chosen) await open_path(chosen);
-  }
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   function switch_source(next: Source) {
     source.value = next;
@@ -177,7 +174,7 @@
 </script>
 
 {#snippet file_actions()}
-  <Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+  <OpenButton variant="primary" accept={manifest.tools} onopen={open} />
 {/snippet}
 
 <div class="grid h-full grid-rows-[auto_1fr_auto]">
@@ -194,7 +191,7 @@
     />
     <div class="flex-1"></div>
     {#if source.value === Source.FILE}
-      <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+      <OpenButton icon_only size="sm" accept={manifest.tools} onopen={open} />
     {:else if source.value === Source.URL && loaded}
       <IconButton label="Fetch again" size="sm" disabled={controller !== null} onclick={fetch_url}><ArrowClockwiseIcon weight="bold" /></IconButton>
     {/if}

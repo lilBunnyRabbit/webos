@@ -29,6 +29,7 @@ A file picked with "This device…" lives in `/tmp/device`, and tools that save 
 
 ## Action items
 - [x] `OpenButton`, `DownloadButton`, download helper, shell commands, Image Tools as the first app
+- [x] The system viewers, Settings, Archive, Hex Viewer, Dev Tools, Diff, Link Preview, Speed Reader, Ask, Music Visualizer, Recorder, Soundboard, Jigsaw, Doodlehop, Cards, Web App, Glimpse, Shopping List, P2P Transfer
 - [ ] The other tools and viewers
 - [x] Document apps: Download and From device
 

@@ -1,4 +1,5 @@
-- Open a song with **Open audio…**, drop or paste one, or open an audio file from your files. It plays right away.
+- **Open a song…** picks one from your device; the arrow beside it has your WebOS files. You can also drop or paste one. It plays right away.
+- The download button puts a copy of the song on your device.
 - **Use microphone** draws what the microphone hears instead, and pauses the song.
 - Space plays and pauses. Double-click the picture, or press the full screen button, to fill the screen.
 - **Smoothing** sets how slowly the picture reacts. **Sensitivity** sets how much quiet sound moves it. Both, the volume and the style are remembered.

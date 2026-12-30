@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { NotificationType, ShortcutCategory, type DialogsService, type FilesService, type NotificationsService, type ShortcutsService } from "$lib/core/api";
-  import { Button, EmptyState, IconButton, Segmented, Select, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Segmented, Select, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { has_drag_paths, read_drag_paths } from "$lib/core/components/files/drag";
   import { get_app_context } from "$lib/core/contexts/app";
   import { has_files } from "$kit/utils/image";
@@ -11,7 +12,7 @@
     ArrowLeft as ArrowLeftIcon,
     ArrowRight as ArrowRightIcon,
     DotsThree as DotsThreeIcon,
-    FolderOpen as FolderOpenIcon,
+    DownloadSimple as DownloadSimpleIcon,
     PencilSimple as PencilIcon,
     Play as PlayIcon,
     Plus as PlusIcon,
@@ -49,11 +50,15 @@
     type Pad,
   } from "./board";
   import ClipDialog from "./clip-dialog.svelte";
-  import PadDialog, { type PadEdit } from "./pad-dialog.svelte";
+  import PadDialog, { type ImageSource, type PadEdit } from "./pad-dialog.svelte";
   import PadTile from "./pad-tile.svelte";
   import { acquire_player } from "./player.svelte";
-  import { delete_sound, import_sound } from "./store";
+  import { delete_sound, import_sound, read_sound } from "./store";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { error_message, format_bytes } from "$lib/core/utils";
+  import { pick_device_files } from "$lib/core/utils/device-file";
+  import { download_blob } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { probe_tracks, type MediaTracks } from "$kit/utils/video/capture";
   import { VIDEO_ACCEPT } from "$lib/apps/user/video-tools/kinds";
 
@@ -173,9 +178,32 @@
     await add_files(found.filter((file): file is File => file !== null));
   }
 
-  async function add_from_files() {
-    const chosen = await win.pick_file({ accept: ACCEPT, title: "Add sounds", multiple: true });
-    if (chosen.length) await add_paths(chosen);
+  /** A pad points at its picture's path, so one from the device is copied to Pictures: /tmp is emptied at every boot. */
+  async function choose_image(from: ImageSource): Promise<string | null> {
+    try {
+      let picked: File | null = null;
+      if (from === "device") [picked = null] = await pick_device_files({ accept: ["image/*"] });
+      else {
+        const path = await win.pick_file({ accept: ["image/*"], title: "Pad image" });
+        if (!path || !is_temporary_path(path)) return path;
+        picked = await files.get_file(path);
+      }
+      if (!picked) return null;
+      return (await files.import_entries(await results_folder(null, "Pictures"), [picked]))[0];
+    } catch (reason) {
+      report("Couldn't use the picture", reason);
+      return null;
+    }
+  }
+
+  async function download(pad: Pad) {
+    try {
+      const file = await read_sound(files, pad.sound);
+      if (!file) throw new Error("The sound file is missing.");
+      download_blob(file, pad.sound);
+    } catch (reason) {
+      report(`Couldn't download “${pad.label}”`, reason);
+    }
   }
 
   // "Open with Soundboard" adds the file once; a restored window keeps the flag and doesn't add it again.
@@ -198,7 +226,7 @@
         pad: $state.snapshot(pad),
         keys: free_keys(board.pads, pad.id),
         preview: (draft: Pad) => void play({ ...draft, id: `preview-${draft.id}` }),
-        pick_image: () => win.pick_file({ accept: ["image/*"], title: "Pad image" }),
+        choose_image,
       },
       { window: window_id }
     );
@@ -247,6 +275,7 @@
         { id: "play", label: "Play", icon: PlayIcon, shortcut: pad.key?.toUpperCase() },
         { id: "edit", label: "Edit…", icon: PencilIcon },
         { id: "loop", label: pad.loop ? "Stop looping" : "Loop", icon: RepeatIcon },
+        { id: "download", label: "Download", icon: DownloadSimpleIcon },
         { separator: true },
         { id: "earlier", label: "Move earlier", icon: ArrowLeftIcon, disabled: index <= 0 },
         { id: "later", label: "Move later", icon: ArrowRightIcon, disabled: index >= board.pads.length - 1 },
@@ -258,6 +287,7 @@
     if (choice === "play") void play(pad);
     else if (choice === "edit") void edit(pad);
     else if (choice === "loop") toggle_loop(pad);
+    else if (choice === "download") void download(pad);
     else if (choice === "earlier") move(pad, -1);
     else if (choice === "later") move(pad, 1);
     else if (choice === "delete") void remove(pad);
@@ -396,7 +426,8 @@
     <Select size="sm" aria-label="Board" options={board_options} bind:value={active_id.value} class="w-36 overflow-hidden whitespace-nowrap @md:w-44" />
     <IconButton label="Board options" size="sm" onclick={board_menu}><DotsThreeIcon weight="bold" /></IconButton>
     <span class="flex-1"></span>
-    <Button size="sm" variant="primary" aria-label="Add sounds…" title="Add sounds…" onclick={add_from_files}><PlusIcon weight="bold" /><span class="hidden @md:inline">Add sounds…</span></Button>
+    <OpenButton size="sm" variant="primary" class="hidden @md:inline-flex" label="Add sounds" icon={PlusIcon} multiple accept={ACCEPT} onopen={add_paths} />
+    <OpenButton icon_only size="sm" variant="primary" class="@md:hidden" label="Add sounds" icon={PlusIcon} multiple accept={ACCEPT} onopen={add_paths} />
     <Separator vertical class="hidden @md:block" />
     <IconButton label="Stop all (Esc)" size="sm" disabled={playing_count === 0} onclick={() => player.stop_all()}><StopIcon weight="fill" /></IconButton>
     <Segmented size="sm" label="Pressing a playing pad again" options={MODE_OPTIONS} bind:value={settings.value.mode} />
@@ -416,10 +447,10 @@
       <EmptyState
         icon={SquaresFourIcon}
         title="No sounds on this board"
-        description="Add sounds or videos from your files or your device, drop them here or paste them. From a video you pick the part to keep. Each sound is copied into the board, so moving the original won't break it."
+        description="Add sounds or videos from your device or WebOS files, drop them here or paste them. From a video you pick the part to keep. Each sound is copied into the board, so moving the original won't break it."
       >
         {#snippet actions()}
-          <Button variant="primary" onclick={add_from_files}><FolderOpenIcon weight="bold" /> Add sounds…</Button>
+          <OpenButton variant="primary" label="Add sounds" multiple accept={ACCEPT} onopen={add_paths} />
         {/snippet}
       </EmptyState>
     {:else}

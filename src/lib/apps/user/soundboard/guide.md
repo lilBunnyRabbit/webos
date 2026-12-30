@@ -1,6 +1,6 @@
 ## Adding sounds
 
-- **Add sounds…** picks audio or video files. You can also drop files on the window or paste them with Ctrl+V.
+- **Add sounds…** picks audio or video files from your device; the arrow beside it has your WebOS files. You can also drop files on the window or paste them with Ctrl+V.
 - Each sound is copied into the board, so moving or deleting the original doesn't break the pad.
 - A video opens a trim sheet: drag the handles to pick the part to keep, and the picture follows. Only that part's sound is kept.
 
@@ -13,7 +13,9 @@
 
 ## Editing a pad
 
-Right-click a pad, long-press it on a phone, or use its ⋯ button. **Edit…** sets the label, colour, picture, volume, key and loop. **Edit audio** in there trims the start and end, cuts out a selection with **Delete**, or keeps only the selection with **Keep**.
+Right-click a pad, long-press it on a phone, or use its ⋯ button. **Download** puts its sound on your device. **Edit…** sets the label, colour, picture, volume, key and loop. **Edit audio** in there trims the start and end, cuts out a selection with **Delete**, or keeps only the selection with **Keep**.
+
+A picture you choose from your device is copied to Pictures, so the pad keeps it.
 
 Drag pads to reorder them, or use **Move earlier** and **Move later** in the menu.
 

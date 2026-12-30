@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, IconButton, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import type { BarcodeDetector } from "$kit/utils/qr";
@@ -9,7 +10,7 @@
     detector: () => Promise<BarcodeDetector>;
     /** `true` when the text was a Cards list and scanning can stop. */
     oncode: (text: string) => Promise<boolean>;
-    onphoto: () => void;
+    onphoto: (path: string) => void;
     onclose: () => void;
     onerror: (title: string, reason: unknown) => void;
     /** Codes of a multi-part list so far, while one is coming in. */
@@ -69,6 +70,6 @@
     {:else}
       <Button size="lg" variant="primary" disabled={camera.starting} onclick={() => camera.start()}><CameraIcon weight="bold" />Scan with camera</Button>
     {/if}
-    <Button size="lg" onclick={onphoto}><ImageSquareIcon weight="bold" />Scan a photo</Button>
+    <OpenButton size="lg" label="Scan a photo" icon={ImageSquareIcon} accept={["image/*"]} onopen={([path]) => onphoto(path)} />
   </div>
 </section>
