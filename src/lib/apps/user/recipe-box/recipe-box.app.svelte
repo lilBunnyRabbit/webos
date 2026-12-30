@@ -3,19 +3,18 @@
   import ConfirmDialog from "$lib/core/components/dialogs/confirm-dialog.svelte";
   import PromptDialog from "$lib/core/components/dialogs/prompt-dialog.svelte";
   import { CodeView } from "$kit/components/code";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name, parent_path, tilde_path } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Select, Spinner, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message } from "$lib/core/utils";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import type { Position } from "$lib/core/utils/type";
   import {
     ArrowLeft as ArrowLeftIcon,
     ClipboardText as ClipboardTextIcon,
-    Devices as DevicesIcon,
     DotsThree as DotsThreeIcon,
     FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     FolderSimple as FolderSimpleIcon,
     PencilSimple as PencilSimpleIcon,
     Plus as PlusIcon,
@@ -170,12 +169,6 @@
     view = View.LIBRARY;
   }
 
-  async function open() {
-    if (!(await discard_ok())) return;
-    const chosen = await win.pick_file({ accept: COOK_FILES, start_path: path ? parent_path(path) : prefs.value.folder, title: "Open in Recipe Box" });
-    if (chosen) await load(chosen);
-  }
-
   async function folder_handle() {
     await ensure_folder(prefs.value.folder);
     const directory = await files.get_directory(prefs.value.folder);
@@ -220,16 +213,21 @@
     refresh_tags();
   }
 
-  async function import_device() {
+  /** One WebOS recipe opens where it is. Device files, whose copies in /tmp go at the next boot, and several at once are copied into the recipes folder. */
+  async function open_picked(picked: string[]) {
     if (!(await discard_ok())) return;
-    const picked = await pick_device_files({ accept: COOK_FILES, multiple: true });
-    if (picked.length === 0) return;
+    if (picked.length === 1 && !is_temporary_path(picked[0])) return load(picked[0]);
     try {
       const directory = await folder_handle();
-      const created: string[] = [];
-      for (const file of picked) created.push((await files.create_file(directory, file.name, { content: await file.text() })).name);
-      if (created.length === 1) await load(`${prefs.value.folder}/${created[0]}`);
-      else notifications.notify(APP_ID, { title: `Imported ${created.length} recipes`, message: tilde_path(prefs.value.folder) });
+      const added: string[] = [];
+      for (const source of picked.filter((source) => parent_path(source) !== prefs.value.folder)) {
+        const file = await files.get_file(source);
+        if (!file) throw new Error(`File not found: ${source}`);
+        added.push((await files.create_file(directory, file.name, { content: await file.text() })).name);
+      }
+      if (added.length === 0) await load(picked[0]);
+      else if (picked.length === 1) await load(`${prefs.value.folder}/${added[0]}`);
+      else notifications.notify(APP_ID, { title: `Imported ${added.length} ${added.length === 1 ? "recipe" : "recipes"}`, message: tilde_path(prefs.value.folder) });
     } catch (reason) {
       report_error(APP_ID, "Couldn't import the recipes", reason);
     }
@@ -411,8 +409,7 @@
         <span class="min-w-0 flex-1 truncate text-ui font-medium" title={prefs.value.folder}>
           Recipes <span class="font-mono text-2xs font-normal text-foreground/65">{tilde_path(prefs.value.folder)}</span>
         </span>
-        <IconButton size="sm" label="Open…" onclick={open}><FolderOpenIcon /></IconButton>
-        <IconButton size="sm" label="Import from device…" onclick={import_device}><DevicesIcon /></IconButton>
+        <OpenButton icon_only size="sm" label="Open recipes" accept={COOK_FILES} multiple start_path={prefs.value.folder} onopen={open_picked} />
         <IconButton size="sm" label="Change recipes folder…" onclick={change_folder}><FolderSimpleIcon /></IconButton>
         <Button size="sm" onclick={paste_recipe} title="Paste a recipe"><ClipboardTextIcon /><span class="@2xl:hidden">Paste</span><span class="hidden @2xl:inline">Paste a recipe</span></Button>
         <Button size="sm" variant="primary" onclick={new_recipe}><PlusIcon />New</Button>
@@ -424,6 +421,7 @@
         {#if view === View.EDIT || dirty}
           <Button size="sm" variant="primary" disabled={!dirty} onclick={save}><FloppyDiskIcon />Save</Button>
         {/if}
+        <DownloadButton icon_only size="sm" variant="quiet" disabled={!text} results={() => ({ name: path ? name : cook_file_name(recipe_title(recipe, "")), blob: new Blob([text]) })} />
         {#if path}
           <IconButton size="sm" label="Recipe actions" onclick={more}><DotsThreeIcon weight="bold" /></IconButton>
         {/if}
@@ -437,7 +435,7 @@
     {:else if load_error}
       <EmptyState icon={WarningCircleIcon} tone="error" title="Couldn't open the recipe" description={load_error}>
         {#snippet actions()}
-          <Button size="sm" onclick={open}>Open a recipe…</Button>
+          <OpenButton size="sm" label="Open recipes" accept={COOK_FILES} multiple start_path={prefs.value.folder} onopen={open_picked} />
           <Button size="sm" variant="quiet" onclick={to_library}>All recipes</Button>
         {/snippet}
       </EmptyState>

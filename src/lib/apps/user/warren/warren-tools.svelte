@@ -1,8 +1,10 @@
 <script lang="ts">
   import kernel, { AiAvailability, BUILTIN_FONTS, FONT_DIRECTORY, type AiService, type FilesService, type FontChoice, type SettingsService } from "$lib/core/api";
   import { PATHS } from "$lib/core/api/services/files/hierarchy";
+  import { DownloadButton } from "$lib/core/components/device";
   import { Button, IconButton, Input, Segmented, Select, Spinner, Switch } from "$lib/core/components/ui";
   import { error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     ArrowsClockwise as ArrowsClockwiseIcon,
     CaretRight as CaretRightIcon,
@@ -11,8 +13,6 @@
     Trash as TrashIcon,
     ListChecks as ListChecksIcon,
     Minus as MinusIcon,
-    FileDoc as FileDocIcon,
-    FileMd as FileMdIcon,
     FilePdf as FilePdfIcon,
     Link as LinkIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
@@ -64,7 +64,9 @@
     repeats: Repeat[];
     open: Record<string, boolean>;
     ontoggle: (group: string, open: boolean) => void;
-    onexport: (format: "docx" | "md" | "pdf") => void;
+    export_file: (format: "docx" | "md") => Promise<DownloadFile>;
+    onsave_export: (format: "docx" | "md") => Promise<void>;
+    onprint: () => void;
     onchanged: (count: number, word: string) => void;
     onlink: () => void;
     link_anchor: string;
@@ -87,7 +89,7 @@
 
   type Unit = "mm" | "in";
 
-  let { editor, text, counts, repeats, open, ontoggle, onexport, onchanged, onlink, link_anchor, onfind, selection, smart, onsmart, ongo, onpicture, onzone, units, onunits, spelling, comments, onword }: Props = $props();
+  let { editor, text, counts, repeats, open, ontoggle, export_file, onsave_export, onprint, onchanged, onlink, link_anchor, onfind, selection, smart, onsmart, ongo, onpicture, onzone, units, onunits, spelling, comments, onword }: Props = $props();
 
   const ai = $derived(kernel.service<AiService>("ai"));
   const settings = $derived(kernel.service<SettingsService>("settings"));
@@ -540,10 +542,10 @@
 {/snippet}
 
 {#snippet export_group()}
-  <div class="grid grid-cols-3 gap-1">
-    <Button size="sm" class="px-1" onclick={() => onexport("docx")}><FileDocIcon weight="bold" />Word</Button>
-    <Button size="sm" class="px-1" onclick={() => onexport("md")}><FileMdIcon weight="bold" />Markdown</Button>
-    <Button size="sm" class="px-1" onclick={() => onexport("pdf")}><FilePdfIcon weight="bold" />PDF</Button>
+  <div class="grid gap-1.5">
+    <DownloadButton size="sm" label="Download for Word" results={() => export_file("docx")} onsave_as={() => onsave_export("docx")} />
+    <DownloadButton size="sm" label="Download as Markdown" results={() => export_file("md")} onsave_as={() => onsave_export("md")} />
+    <Button size="sm" onclick={onprint}><FilePdfIcon weight="bold" />Print or save as PDF</Button>
   </div>
 {/snippet}
 

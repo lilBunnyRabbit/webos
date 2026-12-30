@@ -3,7 +3,7 @@
 - Start typing on the blank page, or pick **File › New from template…** for a CV, cover letter, letter or report. Replace the placeholder text with yours.
 - On a phone the **File** menu is the document's name at the top left.
 - **Save** (Ctrl+S) writes a `.warren` file, in Documents unless you pick another folder.
-- A Word `.docx` or a Markdown file opens as a new copy. Saving asks where to put it.
+- **File › Open from this device…** opens a file from your device. A Word `.docx` or a Markdown file opens as a new copy. Saving asks where to put it.
 
 ## Tools
 
@@ -19,7 +19,8 @@
 
 ## Getting it out
 
-- **Export for Word…** saves a `.docx`. **Print or save as PDF…** (Ctrl+P) prints or makes a PDF. **Export as Markdown…** saves the text as Markdown.
+- **Download for Word** and **Download as Markdown** send a `.docx` or the text to your device. **Save export to WebOS files** keeps them here instead. **Print or save as PDF…** (Ctrl+P) prints or makes a PDF.
+- **Download document** sends the `.warren` file as it is, unsaved edits included.
 - **File › Version history…** keeps earlier versions of a saved document. Preview one, compare it with now, or restore it.
 
 ## Handy keys

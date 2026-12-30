@@ -1,17 +1,15 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, Section, Select, Spinner } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { cn } from "$lib/core/utils";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import { has_files, image_files, load_image, read_pixels } from "$kit/utils/image";
   import { report_error } from "$kit/utils/report-error";
   import {
     Camera as CameraIcon,
-    Devices as DevicesIcon,
     Eyedropper as EyedropperIcon,
-    FolderOpen as FolderOpenIcon,
     Stop as StopIcon,
     X as XIcon,
   } from "phosphor-svelte";
@@ -85,17 +83,10 @@
     }
   }
 
-  async function open_file() {
-    const path = await win.pick_file({ accept: ["image/*"], title: "Pick a colour from an image" });
-    if (!path) return;
+  async function open_picked([path]: string[]) {
     const file = await files.get_file(path).catch(() => null);
     if (file) await take(file);
     else report_error(app_id, "Couldn't open the image", new Error(`${path} is gone.`));
-  }
-
-  async function open_device() {
-    const [file] = await pick_device_files({ accept: ["image/*"] });
-    if (file) await take(file);
   }
 
   async function screen() {
@@ -196,8 +187,7 @@
         <p class="text-center text-2xs text-foreground/80">Drag over the picture to aim, let go to pick.</p>
       {/if}
       <div class="flex flex-wrap gap-2">
-        <Button size="sm" onclick={open_file}><FolderOpenIcon weight="bold" />Open image…</Button>
-        <Button size="sm" onclick={open_device}><DevicesIcon weight="bold" />From device…</Button>
+        <OpenButton size="sm" label="Open an image" accept={["image/*"]} onopen={open_picked} />
         {#if !camera.stream}
           <Button size="sm" onclick={start_camera}><CameraIcon weight="bold" />Camera</Button>
         {/if}

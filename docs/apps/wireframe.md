@@ -107,7 +107,7 @@ Requests go forced first, then longest line first, each preferring the side of i
 
 ### Export
 
-PNG and SVG of the current orbit from the File menu: `wire_svg` (`svg.ts`) fits the drawing into about 1000 px, crops to the points and labels plus 16 px, and writes plain SVG in the same back-to-front order as the view, faces as polygons. Labels follow the All lengths setting (off exports none, since nothing is selected or hovered in a file). Theme tokens and token line colours are read from CSS and turned into sRGB hex through a 1 px canvas (`theme_palette`, `export.ts`); hex line colours go out as they are; a face's fill is the same sRGB mix as on screen, done on the hex values. The PNG is that SVG drawn at 2×.
+PNG and SVG of the current orbit from the File menu, downloaded, or written through the save picker from Save picture to WebOS files: `wire_svg` (`svg.ts`) fits the drawing into about 1000 px, crops to the points and labels plus 16 px, and writes plain SVG in the same back-to-front order as the view, faces as polygons. Labels follow the All lengths setting (off exports none, since nothing is selected or hovered in a file). Theme tokens and token line colours are read from CSS and turned into sRGB hex through a 1 px canvas (`theme_palette`, `export.ts`); hex line colours go out as they are; a face's fill is the same sRGB mix as on screen, done on the hex values. The PNG is that SVG drawn at 2×.
 
 ## Data
 
@@ -119,7 +119,7 @@ PNG and SVG of the current orbit from the File menu: `wire_svg` (`svg.ts`) fits 
     faces: { id, points: string[], color }[] }       // point ids in loop order, at least 3
   ```
   Parsed with zod (`parse_wire`, `format.ts`): a version 1 file opens with `faces: []` and is saved as version 2; a `version` above 2 is refused ("made by a newer Wireframe"), so an older Wireframe never drops faces by saving over them. Point, line and face ids must be unique, every line's ends must exist and differ, every face corner must exist and appear once; a face that's bent (corners off one plane by more than 0.05 mm) or has a side no line runs along is left out rather than refusing the file, with a notice counting them (`read_wire`, `sound_face` in `plane.ts`); a colour is one of `primary`, `secondary`, `tertiary`, `accent`, `info`, `success`, `warning` or a 6-digit hex. Coordinates are written rounded to 0.01 mm. The view is not in the file: a file always opens in Cavalier, fitted.
-- Opened through the `.wire` association (`FILE_PROPS`, `path`). New, Open…, Save (Mod+S), Save as… (Mod+Shift+S) and the dirty close guard follow Tape Sketch.
+- Opened through the `.wire` association (`FILE_PROPS`, `path`). New, Open from this device…, Open from WebOS files… (Mod+O), Save (Mod+S), Save as… (Mod+Shift+S), Download wireframe (the drawing as it is, still unsaved) and the dirty close guard follow Tape Sketch.
 - App storage: `settings.json` (`{ labels }`, the All lengths toggle). No shell commands; `open` covers it through the association.
 - Guide: `guide.md`, shown on the first launch with no props.
 

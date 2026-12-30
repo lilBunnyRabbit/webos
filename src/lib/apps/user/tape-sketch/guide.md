@@ -25,4 +25,4 @@ A closed shape shows whether its lengths add up, suggests a missing length, and 
 
 ## Saving
 
-The **File** menu saves .tapesketch files (Ctrl+S) and exports a PNG or SVG.
+The **File** menu saves .tapesketch files (Ctrl+S), opens one from your device, and downloads the sketch, or a PNG or SVG of it. **Save picture to WebOS files** keeps the picture here instead.

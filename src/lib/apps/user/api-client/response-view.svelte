@@ -1,18 +1,20 @@
 <script lang="ts">
   import { Language } from "$kit/components/code";
-  import { Badge, Button, CopyButton, EmptyState, Segmented } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import { Badge, CopyButton, EmptyState, Segmented } from "$lib/core/components/ui";
   import { format_bytes } from "$lib/core/utils";
-  import { File as FileIcon, FloppyDisk as FloppyDiskIcon } from "phosphor-svelte";
+  import { File as FileIcon } from "phosphor-svelte";
   import { CodeView } from "$kit/components/code";
   import { ResponseKind, status_line } from "./request";
   import { pretty_json, TEXT_LIMIT, type ApiResponse } from "./send";
 
   interface Props {
     response: ApiResponse;
-    onsave: () => void;
+    file_name: string;
+    onsave: () => Promise<void>;
   }
 
-  const { response, onsave }: Props = $props();
+  const { response, file_name, onsave }: Props = $props();
 
   const Tab = { BODY: "body", HEADERS: "headers" } as const;
   type Tab = (typeof Tab)[keyof typeof Tab];
@@ -78,7 +80,7 @@
     {/if}
     <div class="flex-1"></div>
     {#if tab === Tab.BODY && response.text !== null}<CopyButton text={shown} label="Copy body" />{/if}
-    <Button size="sm" variant="quiet" disabled={response.blob.size === 0} onclick={onsave}><FloppyDiskIcon />Save body</Button>
+    <DownloadButton size="sm" label="Download body" disabled={response.blob.size === 0} results={() => ({ name: file_name, blob: response.blob })} onsave_as={onsave} />
   </div>
 
   {#if tab === Tab.HEADERS}
@@ -104,8 +106,8 @@
       icon={FileIcon}
       title={response.kind === ResponseKind.BINARY ? "Binary body" : "Too large to show"}
       description={response.kind === ResponseKind.BINARY
-        ? `${response.content_type || "No content type"} · ${format_bytes(response.blob.size)}. Save it to look inside.`
-        : `Bodies over ${format_bytes(TEXT_LIMIT)} aren't shown. Save it, or download it to a file.`}
+        ? `${response.content_type || "No content type"} · ${format_bytes(response.blob.size)}. Download it to look inside.`
+        : `Bodies over ${format_bytes(TEXT_LIMIT)} aren't shown. Download it to look inside.`}
     />
   {:else}
     {#key response}

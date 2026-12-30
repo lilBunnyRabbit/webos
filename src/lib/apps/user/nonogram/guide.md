@@ -26,4 +26,4 @@ In a colour puzzle each number has a colour. Runs of the same colour need a gap 
 - **Create a puzzle** (the pencil) opens the editor. Draw the picture and its numbers build around it. Set the width, height and colours. E picks the eraser, and right-click erases.
 - The bar above the grid says whether the puzzle has only one answer, and whether logic alone gets there.
 - **From an image…** turns a picture into a puzzle you can tweak.
-- **Play-test** tries it out, **Save** (Ctrl+S) keeps it as a `.nonogram` file. Open one from your files or with Ctrl+O; the pencil edits it.
+- **Play-test** tries it out, **Save** (Ctrl+S) keeps it as a `.nonogram` file. **Download** sends it to your device. The folder button opens one from your device; its arrow, or Ctrl+O, has your WebOS files. The pencil edits it.

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Button, Segmented, Select, Switch } from "$lib/core/components/ui";
-  import { Export as ExportIcon } from "phosphor-svelte";
+  import { DownloadButton } from "$lib/core/components/device";
+  import { Segmented, Select, Switch } from "$lib/core/components/ui";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import type { Editor } from "./editor.svelte";
   import { Direction, DIRECTIONS } from "./model";
   import { frame_sequence } from "./sequence";
@@ -13,10 +14,12 @@
     id: string;
     anchor: string;
     editor: Editor;
-    onexport: (request: ExportRequest) => void;
+    /** The rendered export for a download; `null` when it was cancelled. */
+    result: (request: ExportRequest) => Promise<DownloadFile | null>;
+    onsave: (request: ExportRequest) => Promise<void>;
   }
 
-  let { id, anchor, editor, onexport }: Props = $props();
+  let { id, anchor, editor, result, onsave }: Props = $props();
 
   const SCALES = [1, 2, 4, 8, 16];
 
@@ -44,10 +47,9 @@
     if (picked) direction = picked.direction;
   }
 
-  function submit() {
+  function request(): ExportRequest {
     popover?.hidePopover();
-    if (kind === "frame") onexport({ format, kind, scale: factor });
-    else onexport({ format, kind, scale: factor, range: frames, direction, loop });
+    return kind === "frame" ? { format, kind, scale: factor } : { format, kind, scale: factor, range: frames, direction, loop };
   }
 
   function sync() {
@@ -74,7 +76,7 @@
   style="position-anchor: {anchor}"
   ontoggle={(event) => event.newState === "open" && sync()}
 >
-  <form class="flex flex-col gap-3" onsubmit={(event) => (event.preventDefault(), submit())}>
+  <div class="flex flex-col gap-3">
     <div class="flex items-center justify-between gap-3">
       <p class="text-2xs font-medium tracking-wide text-foreground/65 uppercase">Export</p>
       <Segmented
@@ -125,9 +127,9 @@
       <p class="font-mono text-2xs text-foreground/65 tabular-nums">Frame {editor.frame + 1} · {format === "gif" ? "GIF, one image" : "vector, one path per colour"}</p>
     {/if}
     <div class="flex justify-end">
-      <Button size="sm" variant="primary" type="submit"><ExportIcon weight="bold" /> Export…</Button>
+      <DownloadButton size="sm" variant="primary" results={() => result(request())} onsave_as={() => onsave(request())} />
     </div>
-  </form>
+  </div>
 </div>
 
 <style>

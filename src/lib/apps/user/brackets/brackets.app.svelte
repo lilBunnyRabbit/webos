@@ -1,15 +1,14 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Badge, Button, EmptyState, IconButton, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context, json_file, type JsonFile } from "$lib/core/contexts/app";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import {
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
     ArrowLeft as ArrowLeftIcon,
-    Devices as DevicesIcon,
     FileX as FileXIcon,
-    FolderOpen as FolderOpenIcon,
     Plus as PlusIcon,
   } from "phosphor-svelte";
   import { untrack } from "svelte";
@@ -19,10 +18,12 @@
     BracketFileSchema,
     create_bracket,
     EXTENSION,
+    file_name_for,
     FORMAT_LABELS,
     FormatKind,
     MAX_NAME,
     player_names,
+    serialize_bracket,
     type Bracket,
     type Format,
   } from "./bracket";
@@ -122,20 +123,19 @@
     }
   }
 
-  async function open_file() {
-    const chosen = await win.pick_file({ accept: [EXTENSION], start_path: BRACKETS_DIR, title: "Open bracket" });
-    if (chosen) open_path.value = chosen;
-  }
-
-  async function open_device() {
-    const [file] = await pick_device_files({ accept: [EXTENSION] });
-    if (!file) return;
+  /** A bracket saves after every result, so a device file's copy in /tmp, gone at the next boot, moves to Documents first. */
+  async function open_picked([target]: string[]) {
+    if (!is_temporary_path(target)) {
+      open_path.value = target;
+      return;
+    }
     try {
-      const parsed = parse_bracket(await file.text());
+      const file = await files.get_file(target);
+      const parsed = file && parse_bracket(await file.text());
       if (!parsed) throw new Error("It isn't a valid bracket file.");
       open_path.value = await save_new(files, parsed);
     } catch (reason) {
-      report_error(app_id, `Couldn't open ${file.name}`, reason);
+      report_error(app_id, `Couldn't open ${base_name(target)}`, reason);
     }
   }
 
@@ -176,6 +176,7 @@
       <Button size="sm" variant="quiet" disabled={!bracket?.results.length} onclick={() => edit(undo)}>
         <ArrowCounterClockwiseIcon weight="bold" />Undo
       </Button>
+      <DownloadButton icon_only size="sm" variant="quiet" disabled={!bracket} results={() => bracket && { name: file_name_for(bracket.name), blob: new Blob([serialize_bracket(bracket)]) }} />
     </Toolbar>
   {:else if creating}
     <Toolbar>
@@ -185,8 +186,7 @@
   {:else}
     <Toolbar>
       <span class="min-w-0 flex-1 truncate px-1 text-sm font-semibold">Brackets</span>
-      <Button size="sm" variant="quiet" onclick={open_file}><FolderOpenIcon weight="bold" /><span class="hidden @md:inline">Open…</span></Button>
-      <IconButton label="Open from device…" size="sm" onclick={open_device}><DevicesIcon weight="bold" /></IconButton>
+      <OpenButton icon_only size="sm" label="Open a bracket" accept={[EXTENSION]} start_path={BRACKETS_DIR} onopen={open_picked} />
       <Button size="sm" variant="primary" aria-label="New bracket" onclick={() => (creating = true)}>
         <PlusIcon weight="bold" /><span class="hidden @md:inline">New bracket</span>
       </Button>

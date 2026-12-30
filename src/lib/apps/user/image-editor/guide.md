@@ -1,6 +1,6 @@
 ## Opening an image
 
-Click or tap **Open an image…** (Ctrl+O), drop an image onto the window, or paste one. You can also open an image from the file manager with Image Editor.
+Click or tap **Open an image…** for one from your device (its arrow, or Ctrl+O, has your WebOS files), drop an image onto the window, or paste one. You can also open an image from the file manager with Image Editor.
 
 ## Editing
 
@@ -19,7 +19,8 @@ Use the zoom buttons in the corner. Click or tap the percentage for actual size,
 
 ## Saving
 
-- **Save** (Ctrl+S) overwrites the file you opened. A pasted or dropped image, or a system file, asks where to save instead.
+- **Download** sends the edited picture to your device. For another format, use Download in **Save as…**.
+- **Save** (Ctrl+S) overwrites the file you opened. A pasted, dropped or device image, or a system file, asks where to save instead.
 - **Save as…** (Ctrl+Shift+S) picks PNG, JPEG or WebP, with a quality slider for JPEG and WebP, then a location.
 
 ## From the Terminal

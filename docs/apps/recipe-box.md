@@ -17,6 +17,8 @@ The window holds the file's text (`text`) and what's on disk (`saved_text`); dir
 - Every input in the form (one `oninput` on the `<form>`, plus the add, remove and move buttons) writes `text = form_to_cook(form)` (`recipe-form.ts:166`), so the preview, Save, dirty and Recipe, Table and Cook all read the same thing.
 - Source edits `text` directly and is exact.
 
+The library's Open button takes one or more `.cook` files from the device (WebOS files and Paste in its arrow). One WebOS file opens where it is; device files and several at once are copied into the recipes folder under free names (`open_picked`), and a single one opens. Download sends the open recipe's source, unsaved edits and drafts included.
+
 A new recipe (New, or a paste) is a draft with no path: Save creates `{title}.cook` in the recipes folder with a free name (`create_file` without overwrite), then saves in place like any file. Save on an untouched draft does nothing, and a second Save while one runs waits for it instead of creating a second file.
 
 ### Writing Cooklang from the form

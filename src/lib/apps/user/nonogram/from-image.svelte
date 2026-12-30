@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { OpenButton } from "$lib/core/components/device";
   import { Badge, Button, EmptyState, IconButton, Segmented, Slider, Spinner, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { parent_path } from "$lib/core/api/services/files/path";
@@ -8,7 +9,6 @@
   import {
     ArrowLeft as ArrowLeftIcon,
     Check as CheckIcon,
-    FolderOpen as FolderOpenIcon,
     Image as ImageIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
@@ -171,11 +171,8 @@
     source?.bitmap.close();
   });
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: ["image/*"], start_path, title: "Make a puzzle from an image" });
-    if (chosen) load(() => load_image_at(chosen));
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open_picked = ([path]: string[]) => void load(() => load_image_at(path));
 
   function use() {
     if (!picture || !source) return;
@@ -205,7 +202,7 @@
 >
   <Toolbar>
     <IconButton size="sm" label="Back to the editor" onclick={on_cancel}><ArrowLeftIcon weight="bold" /></IconButton>
-    <IconButton size="sm" label="Open an image…" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={["image/*"]} {start_path} onopen={open_picked} />
     <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? "From image"}</span>
     <Button size="sm" variant="primary" disabled={!picture || !cells.some((cell) => cell > 0)} onclick={use}>
       <CheckIcon weight="bold" class="size-3.5" />
@@ -237,11 +234,11 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the image" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another" accept={["image/*"]} {start_path} onopen={open_picked} />{/snippet}
     </EmptyState>
   {:else if !source || !picture}
     <EmptyState icon={ImageIcon} title="No image yet" description="Turns a picture into a puzzle with one answer, ready to tweak in the editor.">
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an image" accept={["image/*"]} {start_path} onopen={open_picked} />{/snippet}
     </EmptyState>
   {:else}
     {@const bitmap = source.bitmap}

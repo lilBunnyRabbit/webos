@@ -18,4 +18,4 @@ Start typing a name for suggestions; hover one to read what it does. **Examples*
 
 ## Files
 
-Your code saves as `.fdsl` files: Ctrl+S saves, Ctrl+Shift+S saves under a new name, Ctrl+O opens a code file or a craft.
+Your code saves as `.fdsl` files: Ctrl+S saves, Ctrl+Shift+S saves under a new name, Ctrl+O opens a code file or a craft from your WebOS files. The folder button opens one from your device, and **Download** sends your code to it, saved or not.

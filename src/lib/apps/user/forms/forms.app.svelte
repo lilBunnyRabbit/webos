@@ -8,12 +8,14 @@
     type NotificationsService,
     type ShortcutsService,
   } from "$lib/core/api";
-  import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { is_system_path, is_temporary_path, PATHS } from "$lib/core/api/services/files/hierarchy";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { Language, load_language, token_highlight, token_theme } from "$kit/components/code";
   import { Button, EmptyState, IconButton, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { indentWithTab } from "@codemirror/commands";
   import { Compartment, EditorState } from "@codemirror/state";
   import { EditorView, keymap } from "@codemirror/view";
@@ -22,7 +24,6 @@
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     LinkSimple as LinkSimpleIcon,
     LinkBreak as LinkBreakIcon,
     ListChecks as ListChecksIcon,
@@ -214,7 +215,7 @@
         answers_file = parsed;
         show(parsed.form);
       } else {
-        data.value.folder = parent_path(target);
+        if (!is_temporary_path(target)) data.value.folder = parent_path(target);
         show(text);
       }
     } catch (reason) {
@@ -253,18 +254,52 @@
     editor?.focus();
   }
 
+  const OPENS = [FORM_EXTENSION, ANSWERS_EXTENSION, ".md"];
+
   async function open() {
     if (!(await discard_ok())) return;
     const chosen = await win.pick_file({
-      accept: [FORM_EXTENSION, ANSWERS_EXTENSION, ".md"],
+      accept: OPENS,
       start_path: path ? parent_path(path) : data.value.folder,
       title: "Open in Forms",
     });
-    if (!chosen) return;
-    leave_link();
-    answers_file = null;
-    view.value = is_answers_name(chosen) ? View.ANSWERS : View.BUILD;
-    await load(chosen);
+    if (chosen) await open_path(chosen);
+  }
+
+  async function open_picked([target]: string[]) {
+    if (await discard_ok()) await open_path(target);
+  }
+
+  async function open_path(target: string) {
+    try {
+      const kept = is_temporary_path(target) ? await keep_device_file(target) : target;
+      if (kept === null) return;
+      leave_link();
+      answers_file = null;
+      view.value = is_answers_name(kept) ? View.ANSWERS : View.BUILD;
+      await load(kept);
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
+    }
+  }
+
+  /**
+   * A device file's copy in /tmp goes at the next boot. A form opens as an unsaved one (`null`); answers are written as
+   * they come in, with no Save to ask where, so their file is copied into the forms folder first.
+   */
+  async function keep_device_file(target: string): Promise<string | null> {
+    const file = await files.get_file(target);
+    if (!file) throw new Error(`File not found: ${target}`);
+    const content = await file.text();
+    if (!is_answers_name(target)) {
+      begin(content, file.name);
+      return null;
+    }
+    if (!parse_answers(content)) throw new Error("This isn't an answers file Forms can read.");
+    const last = data.value.folder;
+    const folder = !is_temporary_path(last) && (await files.get_directory(last)) ? last : PATHS.documents;
+    const handle = await files.create_file(await files.get_directory(folder), file.name, { content });
+    return `${folder}/${handle.name}`;
   }
 
   async function write_form(target: string): Promise<boolean> {
@@ -442,7 +477,16 @@
     }
   }
 
-  async function export_csv() {
+  const showing_answers = $derived(view.value === View.ANSWERS && answers_file !== null);
+
+  function download_file(): DownloadFile {
+    if (showing_answers && answers_file) return { name: `${stem}${ANSWERS_EXTENSION}`, blob: new Blob([serialize_answers(answers_file)]) };
+    return { name: `${stem}${FORM_EXTENSION}`, blob: new Blob([source]) };
+  }
+
+  const csv = () => to_csv(answer_columns(form, responses), responses);
+
+  async function save_csv() {
     const target = await win.pick_save({
       name: `${stem}.csv`,
       accept: [".csv"],
@@ -451,7 +495,7 @@
     });
     if (!target) return;
     try {
-      await write_text(with_extension(target, ".csv"), to_csv(answer_columns(form, responses), responses));
+      await write_text(with_extension(target, ".csv"), csv());
     } catch (reason) {
       report_error(app_id, "Couldn't export the answers", reason);
     }
@@ -527,14 +571,15 @@
 <svelte:document onpaste={on_paste} />
 
 <div bind:this={root} class="grid h-full grid-rows-[auto_auto_1fr_auto]">
-  <Toolbar>
+  <Toolbar class="gap-1 @md:gap-1.5">
     <IconButton label="New form" size="sm" onclick={() => start(NEW_FORM)}><FilePlusIcon weight="bold" /></IconButton>
-    <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" variant="quiet" label="Open a form" accept={OPENS} start_path={data.value.folder} onopen={open_picked} />
     <IconButton label="Save" size="sm" disabled={!ready} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
     <IconButton label="Save as…" size="sm" disabled={!ready} onclick={save_as}><FloppyDiskBackIcon weight="bold" /></IconButton>
+    <DownloadButton icon_only size="sm" variant="quiet" label={showing_answers ? "Download answers" : "Download form"} disabled={!ready} results={download_file} />
     <Separator vertical class="hidden @md:block" />
     <Segmented size="sm" label="View" bind:value={view.value} options={VIEW_OPTIONS} class="ml-auto hidden @md:inline-flex" />
-    <Select size="sm" aria-label="View" bind:value={view.value} options={VIEW_OPTIONS} class="ml-auto w-24 @md:hidden" />
+    <Select size="sm" aria-label="View" bind:value={view.value} options={VIEW_OPTIONS} class="ml-auto w-22 @md:hidden" />
     <Button size="sm" variant={share_open ? "primary" : "secondary"} disabled={!ready} aria-pressed={share_open} aria-label="Share link" title="Share link" onclick={() => void toggle_share()}>
       <LinkSimpleIcon weight="bold" /><span class="hidden @md:inline">Share</span>
     </Button>
@@ -585,7 +630,8 @@
           target={answers_path ? base_name(answers_path) : null}
           onsave={save_incoming}
           onremove={remove}
-          onexport={export_csv}
+          csv={() => ({ name: `${stem}.csv`, blob: new Blob([csv()], { type: "text/csv" }) })}
+          onsave_csv={save_csv}
           onadd={add_answer}
         />
       </div>
@@ -600,7 +646,7 @@
             {#snippet actions()}
               <div class="flex flex-wrap justify-center gap-2">
                 <Button variant="primary" onclick={() => start(NEW_FORM)}><FilePlusIcon weight="bold" /> New form</Button>
-                <Button onclick={open}><FolderOpenIcon weight="bold" /> Open…</Button>
+                <OpenButton label="Open a form" accept={OPENS} start_path={data.value.folder} onopen={open_picked} />
                 <Button variant="quiet" onclick={() => start(EXAMPLE)}><SparkleIcon weight="bold" /> Example</Button>
               </div>
             {/snippet}
@@ -624,7 +670,7 @@
             description={status === Status.MISSING ? (path ?? "") : error}
           >
             {#snippet actions()}
-              <Button variant="primary" onclick={open}><FolderOpenIcon weight="bold" /> Open…</Button>
+              <OpenButton variant="primary" label="Open a form" accept={OPENS} start_path={data.value.folder} onopen={open_picked} />
             {/snippet}
           </EmptyState>
         {/if}

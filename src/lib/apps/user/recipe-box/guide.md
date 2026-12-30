@@ -4,7 +4,8 @@
 - **New** opens an empty form: a title, servings, tags, a link to where the recipe came from, the ingredients (amount, unit, name) and the steps.
 - In the steps, just write the ingredient's name ("Mix the flour with the eggs"). On save, its amount is shown there. Ingredients no step mentions are listed in a first "You'll need" step.
 - Write a note after a comma, like "butter, softened". The arrows move ingredients and steps up and down.
-- The device button imports `.cook` files you already have.
+- The folder button imports `.cook` files from your device; its arrow opens one from your WebOS files.
+- **Download** on an open recipe sends its `.cook` file to your device.
 
 ## Keeping them organized
 

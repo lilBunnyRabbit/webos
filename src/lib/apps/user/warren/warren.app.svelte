@@ -7,7 +7,9 @@
   import { is_system_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name, file_extension, parent_path } from "$lib/core/api/services/files/path";
   import { error_message, format_bytes, format_datetime } from "$lib/core/utils";
+  import { import_device_files } from "$lib/core/components/files/picker";
   import { pick_device_files } from "$lib/core/utils/device-file";
+  import { download_blob, type DownloadFile } from "$lib/core/utils/download";
   import { print_html } from "$lib/core/utils/print";
   import {
     ArrowClockwise as ArrowClockwiseIcon,
@@ -28,6 +30,8 @@
     DotsThree as DotsThreeIcon,
     FileDoc as FileDocIcon,
     FilePdf as FilePdfIcon,
+    DownloadSimple as DownloadSimpleIcon,
+    Export as ExportIcon,
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
@@ -364,9 +368,20 @@
     }
   }
 
+  const OPENS = [EXTENSION, ".docx", DOCX_TYPE, ...MARKDOWN_EXTENSIONS, MARKDOWN_TYPE];
+
+  async function open_device() {
+    try {
+      const [path] = await import_device_files(OPENS);
+      if (path && (await discard_ok())) await load(path);
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
+    }
+  }
+
   async function open() {
     if (!(await discard_ok())) return;
-    const chosen = await win.pick_file({ accept: [EXTENSION, ".docx", DOCX_TYPE, ...MARKDOWN_EXTENSIONS, MARKDOWN_TYPE], start_path: file_path ? parent_path(file_path) : undefined, title: "Open in Warren" });
+    const chosen = await win.pick_file({ accept: OPENS, start_path: file_path ? parent_path(file_path) : undefined, title: "Open in Warren" });
     if (chosen) await load(chosen);
   }
 
@@ -636,28 +651,51 @@
     return file_path && !read_only ? write(file_path) : save_as();
   }
 
-  async function export_docx() {
+  type ExportFormat = "docx" | "md";
+
+  function download() {
+    download_blob(new Blob([serialize_document(editor.snapshot())]), file_name);
+  }
+
+  async function export_file(format: ExportFormat): Promise<DownloadFile> {
+    const snapshot = editor.snapshot();
+    const name = `${stem}.${format}`;
+    if (format === "md") return { name, blob: new Blob([to_markdown(snapshot.editor)], { type: MARKDOWN_TYPE }) };
+    const blob = await build_docx(snapshot, stem);
+    const font = snapshot.page.font;
+    if (font && font.kind !== "default") {
+      notifications.notify(app_id, {
+        type: NotificationType.WARNING,
+        title: `Word may not have ${font_name(font)}`,
+        message: "It shows the font only where it's installed; elsewhere it picks a similar one.",
+      });
+    }
+    return { name, blob };
+  }
+
+  async function download_export(format: ExportFormat) {
+    try {
+      const { name, blob } = await export_file(format);
+      download_blob(blob, name);
+    } catch (reason) {
+      report_error(app_id, "Couldn't export the document", reason);
+    }
+  }
+
+  async function save_export(format: ExportFormat) {
+    sheet = null;
+    const word = format === "docx";
     const path = await win.pick_save({
-      name: `${stem}.docx`,
-      accept: [".docx", DOCX_TYPE],
+      name: `${stem}.${format}`,
+      accept: word ? [".docx", DOCX_TYPE] : [...MARKDOWN_EXTENSIONS, MARKDOWN_TYPE],
       start_path: folder,
-      title: "Export for Word",
+      title: word ? "Export for Word" : "Export as Markdown",
     });
     if (!path) return;
-    const target = with_extension(path, ".docx");
+    const target = !word && is_markdown(path) ? path : with_extension(path, `.${format}`);
     try {
-      const snapshot = editor.snapshot();
-      await write_file(target, await build_docx(snapshot, stem));
-      const font = snapshot.page.font;
-      if (font && font.kind !== "default") {
-        notifications.notify(app_id, {
-          type: NotificationType.WARNING,
-          title: "Exported for Word",
-          message: `${target}. Word shows ${font_name(font)} only where it's installed; elsewhere it picks a similar font.`,
-        });
-      } else {
-        notifications.notify(app_id, { title: "Exported for Word", message: target });
-      }
+      await write_file(target, (await export_file(format)).blob);
+      notifications.notify(app_id, { title: word ? "Exported for Word" : "Exported as Markdown", message: target });
     } catch (reason) {
       report_error(app_id, "Couldn't export the document", reason);
     }
@@ -669,23 +707,6 @@
     } catch (reason) {
       report_error(app_id, "Couldn't print the document", reason);
     }
-  }
-
-  async function export_markdown() {
-    const path = await win.pick_save({ name: `${stem}.md`, accept: [...MARKDOWN_EXTENSIONS, MARKDOWN_TYPE], start_path: folder, title: "Export as Markdown" });
-    if (!path) return;
-    const target = is_markdown(path) ? path : `${path}.md`;
-    try {
-      await write_file(target, to_markdown(editor.snapshot().editor));
-      notifications.notify(app_id, { title: "Exported as Markdown", message: target });
-    } catch (reason) {
-      report_error(app_id, "Couldn't export the document", reason);
-    }
-  }
-
-  function export_as(format: "docx" | "md" | "pdf") {
-    sheet = null;
-    void (format === "docx" ? export_docx() : format === "md" ? export_markdown() : export_pdf());
   }
 
   function changed(changes: number, word: string) {
@@ -708,14 +729,24 @@
       [
         { id: "new", label: "New document", icon: FilePlusIcon },
         { id: "template", label: "New from template…", icon: StackIcon },
-        { id: "open", label: "Open…", icon: FolderOpenIcon, shortcut: "Mod+O" },
+        { id: "open-device", label: "Open from this device…", icon: DevicesIcon },
+        { id: "open", label: "Open from WebOS files…", icon: FolderOpenIcon, shortcut: "Mod+O" },
         { id: "save", label: "Save", icon: FloppyDiskIcon, shortcut: "Mod+S" },
         { id: "save-as", label: "Save as…", icon: FloppyDiskBackIcon, shortcut: "Mod+Shift+S" },
+        { id: "download", label: "Download document", icon: DownloadSimpleIcon },
         { id: "save-template", label: "Save as template…", icon: StackPlusIcon },
         { id: "history", label: "Version history…", icon: ClockCounterClockwiseIcon },
         { separator: true },
-        { id: "docx", label: "Export for Word…", icon: FileDocIcon },
-        { id: "md", label: "Export as Markdown…", icon: FileMdIcon },
+        { id: "docx", label: "Download for Word", icon: FileDocIcon },
+        { id: "md", label: "Download as Markdown", icon: FileMdIcon },
+        {
+          label: "Save export to WebOS files",
+          icon: ExportIcon,
+          items: [
+            { id: "save-docx", label: "For Word…" },
+            { id: "save-md", label: "As Markdown…" },
+          ],
+        },
         { id: "pdf", label: "Print or save as PDF…", icon: FilePdfIcon, shortcut: "Mod+P" },
       ],
       { anchor: anchor_of(event) }
@@ -727,7 +758,12 @@
     else if (choice === "open") void open();
     else if (choice === "save") void save();
     else if (choice === "save-as") void save_as();
-    else if (choice === "docx" || choice === "md" || choice === "pdf") export_as(choice);
+    else if (choice === "open-device") void open_device();
+    else if (choice === "download") download();
+    else if (choice === "docx" || choice === "md") void download_export(choice);
+    else if (choice === "save-docx") void save_export("docx");
+    else if (choice === "save-md") void save_export("md");
+    else if (choice === "pdf") void export_pdf();
   }
 
   function mount_editor(element: HTMLElement) {
@@ -1002,7 +1038,12 @@
     {selection}
     open={prefs.value.groups}
     ontoggle={(id, value) => (prefs.value.groups = { ...prefs.value.groups, [id]: value })}
-    onexport={export_as}
+    {export_file}
+    onsave_export={save_export}
+    onprint={() => {
+      sheet = null;
+      void export_pdf();
+    }}
     onchanged={changed}
     onlink={open_link}
     {link_anchor}

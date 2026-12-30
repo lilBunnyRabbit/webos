@@ -12,6 +12,8 @@
   import { base_name, file_stem, parent_path } from "$lib/core/api/services/files/path";
   import {
     CaretDown as CaretDownIcon,
+    Devices as DevicesIcon,
+    DownloadSimple as DownloadSimpleIcon,
     FilePlus as FilePlusIcon,
     Files as FilesIcon,
     FloppyDisk as FloppyDiskIcon,
@@ -41,6 +43,8 @@
   import ProposalsList from "./proposals-list.svelte";
   import SketchPad from "./sketch-pad.svelte";
   import { report_error } from "$kit/utils/report-error";
+  import { import_device_files } from "$lib/core/components/files/picker";
+  import { download_blob } from "$lib/core/utils/download";
 
   const { path: initial_path }: { path?: string } = $props();
   const { app_id, window_id, window: win } = get_app_context();
@@ -111,6 +115,15 @@
     }
   }
 
+  async function open_device() {
+    try {
+      const [path] = await import_device_files([EXTENSION]);
+      if (path && (await discard_ok())) await load(path);
+    } catch (reason) {
+      report("Couldn't open the file", reason);
+    }
+  }
+
   async function open() {
     if (!(await discard_ok())) return;
     const chosen = await win.pick_file({
@@ -152,6 +165,10 @@
       title: "Save proposals",
     });
     return path ? write(with_extension(path)) : false;
+  }
+
+  function download() {
+    download_blob(new Blob([serialize_notebook(notebook)]), file_name);
   }
 
   function save(): Promise<boolean> {
@@ -207,16 +224,20 @@
     const choice = await dialogs.menu(
       [
         { id: "new", label: "New notebook", icon: FilePlusIcon },
-        { id: "open", label: "Open…", icon: FolderOpenIcon, shortcut: "Mod+O" },
+        { id: "open-device", label: "Open from this device…", icon: DevicesIcon },
+        { id: "open", label: "Open from WebOS files…", icon: FolderOpenIcon, shortcut: "Mod+O" },
         { id: "save", label: "Save", icon: FloppyDiskIcon, shortcut: "Mod+S" },
         { id: "save-as", label: "Save as…", icon: FloppyDiskBackIcon, shortcut: "Mod+Shift+S" },
+        { id: "download", label: "Download notebook", icon: DownloadSimpleIcon },
       ],
       { anchor: anchor_of(event) }
     );
     if (choice === "new") void create_notebook_file();
+    else if (choice === "open-device") void open_device();
     else if (choice === "open") void open();
     else if (choice === "save") void save();
     else if (choice === "save-as") void save_as();
+    else if (choice === "download") download();
   }
 
   async function send_menu(event: MouseEvent) {

@@ -6,6 +6,12 @@
 
 > **Revision 2026-12-30: when `/tmp` is emptied.** Every starting tab used to empty `/tmp`, which deleted device files still open in another tab (Doc Scan and Video Tools then failed to download). Owner's decision: a tab empties `/tmp` only when no other tab is open. Each tab holds the Web Lock `webos.files.tmp` shared, and a starting tab clears the folder only if it gets the lock exclusively. With a tab always open, temporary files stay until all tabs close. Rejected: deleting files older than a day (a tab left open overnight still loses its files). The session no longer restores windows on `/tmp/to-device/…`: the link to the device file is in memory only, so a save there would go nowhere.
 
+> **Revision 2026-12-30: part 3 as built** (document apps).
+> - Apps with toolbar icons (Text Editor, Paint, Image Editor, Forms, Funky DSL, API Client, Algorithms, Nonogram, Recipe Box, Brackets, Color Tools) have `OpenButton` in place of Open… and a `DownloadButton` after Save as…, without an arrow since Save is right beside it. Mod+O still opens the WebOS picker.
+> - Apps with a File menu (Warren, Wireframe, Tape Sketch, Hopsprite, Font Maker, Proposals) have "Open from this device…", "Open from WebOS files…" and "Download {document}" in it. Exports there download, and a "Save … to WebOS files" submenu stands in for the arrow.
+> - A device file in `/tmp`: most apps keep its path and their Save already treats `/tmp` as read-only, so it goes to Save as. Text Editor, Funky DSL and Forms open it as an unsaved document under its own name, because they lock the editor for system files or remember the file's folder. Apps that save as you go (Brackets, Color Tools palettes, Forms answers) and Recipe Box's library copy it into Documents first, as their "From device" buttons did.
+> - Moonrabbit's Markdown export downloads first. Its photo picker still reads device files in memory: `OpenButton` would leave an unencrypted copy in `/tmp`. Kanban has no file to export or import, so it didn't change.
+
 ## Context
 Converting one JPG to PNG meant saving into WebOS, opening File Explorer, finding the file and choosing Save to disk. Opening had the same detour: the WebOS picker first, then a small "This device…" button in its footer ([brainstorm](../brainstorm/2026-12-30_device-first-files.md)).
 

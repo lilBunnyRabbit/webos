@@ -9,11 +9,12 @@ import { download_name, explain_fetch_error, status_line, type Prepared } from "
 const files = () => kernel.service<FilesService>("files");
 
 export interface DownloadTarget {
-  folder: string;
+  /** `null` leaves the finished body in /tmp, for handing to the browser's downloads. */
+  folder: string | null;
   name?: string;
 }
 
-export type DownloadResult = { ok: true; path: string; size: number } | { ok: false; error: string; cancelled: boolean };
+export type DownloadResult = { ok: true; path: string; name: string; size: number } | { ok: false; error: string; cancelled: boolean };
 
 interface Part {
   handle: FileSystemFileHandle;
@@ -42,7 +43,9 @@ function problem(error: unknown, url: string): string {
 export async function download(app_id: AppId, request: Prepared, target: DownloadTarget, signal?: AbortSignal): Promise<DownloadResult> {
   if (signal?.aborted) return { ok: false, error: "stopped", cancelled: true };
   const label = target.name ?? download_name(request.url, null, null);
+  const { folder: target_folder } = target;
   let path = "";
+  let final_name = "";
   let size = 0;
 
   const job = kernel.service<TasksService>("tasks").run(
@@ -94,16 +97,22 @@ export async function download(app_id: AppId, request: Prepared, target: Downloa
         name: "Save",
         async execute() {
           const { handle, name, size: bytes } = part!;
+          size = bytes;
+          final_name = name;
+          context.message(null);
+          if (target_folder === null) {
+            path = child_path(PATHS.tmp, handle.name);
+            return;
+          }
           const tmp = await files().get_directory(PATHS.tmp);
-          const folder = await files().get_directory(target.folder);
+          const folder = await files().get_directory(target_folder);
           if (!folder) {
             await files().delete_entry(tmp, handle.name).catch(() => {});
-            throw new Error(`${target.folder}: no such folder`);
+            throw new Error(`${target_folder}: no such folder`);
           }
           const moved = await files().move_file(tmp, handle, folder, name);
-          path = child_path(target.folder, moved.name);
-          size = bytes;
-          context.message(null);
+          path = child_path(target_folder, moved.name);
+          final_name = moved.name;
           this.logger.info(`${path} · ${format_bytes(size)}`);
         },
       });
@@ -115,8 +124,8 @@ export async function download(app_id: AppId, request: Prepared, target: Downloa
       signal,
       done: () => ({
         title: "Downloaded",
-        message: `${path} · ${format_bytes(size)}`,
-        actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }],
+        message: `${target_folder === null ? final_name : path} · ${format_bytes(size)}`,
+        actions: target_folder === null ? [] : [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }],
       }),
       failed: (error, cancelled) => ({
         title: cancelled ? "Download cancelled" : "Download failed",
@@ -125,7 +134,7 @@ export async function download(app_id: AppId, request: Prepared, target: Downloa
     }
   );
   await job.done;
-  if (job.status === TaskJobStatus.DONE) return { ok: true, path, size };
+  if (job.status === TaskJobStatus.DONE) return { ok: true, path, name: final_name, size };
   const cancelled = job.status === TaskJobStatus.CANCELLED;
   return { ok: false, error: cancelled ? "stopped" : (job.error ?? "failed"), cancelled };
 }

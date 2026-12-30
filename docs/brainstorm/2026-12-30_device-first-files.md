@@ -30,7 +30,7 @@ A file picked with "This device…" lives in `/tmp/device`, and tools that save 
 ## Action items
 - [x] `OpenButton`, `DownloadButton`, download helper, shell commands, Image Tools as the first app
 - [ ] The other tools and viewers
-- [ ] Document apps: Download and From device
+- [x] Document apps: Download and From device
 
 ## Next session topics
 - None.

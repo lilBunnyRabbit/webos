@@ -7,6 +7,8 @@
   import { cn } from "$lib/core/utils";
   import { fit_view, type View } from "$kit/utils/view";
   import { report_error } from "$kit/utils/report-error";
+  import { import_device_files } from "$lib/core/components/files/picker";
+  import { download_blob } from "$lib/core/utils/download";
   import {
     ArrowClockwise as ArrowClockwiseIcon,
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
@@ -16,7 +18,11 @@
     CornersOut as CornersOutIcon,
     Cursor as CursorIcon,
     Export as ExportIcon,
+    Devices as DevicesIcon,
+    DownloadSimple as DownloadSimpleIcon,
+    FileImage as FileImageIcon,
     FilePlus as FilePlusIcon,
+    FileSvg as FileSvgIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
     FolderOpen as FolderOpenIcon,
@@ -178,6 +184,8 @@
 
   let open_request = 0;
 
+  type PictureFormat = "png" | "svg";
+
   async function load(path: string) {
     const id = ++open_request;
     loading = true;
@@ -206,6 +214,15 @@
       if (id === open_request) report_error(app_id, `Couldn't open ${base_name(path)}`, reason);
     } finally {
       if (id === open_request) loading = false;
+    }
+  }
+
+  async function open_device() {
+    try {
+      const [path] = await import_device_files([EXTENSION]);
+      if (path && (await discard_ok())) await load(path);
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
     }
   }
 
@@ -257,19 +274,41 @@
     return write(path.toLowerCase().endsWith(EXTENSION) ? path : `${path}${EXTENSION}`);
   }
 
+  function download() {
+    editor.commit_input();
+    download_blob(new Blob([serialize_sketch(editor.committed)]), sketch_name_for(file_name, file_stem(file_name)));
+  }
+
   function save(): Promise<boolean> {
     return file_path && !read_only ? write(file_path) : save_as();
   }
 
-  async function export_as(format: "png" | "svg") {
+  const picture = (svg: string, format: PictureFormat) => (format === "png" ? svg_to_png(svg) : new Blob([svg], { type: "image/svg+xml" }));
+
+  function drawing(): string | null {
     editor.commit_input();
     const svg = sketch_svg(editor.committed);
-    if (!svg) {
-      notice = "Nothing to export yet";
-      return;
+    if (!svg) notice = "Nothing to export yet";
+    return svg;
+  }
+
+  const picture_name = (format: PictureFormat) => `${file_stem(file_name) || "sketch"}.${format}`;
+
+  async function download_picture(format: PictureFormat) {
+    const svg = drawing();
+    if (!svg) return;
+    try {
+      download_blob(await picture(svg, format), picture_name(format));
+    } catch (reason) {
+      report_error(app_id, "Couldn't export the sketch", reason);
     }
+  }
+
+  async function export_as(format: PictureFormat) {
+    const svg = drawing();
+    if (!svg) return;
     const path = await win.pick_save({
-      name: `${file_stem(file_name) || "sketch"}.${format}`,
+      name: picture_name(format),
       accept: format === "png" ? [".png", "image/png"] : [".svg", "image/svg+xml"],
       start_path: file_path && !read_only ? parent_path(file_path) : "/home",
       title: `Export as ${format.toUpperCase()}`,
@@ -277,7 +316,7 @@
     if (!path) return;
     const target = path.toLowerCase().endsWith(`.${format}`) ? path : `${path}.${format}`;
     try {
-      await write_file(target, format === "png" ? await svg_to_png(svg) : new Blob([svg], { type: "image/svg+xml" }));
+      await write_file(target, await picture(svg, format));
       notifications.notify(app_id, { title: "Sketch exported", message: target, actions: [{ label: "Open", on_click: () => void apps.open(target) }] });
     } catch (reason) {
       report_error(app_id, "Couldn't export the sketch", reason);
@@ -295,20 +334,34 @@
     const choice = await dialogs.menu(
       [
         { id: "new", label: "New sketch", icon: FilePlusIcon },
-        { id: "open", label: "Open…", icon: FolderOpenIcon, shortcut: "Mod+O" },
+        { id: "open-device", label: "Open from this device…", icon: DevicesIcon },
+        { id: "open", label: "Open from WebOS files…", icon: FolderOpenIcon, shortcut: "Mod+O" },
         { id: "save", label: "Save", icon: FloppyDiskIcon, shortcut: "Mod+S" },
         { id: "save-as", label: "Save as…", icon: FloppyDiskBackIcon, shortcut: "Mod+Shift+S" },
+        { id: "download", label: "Download sketch", icon: DownloadSimpleIcon },
         { separator: true },
-        { id: "png", label: "Export PNG…", icon: ExportIcon },
-        { id: "svg", label: "Export SVG…", icon: ExportIcon },
+        { id: "png", label: "Download PNG", icon: FileImageIcon },
+        { id: "svg", label: "Download SVG", icon: FileSvgIcon },
+        {
+          label: "Save picture to WebOS files",
+          icon: ExportIcon,
+          items: [
+            { id: "save-png", label: "PNG…" },
+            { id: "save-svg", label: "SVG…" },
+          ],
+        },
       ],
       { anchor: below(event) }
     );
     if (choice === "new") void create();
+    else if (choice === "open-device") void open_device();
     else if (choice === "open") void open();
     else if (choice === "save") void save();
     else if (choice === "save-as") void save_as();
-    else if (choice === "png" || choice === "svg") void export_as(choice);
+    else if (choice === "download") download();
+    else if (choice === "png" || choice === "svg") void download_picture(choice);
+    else if (choice === "save-png") void export_as("png");
+    else if (choice === "save-svg") void export_as("svg");
   }
 
   async function unit_menu(event: MouseEvent) {

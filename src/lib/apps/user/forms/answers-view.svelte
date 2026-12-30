@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { DownloadButton } from "$lib/core/components/device";
   import { Badge, Button, EmptyState, IconButton, Input, Segmented } from "$lib/core/components/ui";
   import { cn, format_datetime } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     Check as CheckIcon,
-    DownloadSimple as DownloadSimpleIcon,
     FloppyDisk as FloppyDiskIcon,
     ClipboardText as ClipboardTextIcon,
     Minus as MinusIcon,
@@ -24,12 +25,13 @@
     target: string | null;
     onsave: () => void;
     onremove: (index: number) => void;
-    onexport: () => void;
+    csv: () => DownloadFile;
+    onsave_csv: () => Promise<void>;
     /** A pasted answer code or answer link; resolves `true` once it's handled, so the box clears. */
     onadd: (text: string) => Promise<boolean>;
   }
 
-  let { form, responses, incoming, incoming_saved, target, onsave, onremove, onexport, onadd }: Props = $props();
+  let { form, responses, incoming, incoming_saved, target, onsave, onremove, csv, onsave_csv, onadd }: Props = $props();
 
   let code = $state("");
   let adding = $state(false);
@@ -124,7 +126,7 @@
           bind:value={mode}
           options={[{ value: Mode.SUMMARY, label: "Summary" }, { value: Mode.EACH, label: "Each" }, { value: Mode.COMPARE, label: "Compare" }]}
         />
-        <Button size="sm" onclick={onexport}><DownloadSimpleIcon weight="bold" /> CSV</Button>
+        <DownloadButton size="sm" label="CSV" results={csv} onsave_as={onsave_csv} />
       {/if}
     </header>
 

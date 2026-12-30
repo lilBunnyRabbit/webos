@@ -1,7 +1,7 @@
 import { createTask, createTaskGroup, ExecutionMode } from "@lilbunnyrabbit/task-manager";
 import kernel, { TaskJobStatus, type AppsService, type TasksService } from "$lib/core/api";
-import { base_name } from "$lib/core/api/services/files/path";
 import { format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
 import { composite } from "./composite";
 import { gif_delays, gif_frame, gif_header, GIF_TRAILER, scale_indices, type GifHeader } from "$kit/utils/codecs/gif";
 import { write_text } from "./io";
@@ -33,14 +33,27 @@ export function frame_svg(sprite: Sprite, frame: number, scale: number): string 
   return static_svg(composite(sprite, frame), sprite.width, sprite.height, scale);
 }
 
-export async function write_frame_svg(path: string, sprite: Sprite, frame: number, scale: number): Promise<void> {
-  await write_text(path, new Blob([frame_svg(sprite, frame, scale)], { type: "image/svg+xml" }));
+export function frame_blob(sprite: Sprite, frame: number, scale: number): Blob {
+  return new Blob([frame_svg(sprite, frame, scale)], { type: "image/svg+xml" });
 }
 
-export async function write_animated_svg(app_id: string, path: string, sprite: Sprite, options: AnimationExport, on_done?: () => void): Promise<boolean> {
+export interface ExportFile {
+  name: string;
+  /** Where to write it, or `null` for a download: the blob is only returned. */
+  target: string | null;
+}
+
+function export_done(title: string, { name, target }: ExportFile, blob: Blob) {
+  return target
+    ? { title, message: target, actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(target) }] }
+    : { title, message: name, actions: [{ label: "Download again", on_click: () => download_blob(blob, name) }] };
+}
+
+/** Resolves the SVG, or `null` when the export failed or was cancelled. */
+export async function animation_svg(app_id: string, file: ExportFile, sprite: Sprite, options: AnimationExport): Promise<Blob | null> {
   const order = frame_sequence(options.range, options.direction);
-  const name = base_name(path);
-  const apps = () => kernel.service<AppsService>("apps");
+  const { name, target } = file;
+  let result: Blob | null = null;
 
   const job = kernel.service<TasksService>("tasks").run<void>(
     app_id,
@@ -70,7 +83,9 @@ export async function write_animated_svg(app_id: string, path: string, sprite: S
           const steps: AnimationStep[] = order.map((frame, i) => ({ frame: slot.get(firsts[i])!, duration: sprite.frames[frame].duration }));
           this.logger.info(`${order.length} frames, ${unique.length} unique`);
           const svg = animated_svg({ width: sprite.width, height: sprite.height, scale: options.scale, bodies, steps, loop: options.loop });
-          await write_text(path, new Blob([svg], { type: "image/svg+xml" }));
+          const blob = new Blob([svg], { type: "image/svg+xml" });
+          if (target) await write_text(target, blob);
+          result = blob;
           this.setProgress(1);
         },
       });
@@ -82,14 +97,11 @@ export async function write_animated_svg(app_id: string, path: string, sprite: S
     },
     {
       title: `Exporting ${name}`,
-      done: () => {
-        on_done?.();
-        return { title: "Animation exported", message: path, actions: [{ label: "Open", on_click: () => void apps().open(path) }] };
-      },
+      done: () => export_done("Animation exported", file, result!),
     }
   );
   await job.done;
-  return job.status === TaskJobStatus.DONE;
+  return job.status === TaskJobStatus.DONE ? result : null;
 }
 
 export interface GifExport {
@@ -99,10 +111,10 @@ export interface GifExport {
 }
 
 /** Indexes every frame against one growing palette, so the sprite's own colours keep their exact entries. */
-export async function write_gif(app_id: string, path: string, sprite: Sprite, options: GifExport, on_done?: () => void): Promise<boolean> {
+export async function sprite_gif(app_id: string, file: ExportFile, sprite: Sprite, options: GifExport): Promise<Blob | null> {
   const { order, scale } = options;
-  const name = base_name(path);
-  const apps = () => kernel.service<AppsService>("apps");
+  const { name, target } = file;
+  let result: Blob | null = null;
 
   const job = kernel.service<TasksService>("tasks").run<void>(
     app_id,
@@ -154,8 +166,9 @@ export async function write_gif(app_id: string, path: string, sprite: Sprite, op
         async execute() {
           context.signal.throwIfAborted();
           const blob = new Blob([gif_header(header!), ...chunks, GIF_TRAILER], { type: "image/gif" });
-          this.logger.info(`Saved ${format_bytes(blob.size)}`);
-          await write_text(path, blob);
+          if (target) await write_text(target, blob);
+          this.logger.info(`${target ? "Saved" : "Made"} ${format_bytes(blob.size)}`);
+          result = blob;
           this.setProgress(1);
         },
       });
@@ -167,12 +180,9 @@ export async function write_gif(app_id: string, path: string, sprite: Sprite, op
     },
     {
       title: `Exporting ${name}`,
-      done: () => {
-        on_done?.();
-        return { title: "GIF exported", message: path, actions: [{ label: "Open", on_click: () => void apps().open(path) }] };
-      },
+      done: () => export_done("GIF exported", file, result!),
     }
   );
   await job.done;
-  return job.status === TaskJobStatus.DONE;
+  return job.status === TaskJobStatus.DONE ? result : null;
 }

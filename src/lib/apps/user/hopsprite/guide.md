@@ -1,6 +1,6 @@
 ## Getting started
 
-A blank 32×32 sprite is ready when you open the app. The **File** menu sits at the top left; on a phone it's the button with the file name. **File › New sprite…** picks another size (up to 1024×1024) and a starting palette. **File › Open…** opens a `.hopsprite` file, or imports a PNG or GIF; an animated GIF comes in frame by frame. You can also open a PNG or GIF from the file manager with Hopsprite.
+A blank 32×32 sprite is ready when you open the app. The **File** menu sits at the top left; on a phone it's the button with the file name. **File › New sprite…** picks another size (up to 1024×1024) and a starting palette. **File › Open from this device…** (or from WebOS files) opens a `.hopsprite` file, or imports a PNG or GIF; an animated GIF comes in frame by frame. You can also open a PNG or GIF from the file manager with Hopsprite.
 
 ## Drawing
 
@@ -39,5 +39,6 @@ Scroll to pan and Ctrl+scroll to zoom. Hold Space and drag, drag with the middle
 ## Saving and exporting
 
 - **Save** (Ctrl+S) writes a `.hopsprite` file that keeps layers, frames, tags and the palette. An imported PNG or GIF asks where to save the sprite.
-- **Export** writes this frame or the whole animation as SVG or GIF, scaled up, with a tag and direction to pick for animations.
+- **Export** downloads this frame or the whole animation as SVG or GIF, scaled up, with a tag and direction to pick for animations. The arrow beside Download saves it to your WebOS files.
+- **File › Download sprite** sends the `.hopsprite` file to your device, unsaved edits included.
 - **File › Sprite size…** changes the canvas or scales the art. **File › Flip and rotate** turns the whole sprite.

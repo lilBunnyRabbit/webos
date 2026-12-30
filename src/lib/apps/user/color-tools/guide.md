@@ -5,7 +5,7 @@ The colour at the top is the current colour, and every section works on it. Clic
 ## Pick
 
 - **Pick from screen** takes any pixel on your screen, inside WebOS or outside it. Escape cancels. It only shows in browsers that support it.
-- **Open image…**, **From device…**, dropping an image or pasting one puts a picture in the window. Drag over it to aim, with a magnifier on the exact pixel, and let go to pick. With the picture focused, arrow keys move one pixel (Shift for ten) and Enter picks.
+- **Open an image…** (from your device; its arrow has WebOS files), dropping an image or pasting one puts a picture in the window. Drag over it to aim, with a magnifier on the exact pixel, and let go to pick. With the picture focused, arrow keys move one pixel (Shift for ten) and Enter picks.
 - **Camera** shows a live view. Click or tap the view to freeze it and pick that spot, or press **Freeze frame** to pick from the still afterwards.
 - **Type it** takes a hex, a colour name, any CSS colour function or any model's own syntax, like `hsv(30 50% 80%)`. Press Enter to apply, Escape to undo your typing.
 - **Adjust** gives a slider per channel in the model you pick, plus alpha. The strip under each slider shows where it leads.
@@ -22,5 +22,5 @@ The colour at the top is the current colour, and every section works on it. Clic
 - **New palette** starts one from the current colour. It's saved as a `.palette` file in Documents, and every change saves as you go.
 - **Add current colour** adds a swatch. With a palette open, each scheme in Harmony gets **Add to palette**.
 - Click or tap a palette's name to rename it, type in a swatch's name field to name it, and use the bin to remove it. A palette holds up to 256 colours.
-- **Open…** picks a palette from any folder, and a `.palette` file opened in File Explorer opens here. **From device…** copies one into Documents.
+- The folder button opens a palette from your device and keeps a copy in Documents; its arrow picks one from any WebOS folder. A `.palette` file opened in File Explorer opens here too. **Download** sends the open palette to your device.
 - Each window keeps its own colour and section, and gets them back when the session is restored.

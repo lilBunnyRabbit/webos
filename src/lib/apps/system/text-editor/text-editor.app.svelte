@@ -6,7 +6,8 @@
     type ShortcutsService,
   } from "$lib/core/api";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
-  import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { is_system_path, is_temporary_path } from "$lib/core/api/services/files/hierarchy";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, CopyButton, EmptyState, IconButton, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn, format_bytes, error_message } from "$lib/core/utils";
   import { on_idle } from "$lib/core/utils/idle";
@@ -18,7 +19,6 @@
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     LockSimple as LockSimpleIcon,
     TextAlignLeft as TextAlignLeftIcon,
     Warning as WarningIcon,
@@ -73,6 +73,8 @@
   /** OS files (/etc, /var, /tmp) are for reading; a change can only be saved as a copy elsewhere. */
   const read_only = $derived(path !== null && is_system_path(path));
   const name = $derived(path ? base_name(path) : (device_name ?? "Untitled"));
+  const file_name = $derived(path || device_name ? name : "Untitled.txt");
+  const folder = $derived(path ? parent_path(path) : undefined);
   const is_markdown = $derived(language_for(name) === Language.MARKDOWN);
   const mode = $derived(is_markdown ? markdown_mode.value : MarkdownMode.EDIT);
 
@@ -184,10 +186,28 @@
     if (!(await discard_ok())) return;
     const chosen = await win.pick_file({
       accept: manifest.associations,
-      start_path: path ? parent_path(path) : undefined,
+      start_path: folder,
       title: "Open in Text Editor",
     });
-    if (chosen) await load(chosen);
+    if (chosen) await take(chosen);
+  }
+
+  async function open_picked([target]: string[]) {
+    if (await discard_ok()) await take(target);
+  }
+
+  /** A device file's copy in /tmp goes at the next boot, so it opens as an unsaved file: editable, and Save asks where. */
+  async function take(target: string) {
+    if (!is_temporary_path(target)) return load(target);
+    const id = ++load_id;
+    try {
+      const file = await files.get_file(target);
+      if (!file) throw new Error(`File not found: ${target}`);
+      const content = await file.text();
+      if (id === load_id) open_untitled(file.name, content);
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
+    }
   }
 
   async function write(target: string): Promise<boolean> {
@@ -226,7 +246,7 @@
 
   async function save_as(): Promise<boolean> {
     const target = await win.pick_save({
-      name: path ? name : (device_name ?? "Untitled.txt"),
+      name: file_name,
       accept: manifest.associations,
       start_path: path && !read_only ? parent_path(path) : "/home",
     });
@@ -324,9 +344,10 @@
 <div class="flex h-full flex-col">
   <Toolbar>
     <IconButton label="New" size="sm" onclick={new_file}><FilePlusIcon weight="bold" /></IconButton>
-    <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" variant="quiet" accept={manifest.associations} start_path={folder} onopen={open_picked} />
     <IconButton label="Save" size="sm" disabled={read_only} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
     <IconButton label="Save as…" size="sm" onclick={save_as}><FloppyDiskBackIcon weight="bold" /></IconButton>
+    <DownloadButton icon_only size="sm" variant="quiet" disabled={status !== Status.READY} results={() => ({ name: file_name, blob: new Blob([text]) })} />
     <Separator vertical />
     <span class="min-w-0 flex-1 truncate font-mono text-2xs text-foreground/80" title={path ?? "Not saved yet"}>{path ?? "Not saved yet"}</span>
     {#if is_markdown}
@@ -384,11 +405,11 @@
           <div class="grid place-items-center"><Spinner label="Reading file" /></div>
         {:else if status === Status.MISSING}
           <EmptyState icon={WarningCircleIcon} tone="error" title="File not found" description={path ?? ""}>
-            {#snippet actions()}<Button variant="primary" onclick={open}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+            {#snippet actions()}<OpenButton variant="primary" accept={manifest.associations} start_path={folder} onopen={open_picked} />{/snippet}
           </EmptyState>
         {:else}
           <EmptyState icon={WarningCircleIcon} tone="error" title="Couldn't read the file" description={error}>
-            {#snippet actions()}<Button variant="primary" onclick={open}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+            {#snippet actions()}<OpenButton variant="primary" accept={manifest.associations} start_path={folder} onopen={open_picked} />{/snippet}
           </EmptyState>
         {/if}
       </div>

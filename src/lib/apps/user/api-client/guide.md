@@ -7,13 +7,14 @@
 
 ## The response
 
-Status, time, size and headers, with the body shown pretty or raw. **Save body** saves it as a file.
+Status, time, size and headers, with the body shown pretty or raw. **Download body** sends it to your device; the arrow saves it to your WebOS files.
 
-The download button next to Send streams a response straight into Downloads, with progress and Cancel. Use it for big files.
+The download button next to Send fetches a response straight to your device, with progress and Cancel. Use it for big files. Its arrow puts it in the WebOS Downloads folder.
 
 ## Files
 
 - One `.http` or `.rest` file holds many requests. Add, delete and switch between them in the side list, or the menu at the top in a narrow window.
+- The folder button opens a file from your device, and **Download** in the toolbar sends the requests to it.
 - Save with Ctrl+S, Save as with Ctrl+Shift+S. Opening an `.http` file from File Explorer opens it here.
 
 ## Limits

@@ -6,6 +6,7 @@
     type AppsService,
     type DialogsService,
     type FilesService,
+    type MenuItem,
     type NotificationsService,
     type SettingsService,
     type ShortcutsService,
@@ -16,8 +17,10 @@
   import { is_system_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name, file_stem, parent_path } from "$lib/core/api/services/files/path";
   import { print_html } from "$lib/core/utils/print";
+  import { import_device_files } from "$lib/core/components/files/picker";
   import { pick_device_files } from "$lib/core/utils/device-file";
-  import { ImageFormat, save_image } from "$kit/utils/image";
+  import { download_blob } from "$lib/core/utils/download";
+  import { encode_image, ImageFormat, save_image } from "$kit/utils/image";
   import {
     ArrowClockwise as ArrowClockwiseIcon,
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
@@ -28,6 +31,7 @@
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
     Devices as DevicesIcon,
+    DownloadSimple as DownloadSimpleIcon,
     Eraser as EraserIcon,
     Export as ExportIcon,
     Eye as EyeIcon,
@@ -191,6 +195,15 @@
     }
   }
 
+  async function open_device() {
+    try {
+      const [path] = await import_device_files([EXTENSION]);
+      if (path && (await discard_ok())) await load(path);
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
+    }
+  }
+
   async function open() {
     if (!(await discard_ok())) return;
     const chosen = await win.pick_file({
@@ -236,6 +249,10 @@
     return file_path && !read_only ? write(file_path) : save_as();
   }
 
+  function download() {
+    download_blob(new Blob([serialize_project(editor.project)]), file_name);
+  }
+
   function has_ink(): boolean {
     if (drawn) return true;
     notifications.notify(app_id, { type: NotificationType.WARNING, title: "Nothing to export yet", message: "Draw at least one character first." });
@@ -244,25 +261,25 @@
 
   const safe_name = (name: string) => name.replace(/[\\/:*?"<>|]/g, "-").trim() || "Untitled";
 
-  async function save_font(name: string, extension: ".ttf" | ".ttc", snapshot: FontProject, build: () => Uint8Array<ArrayBuffer>): Promise<boolean> {
-    const type = extension === ".ttc" ? "font/collection" : "font/ttf";
-    const path = await win.pick_save({
-      name: `${name}${extension}`,
-      accept: [extension, type],
-      start_path: file_path && !read_only ? parent_path(file_path) : "/home",
-      title: "Export font",
-    });
-    if (!path) return false;
-    const target = with_extension(path, extension);
+  interface FontFile {
+    name: string;
+    extension: ".ttf" | ".ttc";
+    snapshot: FontProject;
+    build: () => Uint8Array<ArrayBuffer>;
+  }
+
+  const font_type = ({ extension }: FontFile) => (extension === ".ttc" ? "font/collection" : "font/ttf");
+  const font_blob = (font: FontFile) => new Blob([font.build()], { type: font_type(font) });
+
+  function report_font(snapshot: FontProject) {
+    achievements.achieve("first-font");
+    if (has_alphabet(snapshot)) achievements.achieve("alphabet");
+  }
+
+  function download_font(font: FontFile): boolean {
     try {
-      await write_file(target, new Blob([build()], { type }));
-      notifications.notify(app_id, {
-        title: "Font exported",
-        message: `${drawn} ${drawn === 1 ? "character" : "characters"} · ${target}`,
-        actions: [{ label: "Open", on_click: () => void apps.open(target) }],
-      });
-      achievements.achieve("first-font");
-      if (has_alphabet(snapshot)) achievements.achieve("alphabet");
+      download_blob(font_blob(font), `${font.name}${font.extension}`);
+      report_font(font.snapshot);
       return true;
     } catch (reason) {
       report_error(app_id, "Couldn't export the font", reason);
@@ -270,8 +287,32 @@
     }
   }
 
-  function export_variable(italic: boolean) {
-    const snapshot = editor.project;
+  async function save_font(font: FontFile): Promise<boolean> {
+    const { name, extension, snapshot } = font;
+    const path = await win.pick_save({
+      name: `${name}${extension}`,
+      accept: [extension, font_type(font)],
+      start_path: file_path && !read_only ? parent_path(file_path) : "/home",
+      title: "Export font",
+    });
+    if (!path) return false;
+    const target = with_extension(path, extension);
+    try {
+      await write_file(target, font_blob(font));
+      notifications.notify(app_id, {
+        title: "Font exported",
+        message: `${drawn} ${drawn === 1 ? "character" : "characters"} · ${target}`,
+        actions: [{ label: "Open", on_click: () => void apps.open(target) }],
+      });
+      report_font(snapshot);
+      return true;
+    } catch (reason) {
+      report_error(app_id, "Couldn't export the font", reason);
+      return false;
+    }
+  }
+
+  async function export_variable(snapshot: FontProject, italic: boolean, deliver: (font: FontFile) => boolean | Promise<boolean>) {
     const blocked = variable_blockers(snapshot, italic);
     if (blocked.length) {
       notifications.notify(app_id, {
@@ -282,9 +323,8 @@
       return;
     }
     const stem = safe_name(file_stem(file_name) || project.name);
-    void save_font(italic ? `${stem}-Italic-VF` : `${stem}-VF`, ".ttf", snapshot, () => build_variable(snapshot, italic)).then((done) => {
-      if (done) achievements.achieve("variable");
-    });
+    const done = await deliver({ name: italic ? `${stem}-Italic-VF` : `${stem}-VF`, extension: ".ttf", snapshot, build: () => build_variable(snapshot, italic) });
+    if (done) achievements.achieve("variable");
   }
 
   async function use_as_app_font(role: FontRole) {
@@ -304,18 +344,22 @@
     const faces = project_faces(project);
     const single = project.weights.length < 2;
     const face_id = (face: Face) => `face:${face.weight}:${face.italic ? "i" : ""}`;
-    const choice = await dialogs.menu(
+    const fonts = (prefix: "" | "save:"): MenuItem[] => [
+      { id: `${prefix}family`, label: prefix ? "Font family (.ttc)" : "Download font family (.ttc)", icon: prefix ? undefined : DownloadSimpleIcon },
+      { label: prefix ? "One face (.ttf)" : "Download one face (.ttf)", items: faces.map((face) => ({ id: `${prefix}${face_id(face)}`, label: style_name(face.weight, face.italic) })) },
+      {
+        label: prefix ? "Variable font (.ttf)" : "Download variable font (.ttf)",
+        items: [
+          { id: `${prefix}variable:upright`, label: "Upright", disabled: single },
+          ...(project.italic ? [{ id: `${prefix}variable:italic`, label: "Italic", disabled: single }] : []),
+        ],
+      },
+    ];
+    const picked = await dialogs.menu(
       [
-        { id: "family", label: "Font family (.ttc)", icon: ExportIcon },
-        { label: "One face (.ttf)", items: faces.map((face) => ({ id: face_id(face), label: style_name(face.weight, face.italic) })) },
-        {
-          label: "Variable font (.ttf)",
-          items: [
-            { id: "variable:upright", label: "Upright", disabled: single },
-            ...(project.italic ? [{ id: "variable:italic", label: "Italic", disabled: single }] : []),
-          ],
-        },
+        ...fonts(""),
         { separator: true },
+        { label: "Save to WebOS files", icon: FloppyDiskIcon, items: fonts("save:") },
         {
           label: "Use as app font",
           icon: TextAaIcon,
@@ -327,14 +371,18 @@
       ],
       { anchor: anchor_of(event) }
     );
-    if (!choice || !has_ink()) return;
+    if (!picked || !has_ink()) return;
+    const saving = picked.startsWith("save:");
+    const choice = saving ? picked.slice(5) : picked;
+    const deliver = saving ? save_font : download_font;
     const snapshot = editor.project;
     const stem = safe_name(file_stem(file_name) || project.name);
-    if (choice === "family") void save_font(stem, ".ttc", snapshot, () => build_family(snapshot));
+    if (choice === "family") void deliver({ name: stem, extension: ".ttc", snapshot, build: () => build_family(snapshot) });
     else if (choice.startsWith("face:")) {
       const face = faces.find((item) => face_id(item) === choice)!;
-      void save_font(`${stem}-${style_name(face.weight, face.italic).replaceAll(" ", "")}`, ".ttf", snapshot, () => build_face(snapshot, face));
-    } else if (choice.startsWith("variable:")) export_variable(choice === "variable:italic");
+      const name = `${stem}-${style_name(face.weight, face.italic).replaceAll(" ", "")}`;
+      void deliver({ name, extension: ".ttf", snapshot, build: () => build_face(snapshot, face) });
+    } else if (choice.startsWith("variable:")) void export_variable(snapshot, choice === "variable:italic", deliver);
     else if (choice === "app:sans") void use_as_app_font(FontRole.SANS);
     else if (choice === "app:mono") void use_as_app_font(FontRole.MONO);
   }
@@ -347,15 +395,29 @@
     }
   }
 
-  async function save_template(set: CharSet) {
+  function template_canvas(set: CharSet): OffscreenCanvas {
     const scale = PNG_DPI / 25.4;
     const canvas = new OffscreenCanvas(Math.round(PAGE.width * scale), Math.round(PAGE.height * scale));
     draw_template(canvas.getContext("2d")!, template_layout(set), project.metrics, project.name);
+    return canvas;
+  }
+
+  const template_name = (set: CharSet) => `${project.name} ${CHAR_SET_LABELS[set]} template.png`;
+
+  async function download_template(set: CharSet) {
+    try {
+      download_blob(await encode_image(template_canvas(set), ImageFormat.PNG), template_name(set));
+    } catch (reason) {
+      report_error(app_id, "Couldn't make the template", reason);
+    }
+  }
+
+  async function save_template(set: CharSet) {
     await save_image({
       app_id,
       window: win,
-      canvas,
-      name: `${project.name} ${CHAR_SET_LABELS[set]} template.png`,
+      canvas: template_canvas(set),
+      name: template_name(set),
       format: ImageFormat.PNG,
       start_path: file_path && !read_only ? parent_path(file_path) : "/home",
     });
@@ -442,12 +504,15 @@
     const choice = await dialogs.menu(
       [
         { id: "new", label: "New font", icon: FilePlusIcon },
-        { id: "open", label: "Open…", icon: FolderOpenIcon, shortcut: "Mod+O" },
+        { id: "open-device", label: "Open from this device…", icon: DevicesIcon },
+        { id: "open", label: "Open from WebOS files…", icon: FolderOpenIcon, shortcut: "Mod+O" },
         { id: "save", label: "Save", icon: FloppyDiskIcon, shortcut: "Mod+S" },
         { id: "save-as", label: "Save as…", icon: FloppyDiskBackIcon, shortcut: "Mod+Shift+S" },
+        { id: "download", label: "Download project", icon: DownloadSimpleIcon },
         { separator: true },
         { label: "Print template", icon: PrinterIcon, items: per_set("print") },
-        { label: "Save template as PNG", icon: ImageIcon, items: per_set("png") },
+        { label: "Download template as PNG", icon: ImageIcon, items: per_set("png") },
+        { label: "Save template to WebOS files", icon: FloppyDiskIcon, items: per_set("save-png") },
         ...(has_guides(project) ? [{ separator: true as const }, { id: "clear-guides", label: "Clear guides", icon: TrashIcon, danger: true }] : []),
       ],
       { anchor: anchor_of(event) }
@@ -457,9 +522,12 @@
     else if (choice === "open") void open();
     else if (choice === "save") void save();
     else if (choice === "save-as") void save_as();
+    else if (choice === "open-device") void open_device();
+    else if (choice === "download") download();
     else if (choice === "clear-guides") void remove_guides();
     else if (choice.startsWith("print:")) void print_template(choice.slice(6) as CharSet);
-    else if (choice.startsWith("png:")) void save_template(choice.slice(4) as CharSet);
+    else if (choice.startsWith("png:")) void download_template(choice.slice(4) as CharSet);
+    else if (choice.startsWith("save-png:")) void save_template(choice.slice(9) as CharSet);
   }
 
   async function scan_menu(event: MouseEvent) {

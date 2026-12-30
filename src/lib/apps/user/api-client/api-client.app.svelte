@@ -3,15 +3,15 @@
   import { is_system_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { Language } from "$kit/components/code";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Input, Segmented, Select, Spinner, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import {
-    DownloadSimple as DownloadSimpleIcon,
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     PaperPlaneTilt as PaperPlaneTiltIcon,
     Plus as PlusIcon,
     Trash as TrashIcon,
@@ -156,10 +156,10 @@
     select(0);
   }
 
-  async function open() {
-    if (!(await discard_ok())) return;
-    const chosen = await win.pick_file({ accept: HTTP_FILES, start_path: path ? parent_path(path) : undefined, title: "Open in API Client" });
-    if (chosen) await load(chosen);
+  const folder = $derived(path ? parent_path(path) : undefined);
+
+  async function open_picked([target]: string[]) {
+    if (await discard_ok()) await load(target);
   }
 
   async function write(target: string): Promise<boolean> {
@@ -177,9 +177,11 @@
     }
   }
 
+  const file_name = $derived(path ? name : "requests.http");
+
   async function save_as(): Promise<boolean> {
     const target = await win.pick_save({
-      name: path ? name : "requests.http",
+      name: file_name,
       accept: HTTP_FILES,
       start_path: path && !is_system_path(path) ? parent_path(path) : "/home",
     });
@@ -225,7 +227,15 @@
     controller = null;
   }
 
-  async function download_request() {
+  async function request_file(): Promise<DownloadFile | null> {
+    const request = prepared();
+    if (!request) return null;
+    const result = await download(APP_ID, request, { folder: null });
+    const blob = result.ok ? await files.get_file(result.path) : null;
+    return result.ok && blob ? { name: result.name, blob } : null;
+  }
+
+  async function save_request() {
     const request = prepared();
     if (!request) return;
     try {
@@ -235,10 +245,12 @@
     }
   }
 
+  const body_name = (from: ApiResponse) => download_name(from.url, header_value(from.headers, "content-disposition") ?? null, from.content_type);
+
   async function save_body() {
     if (!response) return;
     const target = await win.pick_save({
-      name: download_name(response.url, header_value(response.headers, "content-disposition") ?? null, response.content_type),
+      name: body_name(response),
       start_path: "/home/Downloads",
     });
     if (!target) return;
@@ -282,21 +294,24 @@
 <div class="flex h-full flex-col">
   <Toolbar>
     <IconButton size="sm" label="New" onclick={new_file}><FilePlusIcon /></IconButton>
-    <IconButton size="sm" label="Open…" onclick={open}><FolderOpenIcon /></IconButton>
+    <OpenButton icon_only size="sm" variant="quiet" accept={HTTP_FILES} start_path={folder} onopen={open_picked} />
     <IconButton size="sm" label="Save" onclick={save}><FloppyDiskIcon /></IconButton>
     <IconButton size="sm" label="Save as…" onclick={save_as}><FloppyDiskBackIcon /></IconButton>
+    <DownloadButton icon_only size="sm" variant="quiet" disabled={loading || !!load_error} results={() => ({ name: file_name, blob: new Blob([serialize_http(doc)]) })} />
     <span class="min-w-0 flex-1 truncate font-mono text-2xs text-foreground/65" title={path ?? "Not saved yet"}>
       {name}{dirty ? " •" : ""}
     </span>
-    <Select
-      size="sm"
-      aria-label="Request"
-      class="w-auto max-w-48 @3xl:hidden"
-      options={request_options}
-      bind:value={() => String(selected), (value) => select(Number(value))}
-    />
-    <IconButton size="sm" label="Add request" class="@3xl:hidden" onclick={add_request}><PlusIcon /></IconButton>
-    <IconButton size="sm" label="Delete request" class="@3xl:hidden" onclick={remove_request}><TrashIcon /></IconButton>
+    <div class="flex items-center gap-1.5 @3xl:hidden">
+      <Select
+        size="sm"
+        aria-label="Request"
+        class="w-auto max-w-48"
+        options={request_options}
+        bind:value={() => String(selected), (value) => select(Number(value))}
+      />
+      <IconButton size="sm" label="Add request" onclick={add_request}><PlusIcon /></IconButton>
+      <IconButton size="sm" label="Delete request" onclick={remove_request}><TrashIcon /></IconButton>
+    </div>
   </Toolbar>
 
   {#if loading}
@@ -304,7 +319,7 @@
   {:else if load_error}
     <EmptyState icon={WarningCircleIcon} tone="error" title="Couldn't open the file" description={load_error}>
       {#snippet actions()}
-        <Button size="sm" onclick={open}>Open a file…</Button>
+        <OpenButton size="sm" accept={HTTP_FILES} start_path={folder} onopen={open_picked} />
         <Button size="sm" variant="quiet" onclick={new_file}>New</Button>
       {/snippet}
     </EmptyState>
@@ -368,7 +383,7 @@
                 {:else}
                   <Button size="sm" variant="primary" onclick={send_request}><PaperPlaneTiltIcon />Send</Button>
                 {/if}
-                <IconButton size="sm" variant="secondary" label="Download to Downloads" onclick={download_request}><DownloadSimpleIcon /></IconButton>
+                <DownloadButton icon_only size="sm" label="Download the response" results={request_file} onsave={save_request} />
               </div>
             </div>
 
@@ -429,7 +444,7 @@
                 {#if problem.detail}<p class="text-foreground/80">{problem.detail}</p>{/if}
               </div>
             {:else if response}
-              <ResponseView {response} onsave={save_body} />
+              <ResponseView {response} file_name={body_name(response)} onsave={save_body} />
             {:else}
               <EmptyState icon={PaperPlaneTiltIcon} title="No response yet" description="Send the request to see its status, headers and body." />
             {/if}

@@ -18,6 +18,8 @@
     CaretDown as CaretDownIcon,
     CornersOut as CornersOutIcon,
     Export as ExportIcon,
+    Devices as DevicesIcon,
+    DownloadSimple as DownloadSimpleIcon,
     FilePlus as FilePlusIcon,
     FlipHorizontal as FlipHorizontalIcon,
     FlipVertical as FlipVerticalIcon,
@@ -35,7 +37,7 @@
   import { palette_rgba } from "./color";
   import { insert_frame, transform_sprite, Transform } from "./document";
   import { Editor } from "./editor.svelte";
-  import { write_animated_svg, write_frame_svg, write_gif } from "./export";
+  import { animation_svg, frame_blob, sprite_gif } from "./export";
   import { EXTENSION, serialize_sprite } from "./format";
   import HopspriteLayers from "./hopsprite-layers.svelte";
   import HopspriteExportPopover, { type ExportRequest } from "./hopsprite-export-popover.svelte";
@@ -57,6 +59,8 @@
   import { Tool, TOOL_KEYS, TOOL_LABELS, TOOLS, type ToolSettings } from "./tools";
   import { Viewport } from "./viewport.svelte";
   import { report_error } from "$kit/utils/report-error";
+  import { import_device_files } from "$lib/core/components/files/picker";
+  import { download_blob, type DownloadFile } from "$lib/core/utils/download";
 
   const { path: initial_path }: { path?: string } = $props();
   const { app_id, window_id, window: win, storage, achievements } = get_app_context();
@@ -149,6 +153,15 @@
     }
   }
 
+  async function open_device() {
+    try {
+      const [path] = await import_device_files([EXTENSION, "image/*"]);
+      if (path && (await discard_ok())) await load(() => read_path(path), path, base_name(path));
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
+    }
+  }
+
   async function open() {
     if (!(await discard_ok())) return;
     const chosen = await win.pick_file({
@@ -196,44 +209,61 @@
     return write(path.toLowerCase().endsWith(EXTENSION) ? path : `${path}${EXTENSION}`);
   }
 
+  function download() {
+    editor.drop();
+    download_blob(new Blob([serialize_sprite(editor.sprite)]), sprite_name_for(file_name));
+  }
+
   function save(): Promise<boolean> {
     return file_path && !read_only ? write(file_path) : save_as();
   }
 
-  async function export_file(request: ExportRequest) {
+  const export_name = (request: ExportRequest) => `${file_stem(file_name) || "sprite"}.${request.format}`;
+
+  /** Renders the export; `target` also writes it there, `null` leaves it for a download. */
+  async function render_export(request: ExportRequest, target: string | null): Promise<Blob | null> {
     editor.drop();
     playing = false;
+    const snapshot = editor.sprite;
+    const name = target ? base_name(target) : export_name(request);
     const gif = request.format === "gif";
-    const extension = gif ? ".gif" : ".svg";
+    if (request.kind === "animation") {
+      const order = frame_sequence(request.range, request.direction);
+      const blob = gif
+        ? await sprite_gif(app_id, { name, target }, snapshot, { scale: request.scale, order, loop: request.loop })
+        : await animation_svg(app_id, { name, target }, snapshot, request);
+      if (blob) report_animation(order);
+      return blob;
+    }
+    if (gif) return sprite_gif(app_id, { name, target }, snapshot, { scale: request.scale, order: [editor.frame], loop: false });
+    const blob = frame_blob(snapshot, editor.frame, request.scale);
+    if (target) {
+      await write_text(target, blob);
+      notifications.notify(app_id, { title: "Frame exported", message: target, actions: [{ label: "Open", on_click: () => void apps.open(target) }] });
+    }
+    return blob;
+  }
+
+  async function export_result(request: ExportRequest): Promise<DownloadFile | null> {
+    const name = export_name(request);
+    const blob = await render_export(request, null);
+    return blob && { name, blob };
+  }
+
+  async function save_export(request: ExportRequest) {
+    const gif = request.format === "gif";
+    const extension = `.${request.format}`;
     const path = await win.pick_save({
-      name: `${file_stem(file_name) || "sprite"}${extension}`,
+      name: export_name(request),
       accept: gif ? [".gif", "image/gif"] : [".svg", "image/svg+xml"],
       start_path: file_path && !read_only ? parent_path(file_path) : "/home",
       title: `Export ${request.kind === "frame" ? "frame" : "animation"} as ${gif ? "GIF" : "SVG"}`,
     });
     if (!path) return;
-    const target = path.toLowerCase().endsWith(extension) ? path : `${path}${extension}`;
-    const snapshot = editor.sprite;
-    if (request.kind === "animation") {
-      const order = frame_sequence(request.range, request.direction);
-      const on_done = () => report_animation(order);
-      if (gif) await write_gif(app_id, target, snapshot, { scale: request.scale, order, loop: request.loop }, on_done);
-      else await write_animated_svg(app_id, target, snapshot, request, on_done);
-      return;
-    }
-    if (gif) {
-      await write_gif(app_id, target, snapshot, { scale: request.scale, order: [editor.frame], loop: false });
-      return;
-    }
     try {
-      await write_frame_svg(target, snapshot, editor.frame, request.scale);
-      notifications.notify(app_id, {
-        title: "Frame exported",
-        message: target,
-        actions: [{ label: "Open", on_click: () => void apps.open(target) }],
-      });
+      await render_export(request, path.toLowerCase().endsWith(extension) ? path : `${path}${extension}`);
     } catch (reason) {
-      report_error(app_id, "Couldn't export the SVG", reason);
+      report_error(app_id, "Couldn't export the sprite", reason);
     }
   }
 
@@ -249,9 +279,11 @@
     const choice = await dialogs.menu(
       [
         { id: "new", label: "New sprite…", icon: FilePlusIcon },
-        { id: "open", label: "Open…", icon: FolderOpenIcon, shortcut: "Mod+O" },
+        { id: "open-device", label: "Open from this device…", icon: DevicesIcon },
+        { id: "open", label: "Open from WebOS files…", icon: FolderOpenIcon, shortcut: "Mod+O" },
         { id: "save", label: "Save", icon: FloppyDiskIcon, shortcut: "Mod+S" },
         { id: "save-as", label: "Save as…", icon: FloppyDiskBackIcon, shortcut: "Mod+Shift+S" },
+        { id: "download", label: "Download sprite", icon: DownloadSimpleIcon },
         { separator: true },
         { id: "size", label: "Sprite size…", icon: ResizeIcon },
         {
@@ -275,9 +307,11 @@
     );
     if (!choice) return;
     if (choice === "new") document.getElementById(`new-${popover}`)?.showPopover();
+    else if (choice === "open-device") void open_device();
     else if (choice === "open") void open();
     else if (choice === "save") void save();
     else if (choice === "save-as") void save_as();
+    else if (choice === "download") download();
     else if (choice === "size") document.getElementById(`size-${popover}`)?.showPopover();
     else if (choice.startsWith("tile:")) prefs.tile.value = Number(choice.slice(5));
     else {
@@ -552,7 +586,7 @@
 
 <HopspriteNewPopover id="new-{popover}" anchor="--file-{popover}" oncreate={create} />
 <HopspriteSizePopover id="size-{popover}" anchor="--file-{popover}" {editor} />
-<HopspriteExportPopover id="export-{popover}" anchor="--export-{popover}" {editor} onexport={export_file} />
+<HopspriteExportPopover id="export-{popover}" anchor="--export-{popover}" {editor} result={export_result} onsave={save_export} />
 <HopspriteColorPopover
   id="color-{popover}"
   anchor={palette_in_popover ? `--dock-wells-${popover}` : `--wells-${popover}`}

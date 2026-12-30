@@ -28,4 +28,4 @@ Every line runs along X (across), Y (into the depth) or Z (up), at the length yo
 
 ## Saving
 
-The **File** menu saves .wire files (Ctrl+S) and exports the current view as PNG or SVG.
+The **File** menu saves .wire files (Ctrl+S), opens one from your device, and downloads the drawing or the current view as PNG or SVG. **Save picture to WebOS files** keeps the picture here instead.

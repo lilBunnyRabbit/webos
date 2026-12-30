@@ -12,5 +12,5 @@
 
 ## Saving and sending
 
-- The **File** menu (the notebook name on a phone) makes a new notebook, opens one, and saves it (Ctrl+S, Ctrl+Shift+S for Save as). Notebooks are `.proposals.md` files.
+- The **File** menu (the notebook name on a phone) makes a new notebook, opens one from your device or your WebOS files, saves it (Ctrl+S, Ctrl+Shift+S for Save as) and downloads it. Notebooks are `.proposals.md` files.
 - **Send** shares the whole notebook or only the open proposal as one Markdown file. Where your browser can share files it opens the share sheet; otherwise the file downloads. Sending doesn't change your saved notebook.

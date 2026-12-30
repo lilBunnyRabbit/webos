@@ -12,4 +12,4 @@
 
 ## Your brackets
 
-Every bracket is a `.bracket` file in Documents, saved after each result. Click or tap its name at the top to rename it, and the back arrow to see all your brackets. You can also open a `.bracket` file from your device.
+Every bracket is a `.bracket` file in Documents, saved after each result. Click or tap its name at the top to rename it, and the back arrow to see all your brackets. The folder button opens a `.bracket` file from your device and keeps a copy in Documents. **Download** sends the open bracket back.

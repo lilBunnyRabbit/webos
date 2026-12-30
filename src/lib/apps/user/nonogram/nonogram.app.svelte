@@ -72,7 +72,10 @@
 
   async function open() {
     const chosen = await win.pick_file({ accept: [NONOGRAM_EXTENSION], title: "Open puzzle" });
-    if (!chosen) return;
+    if (chosen) await open_path(chosen);
+  }
+
+  async function open_path(chosen: string) {
     try {
       source = { kind: "file", path: chosen, drawing: await read(chosen) };
       load_error = null;
@@ -120,7 +123,7 @@
   {/if}
   {#if testing}
     {#key testing}
-      <Play source={{ kind: "test", drawing: testing }} on_back={() => (testing = null)} on_open={open} on_create={() => {}} on_free={() => {}} />
+      <Play source={{ kind: "test", drawing: testing }} on_back={() => (testing = null)} on_open={open} on_pick={open_path} on_create={() => {}} on_free={() => {}} />
     {/key}
   {:else if !editing}
     {#key source}
@@ -128,6 +131,7 @@
         {source}
         {on_solved}
         on_open={open}
+        on_pick={open_path}
         on_create={() => (editing = { drawing: blank_drawing(), path: null })}
         on_edit={() => source.kind === "file" && (editing = { drawing: source.drawing, path: source.path })}
         on_free={() => (source = { kind: "free" })}

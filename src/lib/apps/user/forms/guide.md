@@ -9,7 +9,7 @@ Write in **Build**: the text on the left, a live preview on the right (below it 
 
 **Example** loads a sample form. **AI prompt** copies a prompt you can give any AI chat, with what the form is for, to get a form back in this format.
 
-Forms are `.form.md` files. Save with Ctrl+S, save under a new name with Ctrl+Shift+S, open one with Ctrl+O.
+Forms are `.form.md` files. Save with Ctrl+S, save under a new name with Ctrl+Shift+S, open one with Ctrl+O. The folder button opens one from your device, and **Download** sends the form (or, in **Answers**, the answers file) to it.
 
 ## Sharing it
 
@@ -21,4 +21,4 @@ Whoever opens the link fills the form in, adds their name if they like, and pres
 
 Paste an answer code into the box on the start screen or in **Answers**, or just paste it anywhere in the window. Forms finds the form it belongs to in your home folder and saves the answer next to it, in a `.answers` file with the same name.
 
-In **Answers**, see a **Summary** per question, **Each** answer on its own, or **Compare** them side by side. **CSV** exports them for a spreadsheet. **Fill** shows the form as people see it.
+In **Answers**, see a **Summary** per question, **Each** answer on its own, or **Compare** them side by side. **CSV** downloads them for a spreadsheet. **Fill** shows the form as people see it.

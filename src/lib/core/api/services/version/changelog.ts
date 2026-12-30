@@ -5,6 +5,46 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.28.0",
+    date: "2026-12-30",
+    title: "Your documents, on your device",
+    changes: [
+      {
+        kind: NEW,
+        apps: [
+          "text-editor",
+          "warren",
+          "paint",
+          "wireframe",
+          "image-editor",
+          "hopsprite",
+          "font-maker",
+          "forms",
+          "tape-sketch",
+          "proposals",
+          "brackets",
+          "recipe-box",
+          "algorithms",
+          "nonogram",
+          "funky",
+          "api-client",
+          "color-tools",
+        ],
+        text: "Document apps open files straight from your device and have a Download that sends what's on screen, unsaved edits included. Save works as before.",
+      },
+      {
+        kind: IMPROVED,
+        apps: ["warren", "wireframe", "hopsprite", "font-maker", "forms", "tape-sketch", "moonrabbit", "api-client"],
+        text: "Exports download right away: Word and Markdown, pictures, GIFs, fonts, CSV and API responses. Saving them to your WebOS files is one step further.",
+      },
+      {
+        kind: FIXED,
+        apps: ["brackets", "color-tools", "recipe-box", "nonogram", "forms"],
+        text: "Edits to a file opened from your device through the file picker are no longer lost after a restart in Brackets, Color Tools, Recipe Box, Nonogram and Forms.",
+      },
+    ],
+  },
+  {
     version: "4.27.0",
     date: "2026-12-30",
     title: "PDF, video and picture tools, straight to your device",

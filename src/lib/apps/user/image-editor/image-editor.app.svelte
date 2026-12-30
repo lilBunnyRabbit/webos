@@ -1,12 +1,14 @@
 <script lang="ts">
   import kernel, { Platform, ShortcutCategory, type NotificationsService, type ShortcutsService } from "$lib/core/api";
   import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, Checkbox, EmptyState, IconButton, Input, Segmented, Select, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import {
     FORMAT_OPTIONS,
     ImageFormat,
+    encode_image,
     extension_for,
     format_of,
     has_files,
@@ -29,7 +31,6 @@
     FlipVertical as FlipVerticalIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
     Sliders as SlidersIcon,
@@ -63,6 +64,7 @@
   import { render_final, render_operations } from "./render";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { report_error } from "$kit/utils/report-error";
 
   const { path: initial_path }: { path?: string } = $props();
@@ -309,6 +311,10 @@
     if (chosen) await open_image(() => load_image_at(chosen));
   }
 
+  async function open_picked([path]: string[]) {
+    if (await discard_ok()) await open_image(() => load_image_at(path));
+  }
+
   async function take(files: File[]) {
     const [file] = files;
     if (file && (await discard_ok())) await open_image(() => load_image(file));
@@ -347,6 +353,12 @@
   function save(): Promise<boolean> {
     if (can_overwrite && file_format) return write(file_path!, file_format);
     return save_to_picker(file_format ?? ImageFormat.PNG);
+  }
+
+  async function download_file(format: ImageFormat): Promise<DownloadFile | null> {
+    if (!source) return null;
+    const canvas = render_final(source.bitmap, doc.operations, doc.adjustments);
+    return { name: name_for_format(file_name, format, extension_for(format)), blob: await encode_image(canvas, format, prefs.value.quality / 100) };
   }
 
   function show_save_sheet() {
@@ -442,7 +454,7 @@
 </script>
 
 {#snippet open_actions(primary: boolean)}
-  <Button variant={primary ? "primary" : "secondary"} onclick={open}><FolderOpenIcon weight="bold" /> Open an image…</Button>
+  <OpenButton variant={primary ? "primary" : "secondary"} label="Open an image" accept={["image/*"]} onopen={open_picked} />
 {/snippet}
 
 {#snippet value_label(text: string)}
@@ -475,11 +487,12 @@
   {:else}
     <div class="grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton icon_only size="sm" variant="quiet" label="Open an image" accept={["image/*"]} start_path={file_path ? parent_path(file_path) : undefined} onopen={open_picked} />
         <IconButton label="Save" size="sm" onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
         <IconButton label="Save as…" size="sm" onclick={show_save_sheet} style="anchor-name: --image-editor-save-{window_id}">
           <FloppyDiskBackIcon weight="bold" />
         </IconButton>
+        <DownloadButton icon_only size="sm" variant="quiet" results={() => download_file(format_of(file_name) ?? ImageFormat.PNG)} />
         <Separator vertical />
         <IconButton label="Undo" size="sm" disabled={!undoable} onclick={do_undo}><ArrowCounterClockwiseIcon weight="bold" /></IconButton>
         <IconButton label="Redo" size="sm" disabled={!redoable} onclick={do_redo}><ArrowClockwiseIcon weight="bold" /></IconButton>
@@ -667,7 +680,7 @@
           <p class="text-ui text-foreground/65">Lossless, keeps transparency.</p>
         {/if}
         <div class="flex justify-end gap-2">
-          <Button size="sm" variant="quiet" onclick={() => save_sheet?.hidePopover()}>Cancel</Button>
+          <DownloadButton size="sm" results={() => download_file(sheet_format)} />
           <Button size="sm" variant="primary" onclick={confirm_save_as}><FloppyDiskBackIcon weight="bold" /> Choose location…</Button>
         </div>
       </div>

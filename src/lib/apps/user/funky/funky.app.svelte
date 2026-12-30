@@ -1,7 +1,8 @@
 <script lang="ts">
   import kernel, { ShortcutCategory, type DialogsService, type FilesService, type ShortcutsService } from "$lib/core/api";
   import { base_name, file_stem, parent_path } from "$lib/core/api/services/files/path";
-  import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { is_system_path, is_temporary_path } from "$lib/core/api/services/files/hierarchy";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { diagnostics_gutter, reveal, show_diagnostics, symbol_assist, token_highlight, token_theme } from "$kit/components/code";
   import { Button, EmptyState, IconButton, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
@@ -16,7 +17,6 @@
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     WarningCircle as WarningCircleIcon,
     X as XIcon,
   } from "phosphor-svelte";
@@ -52,6 +52,7 @@
   type Status = (typeof Status)[keyof typeof Status];
 
   const EXTENSION = ".fdsl";
+  const OPENS = [EXTENSION, ".xml"];
   const is_craft_path = (target: string) => target.toLowerCase().endsWith(".xml");
   const DEFAULT_SETUP: SimSetup = { preset: "cruise", script: "", plot: [] };
 
@@ -171,6 +172,8 @@
 
   const discard_ok = async () => !dirty || confirm_discard(win, name);
 
+  const folder = $derived(path ? parent_path(path) : undefined);
+
   async function new_file() {
     if (!(await discard_ok())) return;
     example = null;
@@ -180,10 +183,29 @@
 
   async function open() {
     if (!(await discard_ok())) return;
-    const chosen = await win.pick_file({ accept: [EXTENSION, ".xml"], start_path: path ? parent_path(path) : undefined, title: "Open in Funky DSL" });
-    if (!chosen) return;
-    if (is_craft_path(chosen)) await open_craft(chosen);
-    else await load(chosen);
+    const chosen = await win.pick_file({ accept: OPENS, start_path: folder, title: "Open in Funky DSL" });
+    if (chosen) await take(chosen);
+  }
+
+  async function open_picked([target]: string[]) {
+    if (is_craft_path(target) || (await discard_ok())) await take(target);
+  }
+
+  /** A device file's copy in /tmp goes at the next boot, so it opens as an unsaved file: editable, and Save asks where. */
+  async function take(target: string) {
+    if (is_craft_path(target)) return open_craft(target);
+    if (!is_temporary_path(target)) return load(target);
+    const id = ++load_id;
+    try {
+      const file = await files.get_file(target);
+      if (!file) throw new Error(`File not found: ${target}`);
+      const content = await file.text();
+      if (id !== load_id) return;
+      example = null;
+      open_untitled(file.name, content, { ...DEFAULT_SETUP });
+    } catch (reason) {
+      report_error(app_id, "Couldn't open the file", reason);
+    }
   }
 
   async function write(target: string): Promise<boolean> {
@@ -201,9 +223,10 @@
     }
   }
 
+  const file_name = $derived(path ? name : untitled_name.endsWith(EXTENSION) ? untitled_name : `${file_stem(untitled_name)}${EXTENSION}`);
+
   async function save_as(): Promise<boolean> {
-    const suggested = path ? name : untitled_name.endsWith(EXTENSION) ? untitled_name : `${file_stem(untitled_name)}${EXTENSION}`;
-    const target = await win.pick_save({ name: suggested, accept: [EXTENSION], start_path: path && !read_only ? parent_path(path) : "/home/Documents" });
+    const target = await win.pick_save({ name: file_name, accept: [EXTENSION], start_path: path && !read_only ? parent_path(path) : "/home/Documents" });
     return target ? write(target) : false;
   }
 
@@ -244,11 +267,6 @@
     } catch (reason) {
       report_error(app_id, "Couldn't read the craft", reason);
     }
-  }
-
-  async function pick_craft() {
-    const chosen = await win.pick_file({ accept: [".xml"], start_path: path ? parent_path(path) : undefined, title: "Import a SimplePlanes craft" });
-    if (chosen) await open_craft(chosen);
   }
 
   async function open_craft_as_code() {
@@ -294,9 +312,10 @@
 <div class="flex h-full flex-col">
   <Toolbar>
     <IconButton label="New" size="sm" onclick={new_file}><FilePlusIcon weight="bold" /></IconButton>
-    <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" variant="quiet" accept={OPENS} start_path={folder} onopen={open_picked} />
     <IconButton label="Save" size="sm" disabled={read_only} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
     <IconButton label="Save as…" size="sm" onclick={save_as}><FloppyDiskBackIcon weight="bold" /></IconButton>
+    <DownloadButton icon_only size="sm" variant="quiet" disabled={status !== Status.READY} results={() => ({ name: file_name, blob: new Blob([text]) })} />
     <Separator vertical />
     <Button size="sm" variant="quiet" onclick={choose_example}><BooksIcon weight="bold" /> Examples</Button>
     <IconButton label="Import a craft…" size="sm" onclick={() => (view.value = View.IMPORT)}><FileArrowUpIcon weight="bold" /></IconButton>
@@ -326,7 +345,7 @@
             <div class="grid place-items-center"><Spinner label="Reading file" /></div>
           {:else}
             <EmptyState icon={WarningCircleIcon} tone="error" title="Couldn't read the file" description={error}>
-              {#snippet actions()}<Button variant="primary" onclick={open}><FolderOpenIcon weight="bold" /> Open a file…</Button><Button onclick={new_file}>New file</Button>{/snippet}
+              {#snippet actions()}<OpenButton variant="primary" accept={OPENS} start_path={folder} onopen={open_picked} /><Button onclick={new_file}>New file</Button>{/snippet}
             </EmptyState>
           {/if}
         </div>
@@ -358,7 +377,7 @@
         {:else if panel === View.PROBLEMS}
           <FunkyProblems diagnostics={result.diagnostics} source={text} onreveal={show_span} />
         {:else if panel === View.IMPORT}
-          <FunkyImport {craft} source_name={craft_name} notes={craft_notes} onpick={pick_craft} onopen={open_craft_as_code} />
+          <FunkyImport {craft} source_name={craft_name} notes={craft_notes} {folder} onpick={open_craft} onopen={open_craft_as_code} />
         {/if}
       </div>
     </div>

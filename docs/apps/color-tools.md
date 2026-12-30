@@ -32,7 +32,7 @@ Kept per window in `storage.window("state")` (`state.ts`, each field with its ow
 ### Pick
 
 - **Screen:** `new EyeDropper().open()` where it exists (Chromium desktop). Esc's `AbortError` is ignored.
-- **Picture:** Open… (WebOS file), From device…, drop or paste (only when the window is focused and no sheet is open). The image is decoded with `load_image` and, past 2048 px on the long side, drawn smaller through an `OffscreenCanvas` (`fit_size`); its pixels are read once.
+- **Picture:** `OpenButton` (device first, WebOS files and Paste in its arrow), drop or paste (only when the window is focused and no sheet is open). The image is decoded with `load_image` and, past 2048 px on the long side, drawn smaller through an `OffscreenCanvas` (`fit_size`); its pixels are read once.
 - **Camera:** `getUserMedia({ facingMode: "environment" })` in `camera.svelte.ts`, released while the window is hidden or the section isn't shown. Tapping the viewfinder freezes that frame into the picture and picks the tapped pixel; Freeze frame does it without a pick.
 - **Sampler** (`sampler.svelte`): the picture on a canvas at its natural size, scaled by CSS. Pointer down captures, the pick lands on `lostpointercapture`. While aiming a loupe shows 11×11 pixels at 8× with the centre pixel outlined and its hex; on touch it always sits above the finger. Keyboard: arrows move one pixel (Shift ten), Enter or Space picks.
 - **Sliders:** a model `Select` (all 70 ids) and a kit `Slider` per channel over the channel's reference range (step: a thousandth of it, 1 for the byte model, whose alpha is 0–255), plus alpha. Under each, a strip of the colours that channel gives with the others held. A colour outside the chosen model's number range says so instead.
@@ -52,7 +52,7 @@ Kept per window in `storage.window("state")` (`state.ts`, each field with its ow
   { "version": 1, "name": "Sea", "colors": [{ "name": "deep", "css": "oklch(0.4 0.1 220)" }] }
   ```
 
-  `name` up to 80 characters, at most 256 colours, `css` any string `parse()` reads (up to 200 characters). Added colours are stored as `format_color(color, 5)` in their own model. The open file is a `json_file` (ADR-035 cell): edits save as you go, other windows on the same file follow. A file that fails the schema (another version, bad JSON, one unreadable colour) is shown as unreadable and left untouched. From device… copies the file into Documents under a free name.
+  `name` up to 80 characters, at most 256 colours, `css` any string `parse()` reads (up to 200 characters). Added colours are stored as `format_color(color, 5)` in their own model. The open file is a `json_file` (ADR-035 cell): edits save as you go, other windows on the same file follow. A file that fails the schema (another version, bad JSON, one unreadable colour) is shown as unreadable and left untouched. A device file is copied into Documents under a free name, since the open palette saves as you go. Download sends the open palette.
 - **Props:** `path` (`FILE_PROPS`), from the association: the window opens on Palette with that file.
 - **Guide** (`guide.md`, ADR-085): the current colour, each Pick source with its pointer and keyboard controls, the other sections in a line each, and palettes (create, add, rename, remove, open). The window's `?` button or F1 shows it; it opens by itself the first time Color Tools is launched with no props, so opening a `.palette` skips it. Keep it in step with the sections above.
 

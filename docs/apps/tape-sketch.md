@@ -77,7 +77,7 @@ Two fingers pinch, pan and turn at once. The view is a camera `{ view, rotation 
 
 ### Export
 
-PNG and SVG from the File menu, written where the save picker says, of the whole sketch upright. `export_scene` (`svg.ts:80`) builds the scene for a view that fits the sketch into about 900 px, crops to what it draws plus 24 px, and writes plain SVG. Colours are the current theme's, read from the CSS tokens and turned into sRGB hex through a 1 px canvas (`theme_palette`, `export.ts:22`) so the file opens anywhere. The PNG is that SVG drawn at 2× into a canvas. Fonts aren't embedded: the SVG asks for Hack, then the system mono.
+PNG and SVG from the File menu of the whole sketch upright: downloaded, or written where the save picker says from Save picture to WebOS files. `export_scene` (`svg.ts:80`) builds the scene for a view that fits the sketch into about 900 px, crops to what it draws plus 24 px, and writes plain SVG. Colours are the current theme's, read from the CSS tokens and turned into sRGB hex through a 1 px canvas (`theme_palette`, `export.ts:22`) so the file opens anywhere. The PNG is that SVG drawn at 2× into a canvas. Fonts aren't embedded: the SVG asks for Hack, then the system mono.
 
 ## Data
 
@@ -92,7 +92,7 @@ PNG and SVG from the File menu, written where the save picker says, of the whole
   Parsed with zod (`parse_sketch`, `format.ts:129`): a newer `version` is refused ("made by a newer Tape Sketch"), lengths must be positive, every point reference must exist, a closed path needs 3+ corners and a path needs exactly one length per edge; `snap` is normalised on read. Saved with coordinates and offsets rounded to 0.1 and lengths to 0.01 mm (`serialize_sketch`, `format.ts:146`), always as version 3.
 - **Version 2** (3.67.0 to 3.74) had `paths[].height` (mm or null) and a 3D view, no `snap` and no `check`. It still opens: every path gets `check: true`, the sketch gets the 45° set, and each non-null height becomes a marker note `↑ {height}` in the file's unit on that path's first corner (`heights_to_markers`, `format.ts:80`). A marker already on that corner gets ` · ↑ …` appended, so two heights on one corner share it. A notification says how many heights moved; saving writes version 3.
 - **Version 1** (3.65.0) had no heights and a `boxes` list (`{ id, x, y, w, d, h, note }`, an oblique W × D × H symbol). It opens through the version 2 path; the boxes are left out, counted, with a notification saying how many.
-- Opened through the `.tapesketch` association (`FILE_PROPS`, `path`). Open…, Save (Mod+S), Save as… (Mod+Shift+S), New sketch, and the dirty close guard follow Hopsprite.
+- Opened through the `.tapesketch` association (`FILE_PROPS`, `path`). Open from this device…, Open from WebOS files… (Mod+O), Save (Mod+S), Save as… (Mod+Shift+S), Download sketch (the sketch as it is, still unsaved), New sketch, and the dirty close guard follow Hopsprite.
 - `/var/lib/apps/tape-sketch/storage.json` (`storage.ts`): `snap`, the magnet on or off (the old `app.tape-sketch.snap`, moved in by the 4.0 boot copy).
 - `/var/lib/apps/tape-sketch/achievements.json`: achievements, written by the OS ([achievements](../system/services/achievements.md)).
 - No shell commands; `open` covers it through the association.

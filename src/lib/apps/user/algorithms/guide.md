@@ -24,5 +24,6 @@
 
 ## Save and share
 
-- **Save** writes the algorithm, input and settings to an `.algo` file, in Documents unless you pick another folder. Open it again with **Open…** or from File Explorer.
+- **Save** writes the algorithm, input and settings to an `.algo` file, in Documents unless you pick another folder. Open it again with the arrow beside the folder button or from File Explorer.
+- The folder button opens an `.algo` file from your device, and **Download** sends the current input to it.
 - The link button copies a link that opens this algorithm with this input on its own.

@@ -1,17 +1,20 @@
 <script lang="ts">
+  import { OpenButton } from "$lib/core/components/device";
   import { Badge, Button, CopyButton, EmptyState } from "$lib/core/components/ui";
-  import { FileArrowUp as FileArrowUpIcon, FolderOpen as FolderOpenIcon } from "phosphor-svelte";
+  import { FileArrowUp as FileArrowUpIcon } from "phosphor-svelte";
   import type { Craft } from "./craft";
 
   interface Props {
     craft: Craft | null;
     source_name: string | null;
     notes: string[];
-    onpick: () => void;
+    /** Folder the WebOS picker starts in. */
+    folder: string | undefined;
+    onpick: (path: string) => void;
     onopen: () => void;
   }
 
-  let { craft, source_name, notes, onpick, onopen }: Props = $props();
+  let { craft, source_name, notes, folder, onpick, onopen }: Props = $props();
 </script>
 
 <div class="flex flex-col gap-3 p-3">
@@ -22,7 +25,7 @@
       description="Open a SimplePlanes aircraft save (.xml) to list its setters and part inputs and turn them into code. On a Mac they're in ~/Library/Application Support/unity.Jundroo.SimplePlanes/AircraftDesigns."
     >
       {#snippet actions()}
-        <Button variant="primary" onclick={onpick}><FolderOpenIcon weight="bold" /> Open a craft…</Button>
+        <OpenButton variant="primary" label="Open a craft" accept={[".xml"]} start_path={folder} onopen={([path]) => onpick(path)} />
       {/snippet}
     </EmptyState>
   {:else}
@@ -31,7 +34,7 @@
         <h3 class="truncate text-sm font-medium">{craft.name || source_name || "Craft"}</h3>
         <p class="font-mono text-2xs text-foreground/65">{craft.setters.length} setters · {craft.inputs.length} part inputs</p>
       </div>
-      <Button size="sm" onclick={onpick}>Another…</Button>
+      <OpenButton size="sm" label="Another" accept={[".xml"]} start_path={folder} onopen={([path]) => onpick(path)} />
       <Button size="sm" variant="primary" onclick={onopen}>Open as code</Button>
     </div>
 

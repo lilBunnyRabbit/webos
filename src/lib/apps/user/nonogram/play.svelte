@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { Drawing } from "./file";
+  import { NONOGRAM_EXTENSION, type Drawing } from "./file";
   import type { Mode as FreshMode, Size as FreshSize } from "./game";
 
   export type Source =
@@ -12,6 +12,7 @@
 <script lang="ts">
   import kernel, { ShortcutCategory, type ShortcutsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
+  import { OpenButton } from "$lib/core/components/device";
   import { BoardOverlay, Button, Grabber, IconButton, Section, Segmented, Select, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { swipe_dismiss } from "$lib/core/utils/swipe-dismiss";
   import { daily_seed, format_time, Stopwatch } from "$kit/games";
@@ -23,7 +24,6 @@
     CalendarDots as CalendarIcon,
     ChartBar as ChartBarIcon,
     FileText as FileIcon,
-    FolderOpen as FolderOpenIcon,
     Lightbulb as LightbulbIcon,
     MagnifyingGlassMinus as ZoomOutIcon,
     MagnifyingGlassPlus as ZoomInIcon,
@@ -63,13 +63,14 @@
     source: Source;
     on_solved?: (ms: number) => void;
     on_open: () => void;
+    on_pick: (path: string) => void;
     on_create: () => void;
     on_edit?: () => void;
     on_free: () => void;
     on_back?: () => void;
   }
 
-  let { source, on_solved, on_open, on_create, on_edit, on_free, on_back }: Props = $props();
+  let { source, on_solved, on_open, on_pick, on_create, on_edit, on_free, on_back }: Props = $props();
 
   const MODE_OPTIONS = [
     { value: Mode.BW, label: "B/W" },
@@ -379,7 +380,7 @@
       <IconButton size="sm" label="Edit this puzzle" onclick={on_edit}><PencilIcon weight="bold" /></IconButton>
     {/if}
     {#if kind !== "test"}
-      <IconButton size="sm" label="Open a puzzle file (Ctrl+O)" onclick={on_open}><FolderOpenIcon weight="bold" /></IconButton>
+      <OpenButton icon_only size="sm" variant="quiet" label="Open a puzzle file" accept={[NONOGRAM_EXTENSION]} onopen={([path]) => on_pick(path)} />
       {#if kind !== "file"}
         <IconButton size="sm" label="Create a puzzle" onclick={on_create}><PencilIcon weight="bold" /></IconButton>
       {/if}

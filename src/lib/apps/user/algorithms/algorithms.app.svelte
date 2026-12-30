@@ -1,8 +1,9 @@
 <script lang="ts">
   import kernel, { NotificationType, type ClipboardService, type FilesService, type NotificationsService } from "$lib/core/api";
-  import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { is_system_path, is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { RouteKind, route_url } from "$lib/core/api/services/router/route";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { EmptyState, IconButton, SideNav, Spinner, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message } from "$lib/core/utils";
@@ -10,7 +11,6 @@
     Cpu as CpuIcon,
     FileZip as FileZipIcon,
     FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Graph as GraphIcon,
     LinkSimple as LinkSimpleIcon,
     MagnifyingGlass as MagnifyingGlassIcon,
@@ -130,16 +130,13 @@
       if (parsed.params) all_params.value = { ...all_params.value, [parsed.algorithm]: parsed.params };
       section.value = parsed.algorithm;
       path = target;
-      prefs.value.folder = parent_path(target);
+      if (!is_temporary_path(target)) prefs.value.folder = parent_path(target);
     } catch (reason) {
       report_error(app_id, "Couldn't open the file", reason);
     }
   }
 
-  async function open() {
-    const chosen = await win.pick_file({ accept: [ALGO_EXTENSION], start_path: path ? parent_path(path) : prefs.value.folder, title: "Open in Algorithms" });
-    if (chosen) await open_path(chosen);
-  }
+  const content = () => serialize_algo_file({ version: 1, algorithm: entry.id, input: $state.snapshot(input), ...(Object.keys(params).length ? { params } : {}) });
 
   async function save() {
     if (!definition) return;
@@ -152,8 +149,7 @@
     try {
       const directory = await files.get_directory(parent_path(target));
       if (!directory) throw new Error(`Folder not found: ${parent_path(target)}`);
-      const content = serialize_algo_file({ version: 1, algorithm: entry.id, input: $state.snapshot(input), ...(Object.keys(params).length ? { params } : {}) });
-      await files.create_file(directory, base_name(target), { content, overwrite: true });
+      await files.create_file(directory, base_name(target), { content: content(), overwrite: true });
       path = target;
       prefs.value.folder = parent_path(target);
     } catch (reason) {
@@ -198,8 +194,17 @@
         {/each}
       </nav>
       <div class="flex shrink-0 items-center gap-0.5 border-l border-foreground/8 pl-1.5">
-        <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton
+          icon_only
+          size="sm"
+          variant="quiet"
+          label="Open an input"
+          accept={[ALGO_EXTENSION]}
+          start_path={path ? parent_path(path) : prefs.value.folder}
+          onopen={([target]) => void open_path(target)}
+        />
         <IconButton label="Save" size="sm" disabled={!definition} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
+        <DownloadButton icon_only size="sm" variant="quiet" disabled={!definition} results={() => ({ name: `${entry.id}${ALGO_EXTENSION}`, blob: new Blob([content()]) })} />
         <IconButton label="Copy a link to this input" size="sm" disabled={!definition} onclick={share}><LinkSimpleIcon weight="bold" /></IconButton>
       </div>
     </Toolbar>

@@ -1,11 +1,13 @@
 <script lang="ts">
   import kernel, { type FilesService, type NotificationsService } from "$lib/core/api";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import { DownloadButton } from "$lib/core/components/device";
   import { Button, Input, Spinner } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { day_key } from "$lib/core/utils/date";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { print_html } from "$lib/core/utils/print";
-  import { FileMd as FileMdIcon, Printer as PrinterIcon, Warning as WarningIcon } from "phosphor-svelte";
+  import { Printer as PrinterIcon, Warning as WarningIcon } from "phosphor-svelte";
   import { to_base64 } from "./crypto";
   import { export_html, export_markdown, in_range, type ExportInput } from "./export";
   import { APP_ID, media_of } from "./journal";
@@ -42,11 +44,22 @@
     return { title: session.ref.name, from, to, entries, media, activities: new Map(session.activities.map((activity) => [activity.id, activity.label])) };
   }
 
+  const file_name = $derived(`${session.ref.name} ${from} to ${to}.md`);
+
+  async function markdown_file(): Promise<DownloadFile> {
+    busy = true;
+    try {
+      return { name: file_name, blob: new Blob([export_markdown(await gather())], { type: "text/markdown" }) };
+    } finally {
+      busy = false;
+    }
+  }
+
   async function save_markdown() {
     busy = true;
     try {
       const input = await gather();
-      const path = await win.pick_save({ name: `${session.ref.name} ${from} to ${to}.md`, accept: [".md"], title: "Export as Markdown" });
+      const path = await win.pick_save({ name: file_name, accept: [".md"], title: "Export as Markdown" });
       if (!path) return;
       const folder = await files.get_directory(parent_path(path));
       if (!folder) throw new Error(`${parent_path(path)} is gone`);
@@ -93,6 +106,6 @@
   {#snippet footer()}
     {#if busy}<Spinner label="Decrypting" class="self-center" />{/if}
     <Button disabled={busy || count === 0} onclick={print}><PrinterIcon weight="bold" />Print or PDF</Button>
-    <Button variant="primary" disabled={busy || count === 0} onclick={save_markdown}><FileMdIcon weight="bold" />Save Markdown…</Button>
+    <DownloadButton variant="primary" label="Download Markdown" disabled={busy || count === 0} results={markdown_file} onsave_as={save_markdown} />
   {/snippet}
 </Sheet>

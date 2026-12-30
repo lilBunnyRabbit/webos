@@ -1,16 +1,15 @@
 <script lang="ts">
   import kernel, { type FilesService } from "$lib/core/api";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Spinner } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { format_date } from "$lib/core/utils";
-  import { pick_device_files } from "$lib/core/utils/device-file";
   import { report_error } from "$kit/utils/report-error";
   import {
     ArrowLeft as ArrowLeftIcon,
-    Devices as DevicesIcon,
     FileX as FileXIcon,
-    FolderOpen as FolderOpenIcon,
     Palette as PaletteIcon,
     Plus as PlusIcon,
     Trash as TrashIcon,
@@ -23,12 +22,14 @@
     clean_name,
     create_palette,
     EXTENSION,
+    file_name_for,
     MAX_COLORS,
     MAX_NAME,
     PALETTES_DIR,
     parse_palette,
     remove_color,
     rename_color,
+    serialize_palette,
     type Palette,
   } from "./palette";
   import { list_palettes, save_new, type PaletteEntry } from "./palette-store";
@@ -93,20 +94,19 @@
     }
   }
 
-  async function open_file() {
-    const chosen = await win.pick_file({ accept: [EXTENSION], start_path: PALETTES_DIR, title: "Open palette" });
-    if (chosen) path = chosen;
-  }
-
-  async function open_device() {
-    const [file] = await pick_device_files({ accept: [EXTENSION] });
-    if (!file) return;
+  /** A palette saves with every change, so a device file's copy in /tmp, gone at the next boot, moves to Documents first. */
+  async function open_picked([target]: string[]) {
+    if (!is_temporary_path(target)) {
+      path = target;
+      return;
+    }
     try {
-      const parsed = parse_palette(await file.text());
+      const file = await files.get_file(target);
+      const parsed = file && parse_palette(await file.text());
       if (!parsed) throw new Error("It isn't a valid palette file.");
       path = await save_new(files, parsed);
     } catch (reason) {
-      report_error(app_id, `Couldn't open ${file.name}`, reason);
+      report_error(app_id, `Couldn't open ${base_name(target)}`, reason);
     }
   }
 
@@ -138,6 +138,7 @@
       {palette?.name ?? base_name(path)}
     </button>
     {#if palette}
+      <DownloadButton icon_only size="sm" results={() => palette && { name: file_name_for(palette.name), blob: new Blob([serialize_palette(palette)]) }} />
       <Button size="sm" variant="primary" disabled={full} onclick={add_current}><PlusIcon weight="bold" />Add current colour</Button>
     {/if}
   </div>
@@ -190,8 +191,7 @@
 {:else}
   <div class="flex flex-wrap items-center gap-2">
     <p class="min-w-0 flex-1 text-ui text-foreground/65">Named swatches, kept as {EXTENSION} files in Documents.</p>
-    <Button size="sm" variant="quiet" onclick={open_file}><FolderOpenIcon weight="bold" />Open…</Button>
-    <IconButton label="Open from device…" size="sm" onclick={open_device}><DevicesIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a palette" accept={[EXTENSION]} start_path={PALETTES_DIR} onopen={open_picked} />
     <Button size="sm" variant="primary" onclick={create}><PlusIcon weight="bold" />New palette</Button>
   </div>
 

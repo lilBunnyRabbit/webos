@@ -13,6 +13,7 @@
 
 ## Files
 
-- Ctrl+O opens, Ctrl+S saves, Ctrl+Shift+S saves as. Undo with Ctrl+Z, redo with Ctrl+Shift+Z or Ctrl+Y.
+- The folder button opens a picture from your device; its arrow has your WebOS files. **Download** sends the drawing to your device, saved or not.
+- Ctrl+O opens a WebOS file, Ctrl+S saves, Ctrl+Shift+S saves as. Undo with Ctrl+Z, redo with Ctrl+Shift+Z or Ctrl+Y.
 - The extension picks the format: PNG, JPEG or WebP. A new drawing saves as PNG.
 - The new-file button sets the canvas size and background. **Resize** keeps the drawing, **New** starts blank.

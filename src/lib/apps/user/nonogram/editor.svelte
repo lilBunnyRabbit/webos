@@ -1,6 +1,8 @@
 <script lang="ts">
   import kernel, { ShortcutCategory, type FilesService, type ShortcutsService } from "$lib/core/api";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
+  import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Badge, Button, IconButton, Segmented, Select, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import {
@@ -8,7 +10,6 @@
     ArrowUUpLeft as UndoIcon,
     ArrowUUpRight as RedoIcon,
     FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Image as ImageIcon,
     Play as PlayIcon,
     Trash as TrashIcon,
@@ -215,7 +216,14 @@
   async function open() {
     if (!(await discard_ok())) return;
     const chosen = await win.pick_file({ accept: [NONOGRAM_EXTENSION], start_path: path ? parent_path(path) : undefined, title: "Open puzzle" });
-    if (!chosen) return;
+    if (chosen) await open_path(chosen);
+  }
+
+  async function open_picked([target]: string[]) {
+    if (await discard_ok()) await open_path(target);
+  }
+
+  async function open_path(chosen: string) {
     try {
       const file = await files.get_file(chosen);
       if (!file) throw new Error(`Not found: ${chosen}`);
@@ -244,11 +252,15 @@
     }
   }
 
+  const file_name = $derived(path ? name : `Puzzle${NONOGRAM_EXTENSION}`);
+  /** A puzzle opened from the device sits in /tmp, emptied at every boot; Save asks where to keep it. */
+  const writable = $derived(path !== null && !is_system_path(path));
+
   async function save_as(): Promise<boolean> {
     const chosen = await win.pick_save({
-      name: path ? name : `Puzzle${NONOGRAM_EXTENSION}`,
+      name: file_name,
       accept: [NONOGRAM_EXTENSION],
-      start_path: path ? parent_path(path) : "/home",
+      start_path: path && writable ? parent_path(path) : "/home",
       title: "Save puzzle",
     });
     if (!chosen) return false;
@@ -256,7 +268,7 @@
   }
 
   function save(): Promise<boolean> {
-    return path ? write(path) : save_as();
+    return path && writable ? write(path) : save_as();
   }
 
   export async function close() {
@@ -301,8 +313,9 @@
       <div class="hidden items-center gap-2 @5xl:flex">{@render tools("sm")}</div>
       <div class="flex-1"></div>
       <IconButton size="sm" label="From an image…" onclick={() => (importing = true)}><ImageIcon weight="bold" /></IconButton>
-      <IconButton size="sm" label="Open a puzzle (Ctrl+O)" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+      <OpenButton icon_only size="sm" variant="quiet" label="Open a puzzle" accept={[NONOGRAM_EXTENSION]} start_path={path ? parent_path(path) : undefined} onopen={open_picked} />
       <IconButton size="sm" label="Save (Ctrl+S)" onclick={save}><FloppyDiskIcon weight={dirty ? "fill" : "bold"} /></IconButton>
+      <DownloadButton icon_only size="sm" variant="quiet" disabled={empty} results={() => ({ name: file_name, blob: new Blob([text]) })} />
       <Button size="sm" variant="primary" disabled={empty} onclick={test}>
         <PlayIcon weight="fill" class="size-3.5" />
         <span class="hidden @md:inline">Play-test</span>

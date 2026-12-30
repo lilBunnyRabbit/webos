@@ -7,11 +7,12 @@
     type SettingsService,
     type ShortcutsService,
   } from "$lib/core/api";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, IconButton, Input, Segmented, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import type { IconComponent } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { is_system_path } from "$lib/core/api/services/files/hierarchy";
-  import { load_image_at, type SourceImage, write_image } from "$kit/utils/image";
+  import { encode_image, format_for_name, format_of, load_image_at, type SourceImage, write_image } from "$kit/utils/image";
   import {
     ArrowClockwise as ArrowClockwiseIcon,
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
@@ -24,7 +25,6 @@
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
     FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     Hand as HandIcon,
     LineSegment as LineSegmentIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
@@ -59,7 +59,8 @@
     text_font_size,
     uses_size,
   } from "./tools";
-  import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import { base_name, file_stem, parent_path } from "$lib/core/api/services/files/path";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { report_error } from "$kit/utils/report-error";
 
   const { path: initial_path }: { path?: string } = $props();
@@ -311,6 +312,15 @@
       title: "Open in Paint",
     });
     if (chosen) await open_image(() => load_image_at(chosen));
+  }
+
+  async function open_picked([path]: string[]) {
+    if (await discard_ok()) await open_image(() => load_image_at(path));
+  }
+
+  async function download_file(): Promise<DownloadFile> {
+    const name = format_of(file_name) ? file_name : `${file_stem(file_name)}.png`;
+    return { name, blob: await encode_image(doc_canvas!, format_for_name(name)) };
   }
 
   async function write(path: string): Promise<boolean> {
@@ -577,12 +587,15 @@
     <IconButton label="New or resize…" size="sm" popovertarget="paint-size-{window_id}" onclick={sync_size_form} style="anchor-name: --paint-size-{window_id}">
       <FilePlusIcon weight="bold" />
     </IconButton>
-    <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" variant="quiet" label="Open an image" accept={["image/*"]} start_path={file_path ? parent_path(file_path) : undefined} onopen={open_picked} />
     <IconButton label="Save" size="sm" onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
     <IconButton label="Save as…" size="sm" onclick={save_as}><FloppyDiskBackIcon weight="bold" /></IconButton>
+    <DownloadButton icon_only size="sm" variant="quiet" disabled={loading} results={download_file} />
     <Separator vertical />
-    <IconButton label="Undo" size="sm" disabled={!undoable} onclick={do_undo}><ArrowCounterClockwiseIcon weight="bold" /></IconButton>
-    <IconButton label="Redo" size="sm" disabled={!redoable} onclick={do_redo}><ArrowClockwiseIcon weight="bold" /></IconButton>
+    <div class="flex gap-1.5">
+      <IconButton label="Undo" size="sm" disabled={!undoable} onclick={do_undo}><ArrowCounterClockwiseIcon weight="bold" /></IconButton>
+      <IconButton label="Redo" size="sm" disabled={!redoable} onclick={do_redo}><ArrowClockwiseIcon weight="bold" /></IconButton>
+    </div>
 
     <!-- The desktop titlebar shows the file name (window.set_title); the mobile shell has no titlebar. -->
     <span class="flex min-w-16 flex-1 items-center gap-1.5 px-1">

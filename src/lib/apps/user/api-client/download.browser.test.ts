@@ -63,10 +63,19 @@ test("streams the body into the folder under the given name, never over an exist
   const first = await download("api-client", get(url), { folder: "/home", name: "data.bin" });
   const second = await download("api-client", get(url), { folder: "/home", name: "data.bin" });
 
-  expect(first).toEqual({ ok: true, path: "/home/data.bin", size: bytes.length });
+  expect(first).toEqual({ ok: true, path: "/home/data.bin", name: "data.bin", size: bytes.length });
   expect(second).toMatchObject({ ok: true, path: "/home/data (1).bin" });
   expect(new Uint8Array(await (await files.get_file("/home/data.bin"))!.arrayBuffer())).toEqual(bytes);
   expect((await files.list(await files.get_directory("/tmp"))).filter((item) => item.name.endsWith(".part"))).toEqual([]);
+});
+
+test("without a folder the body stays in /tmp under its real name, for the browser's downloads", async () => {
+  const result = await download("api-client", get(served("hello")), { folder: null, name: "hello.txt" });
+
+  expect(result).toMatchObject({ ok: true, name: "hello.txt", size: 5 });
+  if (!result.ok) return;
+  expect(result.path.startsWith("/tmp/")).toBe(true);
+  expect(await (await files.get_file(result.path))!.text()).toBe("hello");
 });
 
 test("a cancelled download leaves nothing behind", async () => {
