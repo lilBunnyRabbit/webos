@@ -1,6 +1,7 @@
 <script lang="ts">
-  import kernel, { type AppsService, type FilesService, type TaskJob } from "$lib/core/api";
-  import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import kernel, { type AppsService, type FilesService, type NotificationsService, type TaskJob } from "$lib/core/api";
+  import { parent_path } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Input, Segmented, Select, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message, format_bytes } from "$lib/core/utils";
@@ -12,8 +13,6 @@
     BracketsSquare as BracketsSquareIcon,
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Pause as PauseIcon,
     Play as PlayIcon,
     Warning as WarningIcon,
@@ -22,7 +21,9 @@
   import { onDestroy, untrack } from "svelte";
   import { probe_video, type VideoInfo } from "$kit/utils/video/capture";
   import { can_encode_aac } from "$kit/utils/video/mp4";
-  import { export_clip, type ClipResult, type ClipSettings, type ClipSource } from "./jobs";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { report_error } from "$kit/utils/report-error";
+  import { export_clip, write_clip, type ClipResult, type ClipSettings, type ClipSource } from "./jobs";
   import { GIF_FPS, GIF_WIDTH, Quality, VIDEO_ACCEPT, is_video_name } from "./kinds";
   import {
     GIF_LARGE_BYTES,
@@ -52,6 +53,7 @@
   const { path, skip_pauses }: { path?: string; skip_pauses?: boolean } = $props();
   const { app_id, window: win, storage } = get_app_context();
   const files = $derived(kernel.service<FilesService>("files"));
+  const notifications = $derived(kernel.service<NotificationsService>("notifications"));
   const prefs = storage.file(SETTINGS_FILE, DEFAULT_SETTINGS, SettingsSchema);
 
   interface Loaded extends VideoInfo {
@@ -80,7 +82,8 @@
   let skip = $state(untrack(() => skip_pauses) ?? false);
 
   let job = $state.raw<TaskJob | null>(null);
-  let result = $state.raw<(ClipResult & { url: string; output: Output }) | null>(null);
+  /** The last file made, and the settings that made it: while they hold, another download or save encodes nothing. */
+  let result = $state.raw<(ClipResult & { url: string; output: Output; key: string; source: ClipSource }) | null>(null);
 
   const OUTPUTS = [
     { value: Output.CLIP, label: "Clip" },
@@ -203,16 +206,14 @@
   onDestroy(() => {
     release();
     clear_result();
+    loaded = null;
   });
 
   const initial = untrack(() => path);
   if (initial) void load_path(initial);
 
-  async function pick() {
-    const start_path = loaded?.source.path ? parent_path(loaded.source.path) : undefined;
-    const chosen = await win.pick_file({ accept: VIDEO_ACCEPT, start_path, title: "Open a video" });
-    if (chosen) await load_path(chosen);
-  }
+  const start_path = $derived(loaded?.source.path ? parent_path(loaded.source.path) : undefined);
+  const open = (paths: string[]) => void load_path(paths[0]);
 
   function take(list: File[]) {
     const file = list.find((item) => item.type.startsWith("video/") || is_video_name(item.name));
@@ -304,25 +305,46 @@
     };
   }
 
-  async function save() {
-    if (!loaded || running) return;
+  const result_key = $derived(JSON.stringify([from, to, settings()]));
+
+  async function make(in_memory: boolean): Promise<ClipResult | null> {
+    if (!loaded || running) return null;
     video?.pause();
     clear_result();
-    const chosen = output;
-    const outcome = await export_clip({
-      app_id,
-      source: loaded.source,
-      range: { from, to },
-      settings: settings(),
-      on_job: (next) => (job = next),
-    });
-    if (!outcome.ok) return;
-    const file = await files.get_file(outcome.result.path);
-    if (file) result = { ...outcome.result, output: chosen, url: URL.createObjectURL(file) };
+    const made = { output, key: result_key, source: loaded.source };
+    const outcome = await export_clip({ app_id, source: made.source, range: { from, to }, settings: settings(), in_memory, on_job: (next) => (job = next) });
+    if (!outcome.ok) return null;
+    if (loaded?.source === made.source) result = { ...outcome.result, ...made, url: URL.createObjectURL(outcome.result.blob) };
+    return outcome.result;
   }
 
-  const open_result = () => result && kernel.service<AppsService>("apps").open(result.path);
-  const show_result = () => result && kernel.service<AppsService>("apps").launch("file-explorer", { path: parent_path(result.path) });
+  async function result_file(): Promise<DownloadFile | null> {
+    return result?.key === result_key ? result : make(true);
+  }
+
+  async function save() {
+    if (result?.key === result_key) await save_result();
+    else await make(false);
+  }
+
+  async function save_result() {
+    const made = result;
+    if (!made) return;
+    try {
+      const path = await write_clip(made.source.path, made.name, made.blob);
+      if (result === made) result = { ...made, path };
+      notifications.notify(app_id, {
+        title: "Saved",
+        message: `${path} · ${format_bytes(made.blob.size)}`,
+        actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }],
+      });
+    } catch (reason) {
+      report_error(app_id, "Couldn't save the file", reason);
+    }
+  }
+
+  const open_result = (path: string) => kernel.service<AppsService>("apps").open(path);
+  const show_result = (path: string) => kernel.service<AppsService>("apps").launch("file-explorer", { path: parent_path(path) });
 
   function on_dragover(event: DragEvent) {
     if (!has_files(event)) return;
@@ -389,15 +411,20 @@
   ondrop={on_drop}
 >
   <Toolbar>
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a video" accept={VIDEO_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium">{loaded?.source.name ?? ""}</span>
     {#if loaded}
       {#if running}
         <Button size="sm" onclick={() => job?.cancel()}><XIcon weight="bold" /> Cancel</Button>
       {:else}
-        <Button variant="primary" size="sm" disabled={length < STEP || fit?.ok === false} onclick={save}>
-          <FloppyDiskIcon weight="bold" /> Save {output === Output.GIF ? "GIF" : output === Output.AUDIO ? "sound" : "clip"}
-        </Button>
+        <DownloadButton
+          variant="primary"
+          size="sm"
+          label="Download {output === Output.GIF ? 'GIF' : output === Output.AUDIO ? 'sound' : 'clip'}"
+          disabled={length < STEP || fit?.ok === false}
+          results={result_file}
+          onsave={save}
+        />
       {/if}
     {/if}
   </Toolbar>
@@ -406,17 +433,17 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading video" /></div>
   {:else if error && !loaded}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the video" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another" accept={VIDEO_ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !loaded}
     <EmptyState
       title="Cut a clip, a GIF or the sound"
       description="Trims a video to a WebM or MP4 clip, turns part of it into a GIF, or saves its sound, all on this device."
-      steps={["Open a video", "Set the start and end", "Save it as a clip, GIF or sound"]}
+      steps={["Open a video", "Set the start and end", "Download it as a clip, GIF or sound"]}
       hint="Or drop a video anywhere here, or paste one."
     >
       {#snippet illustration()}<EmptyArt />{/snippet}
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a video…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open a video" accept={VIDEO_ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div class="grid min-h-0 grid-rows-[minmax(13rem,1fr)_minmax(0,18rem)] @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:grid-rows-[minmax(0,1fr)]">
@@ -476,8 +503,8 @@
         </div>
 
         <div class="flex flex-col gap-2">
-          {@render heading("Save as")}
-          <Segmented label="Save as" options={OUTPUTS} bind:value={output} class="w-full *:flex-1" />
+          {@render heading("Make a")}
+          <Segmented label="Make a" options={OUTPUTS} bind:value={output} class="w-full *:flex-1" />
           {#if output === Output.CLIP}
             <label class="flex items-center justify-between gap-2 text-ui">
               Format
@@ -542,10 +569,10 @@
             {#if skip}
               <p class="px-0.5 text-2xs text-foreground/65">Skipping pauses removes the sound.</p>
             {:else if mp4 && aac === false && keep_audio}
-              <p class="flex gap-1.5 px-0.5 text-2xs text-warning"><WarningIcon class="mt-px size-3.5 shrink-0" weight="bold" />This browser can't encode AAC sound, so the MP4 is saved silent.</p>
+              <p class="flex gap-1.5 px-0.5 text-2xs text-warning"><WarningIcon class="mt-px size-3.5 shrink-0" weight="bold" />This browser can't encode AAC sound, so the MP4 has no sound.</p>
             {/if}
             <p class="px-0.5 text-2xs text-foreground/65">
-              {mp4 ? "MP4 with H.264 video" : "WebM with VP9 video"}{sound ? (mp4 ? " and AAC sound" : " and Opus sound") : ""}{mp4 ? ", which plays almost anywhere" : ""}. Saving plays the part through once, so it takes about as long as the part.
+              {mp4 ? "MP4 with H.264 video" : "WebM with VP9 video"}{sound ? (mp4 ? " and AAC sound" : " and Opus sound") : ""}{mp4 ? ", which plays almost anywhere" : ""}. Making it plays the part through once, so it takes about as long as the part.
             </p>
           {:else if output === Output.GIF && gif}
             <label class="flex items-center gap-2 text-ui">
@@ -568,13 +595,13 @@
               <p class="flex gap-1.5 px-0.5 text-2xs text-warning"><WarningIcon class="mt-px size-3.5 shrink-0" weight="bold" />{warning}</p>
             {/each}
           {:else}
-            <p class="px-0.5 text-2xs text-foreground/65">The sound of the part as Opus in a WebM file. Videos without sound can't be saved this way.</p>
+            <p class="px-0.5 text-2xs text-foreground/65">The sound of the part as Opus in a WebM file. A video without sound has nothing to save here.</p>
           {/if}
         </div>
 
         {#if running && job}
           <div class="flex flex-col gap-1.5">
-            {@render heading("Saving")}
+            {@render heading("Making")}
             <div class="h-1.5 overflow-hidden rounded-full bg-foreground/12">
               <div class="h-full bg-primary transition-[width]" style:width="{Math.round(job.progress * 100)}%"></div>
             </div>
@@ -584,25 +611,32 @@
 
         {#if result}
           <div class="flex flex-col gap-2" {@attach (node) => node.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
-            {@render heading("Saved")}
+            {@render heading(result.path ? "Saved" : "Ready")}
             {#if result.output === Output.GIF}
-              <img src={result.url} alt="The saved GIF" class="checker max-h-48 w-full rounded-xs object-contain ring-1 ring-foreground/10" />
+              <img src={result.url} alt="The finished GIF" class="checker max-h-48 w-full rounded-xs object-contain ring-1 ring-foreground/10" />
             {:else if result.output === Output.CLIP}
               <!-- svelte-ignore a11y_media_has_caption -->
               <video src={result.url} controls class="max-h-48 w-full rounded-xs bg-background-darkest"></video>
             {:else}
               <audio src={result.url} controls class="w-full"></audio>
             {/if}
-            <p class="truncate px-0.5 text-ui" title={result.path}>{base_name(result.path)} · <span class="font-mono text-2xs">{format_bytes(result.size)}</span></p>
+            <p class="flex items-baseline gap-2 px-0.5 text-ui" title={result.path ?? result.name}>
+              <span class="min-w-0 truncate">{result.name}</span>
+              <span class="ml-auto shrink-0 font-mono text-2xs tabular-nums">{format_bytes(result.blob.size)}</span>
+            </p>
             {#if result.note}
               <p class="flex gap-1.5 px-0.5 text-2xs text-warning"><WarningIcon class="mt-px size-3.5 shrink-0" weight="bold" />{result.note}</p>
             {/if}
             {#if result.length}
               {@render row("Pauses skipped", `${format_time(result.length.source, 1)} → ${format_time(result.length.output, 1)}`)}
             {/if}
-            <div class="flex gap-2">
-              <Button size="sm" onclick={open_result}>Open</Button>
-              <Button size="sm" variant="quiet" onclick={show_result}>Show in folder</Button>
+            <div class="flex flex-wrap gap-2">
+              <DownloadButton size="sm" results={() => result} onsave={result.path ? undefined : save_result} />
+              {#if result.path}
+                {@const path = result.path}
+                <Button size="sm" variant="quiet" onclick={() => open_result(path)}>Open</Button>
+                <Button size="sm" variant="quiet" onclick={() => show_result(path)}>Show in folder</Button>
+              {/if}
             </div>
           </div>
         {/if}

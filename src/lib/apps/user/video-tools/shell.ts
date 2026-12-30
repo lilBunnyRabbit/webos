@@ -116,8 +116,9 @@ async function run_clip(context: CommandContext<ClipArgs>, settings: ClipSetting
   const target = await target_of(path, settings, args.out, session.cwd, elevated);
   const outcome = await export_clip({ app_id: APP_ID, source, range, settings, target, signal });
   if (!outcome.ok) throw new ShellError(outcome.cancelled ? "stopped" : outcome.error);
-  const file = await files().get_file(outcome.result.path);
-  return file_value(outcome.result.path, "file", file?.size ?? null, file?.lastModified ?? null);
+  const path_written = outcome.result.path!;
+  const file = await files().get_file(path_written);
+  return file_value(path_written, "file", file?.size ?? null, file?.lastModified ?? null);
 }
 
 export async function trim(

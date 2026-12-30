@@ -9,7 +9,7 @@ import { WebmEncoder } from "$kit/utils/video/encode";
 import { FIXTURE_FPS } from "$kit/utils/video/fixtures";
 import { ClipFormat, Output, OutputSize } from "$kit/utils/video/plan";
 import { ALL_FORMATS, BlobSource, Input } from "mediabunny";
-import { export_clip, type ClipSettings } from "./jobs";
+import { export_clip, write_clip, type ClipSettings } from "./jobs";
 import { SKIP_SENSITIVITY } from "./skip";
 
 const WIDTH = 1280;
@@ -92,7 +92,7 @@ async function run(file: File, settings: ClipSettings, seconds: number) {
     settings,
   });
   if (!outcome.ok) throw new Error(outcome.error);
-  return { ...outcome.result, file: (await files.get_file(outcome.result.path))! };
+  return { ...outcome.result, file: (await files.get_file(outcome.result.path!))! };
 }
 
 async function gif_frames(file: File) {
@@ -108,6 +108,23 @@ async function gif_frames(file: File) {
   decoder.close();
   return { count, total };
 }
+
+test("a run for a download writes nothing, and its file saves afterwards without another run", async () => {
+  const file = await footage(15, idle);
+  const outcome = await export_clip({
+    app_id: "video-tools",
+    source: { name: file.name, path: "/tmp/device/a1/clip.webm", file, size: { width: WIDTH, height: HEIGHT } },
+    range: { from: 0, to: 0.5 },
+    settings: gif(),
+    in_memory: true,
+  });
+  if (!outcome.ok) throw new Error(outcome.error);
+  const { name, blob, path } = outcome.result;
+  expect(path).toBeNull();
+  expect(blob.type).toBe("image/gif");
+  expect(await files.get_directory("/home/Videos")).toBeNull();
+  expect(await write_clip("/tmp/device/a1/clip.webm", name, blob)).toBe(`/home/Videos/${name}`);
+});
 
 const gif = (skip?: number): ClipSettings => ({ output: Output.GIF, fps: 30, width: 160, dither: false, skip });
 

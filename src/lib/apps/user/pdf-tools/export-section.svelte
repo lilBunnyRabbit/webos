@@ -1,13 +1,13 @@
 <script lang="ts">
   import kernel, { type AppsService } from "$lib/core/api";
   import { DropZone } from "$kit/components/drop-zone";
-  import { Button, IconButton, Input, Section as Group, Segmented, Select, SettingRow, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Input, Section as Group, Segmented, Select, SettingRow, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
-  import { Export as ExportIcon, FolderOpen as FolderOpenIcon } from "phosphor-svelte";
   import { untrack, type Snippet } from "svelte";
   import { empty_storage, storage_schema } from "./storage";
-  import { run_job } from "./job";
-  import { page_image_name } from "./naming";
+  import { download_report, run_job, type JobReport } from "./job";
+  import { page_image_name, pages_zip_name } from "./naming";
   import { PDF_ACCEPT, write_into } from "./pdf-files";
   import PdfPlaceholder from "./pdf-placeholder.svelte";
   import { PdfSlot } from "./pdf-slot.svelte";
@@ -17,6 +17,7 @@
   import { ThumbCache } from "./thumbs.svelte";
   import { parent_path } from "$lib/core/api/services/files/path";
   import { format_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
 
   const { picker, initial_paths, active }: { picker: Snippet; initial_paths: string[]; active: boolean } = $props();
   const { app_id, window: win, storage } = get_app_context();
@@ -70,47 +71,65 @@
     first_size ? `${Math.round(first_size.width * Number(data.value.export.scale))} × ${Math.round(first_size.height * Number(data.value.export.scale))} px` : ""
   );
 
-  async function pick() {
-    const path = await win.pick_file({ accept: PDF_ACCEPT, title: "Export pages from a PDF" });
-    if (path) await slot.open(path);
-  }
+  const start_path = $derived(loaded?.source.path ? parent_path(loaded.source.path) : undefined);
+  const open = (paths: string[]) => void slot.open(paths[0]);
 
-  async function export_pages() {
-    if (!loaded || !pages.list.length || busy) return;
-    const folder = await win.pick_directory({ title: "Save the images into", start_path: loaded.source.path ? parent_path(loaded.source.path) : "/home" });
-    if (!folder) return;
+  async function export_pages(write: (index: number, name: string, blob: Blob) => void | Promise<void>, report: (count: number) => JobReport): Promise<boolean> {
+    if (!loaded || !pages.list.length || busy) return false;
     const { document, source, count } = loaded;
     const list = pages.list;
     const { format, scale } = data.value.export;
     const type = format === "png" ? "image/png" : "image/jpeg";
     busy = true;
-    await run_job(
+    const ok = await run_job(
       app_id,
       `Exporting ${list.length} ${list.length === 1 ? "page" : "pages"}`,
       () =>
-        list.map((page) => ({
+        list.map((page, index) => ({
           name: `Page ${page}`,
           async run() {
             const canvas = await render_page(document, page - 1, Number(scale));
             const blob = await canvas_blob(canvas, type, 0.92);
             canvas.width = canvas.height = 0;
-            await write_into(folder, page_image_name(source.name, page, count, format), blob);
-            return `Saved ${format_bytes(blob.size)}`;
+            await write(index, page_image_name(source.name, page, count, format), blob);
+            return format_bytes(blob.size);
           },
         })),
-      () => ({ title: "Pages exported", message: `${list.length} ${format.toUpperCase()} ${list.length === 1 ? "image" : "images"} in ${folder}`, actions: [{ label: "Show", on_click: () => apps.open(folder) }] })
+      () => report(list.length)
     );
     busy = false;
+    return ok;
+  }
+
+  const zip_name = $derived(pages_zip_name(loaded?.source.name ?? ""));
+
+  async function result_files(): Promise<DownloadFile[] | null> {
+    const files: DownloadFile[] = [];
+    const zip = zip_name;
+    const ok = await export_pages(
+      (index, name, blob) => void (files[index] = { name, blob }),
+      () => download_report(app_id, "Pages exported", files, zip)
+    );
+    return ok ? files : null;
+  }
+
+  async function save_as() {
+    const folder = await win.pick_directory({ title: "Save the images into", start_path: start_path ?? "/home" });
+    if (!folder) return;
+    await export_pages(
+      async (_, name, blob) => void (await write_into(folder, name, blob)),
+      (count) => ({ title: "Pages exported", message: `${count} ${count === 1 ? "image" : "images"} in ${folder}`, actions: [{ label: "Show", on_click: () => apps.open(folder) }] })
+    );
   }
 </script>
 
 <DropZone label="Drop a PDF to export its pages" accept={PDF_ACCEPT} {active} class="grid h-full grid-rows-[auto_1fr_auto]" ondrop={(sources) => void slot.open(sources[0])}>
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a PDF" accept={PDF_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{loaded?.source.name ?? ""}</span>
     {#if loaded}
-      <Button variant="primary" size="sm" onclick={export_pages} disabled={busy || !pages.list.length}><ExportIcon weight="bold" /> Export…</Button>
+      <DownloadButton variant="primary" size="sm" class="ml-auto" disabled={!pages.list.length} {busy} results={result_files} {zip_name} onsave_as={save_as} />
     {/if}
   </Toolbar>
 
@@ -121,8 +140,8 @@
         tool="export"
         title="Turn pages into images"
         description="Saves pages as PNG or JPEG images, at the resolution you pick."
-        steps={["Open a PDF", "Pick the pages and resolution", "Export the images"]}
-        onopen={pick}
+        steps={["Open a PDF", "Pick the pages and resolution", "Download the images"]}
+        onopen={open}
       />
     {:else}
       <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-5 @md:px-6 @xl:flex-row @xl:items-start">

@@ -21,11 +21,15 @@ export async function strip_beside(path: string, keep_orientation: boolean): Pro
   const file = await files().get_file(path);
   if (!file) throw new Error(`${path} no longer exists.`);
   const result = strip_metadata(new Uint8Array(await file.arrayBuffer()), { keep_orientation });
-  const folder = parent_path(path);
+  return { path: await write_new(parent_path(path), stripped_name(base_name(path)), result.bytes), removed: result.removed };
+}
+
+/** Under `name`, or a free one like it when it's taken. */
+export async function write_new(folder: string, name: string, bytes: Uint8Array): Promise<string> {
   const directory = await files().get_directory(folder);
   if (!directory) throw new Error(`The folder ${folder} no longer exists.`);
-  const handle = await files().create_file(directory, stripped_name(base_name(path)), { content: new Blob([result.bytes as BlobPart]) });
-  return { path: child_path(folder, handle.name), removed: result.removed };
+  const handle = await files().create_file(directory, name, { content: new Blob([bytes as BlobPart]) });
+  return child_path(folder, handle.name);
 }
 
 export async function write_at(path: string, bytes: Uint8Array): Promise<void> {

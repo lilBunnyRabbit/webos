@@ -1,6 +1,7 @@
 <script lang="ts">
   import kernel, { type AppsService, type NotificationsService } from "$lib/core/api";
   import { DropZone } from "$kit/components/drop-zone";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, IconButton, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn, format_date } from "$lib/core/utils";
@@ -10,8 +11,6 @@
     CaretRight as CaretRightIcon,
     Check as CheckIcon,
     Eraser as EraserIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     PenNib as PenNibIcon,
     Trash as TrashIcon,
     X as XIcon,
@@ -21,7 +20,8 @@
   import { clamp_placement, type Placement } from "./geometry";
   import { signed_name, signature_file_name } from "./naming";
   import { DATE_SCALE, Ink, ink_css, sign_pdf } from "./pdf";
-  import { PDF_ACCEPT, save_signature, write_at } from "./pdf-files";
+  import { PDF_ACCEPT, pdf_file, save_signature, write_at } from "./pdf-files";
+  import type { LoadedPdf } from "./loaded";
   import PdfPlaceholder from "./pdf-placeholder.svelte";
   import { PdfSlot } from "./pdf-slot.svelte";
   import { page_info, release_canvas, render_width, type PageInfo } from "./render";
@@ -30,6 +30,7 @@
   import { watch_signatures } from "./signatures.svelte";
   import { build_signature, type Signature, type StrokePoint } from "./stroke";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { report_error } from "$kit/utils/report-error";
 
   let {
@@ -146,10 +147,8 @@
     if (page_url) URL.revokeObjectURL(page_url);
   });
 
-  async function pick() {
-    const path = await win.pick_file({ accept: PDF_ACCEPT, title: "Sign a PDF" });
-    if (path) await slot.open(path);
-  }
+  const start_path = $derived(loaded?.source.path ? parent_path(loaded.source.path) : undefined);
+  const open = (paths: string[]) => void slot.open(paths[0]);
 
   function default_width(sig: Signature): number {
     return Math.min(0.32, (0.09 * (sig.width / sig.height)) / page_aspect);
@@ -261,24 +260,35 @@
     }
   }
 
+  function sign_copy({ bytes, source }: LoadedPdf): Promise<Uint8Array> {
+    return sign_pdf(
+      bytes,
+      stamps.map((stamp) => ({ page: stamp.page, placement: stamp.placement, signature: stamp.signature, ink: data.value.sign.ink, date: data.value.sign.date ? date_text : null })),
+      source.name
+    );
+  }
+
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!loaded || !stamps.length) return null;
+    const key = stamps_key;
+    const file = pdf_file(signed_name(loaded.source.name), await sign_copy(loaded));
+    saved_key = key;
+    return file;
+  }
+
   async function save(): Promise<boolean> {
     if (!loaded || !stamps.length || saving) return false;
     const key = stamps_key;
     const path = await win.pick_save({
       name: signed_name(loaded.source.name),
       accept: PDF_ACCEPT,
-      start_path: loaded.source.path ? parent_path(loaded.source.path) : "/home",
+      start_path: start_path ?? "/home",
       title: "Save signed PDF as",
     });
     if (!path) return false;
     saving = true;
     try {
-      const bytes = await sign_pdf(
-        loaded.bytes,
-        stamps.map((stamp) => ({ page: stamp.page, placement: stamp.placement, signature: stamp.signature, ink: data.value.sign.ink, date: data.value.sign.date ? date_text : null })),
-        loaded.source.name
-      );
-      await write_at(path, bytes);
+      await write_at(path, await sign_copy(loaded));
       saved_key = key;
       notifications.notify(app_id, { title: "Signed copy saved", message: path, actions: [{ label: "Open", on_click: () => apps.open(path) }] });
       return true;
@@ -301,13 +311,13 @@
 <DropZone label="Drop a PDF to sign it" accept={PDF_ACCEPT} {active} class="grid h-full grid-rows-[auto_1fr_auto]" ondrop={(sources) => void slot.open(sources[0])}>
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a PDF" accept={PDF_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{loaded?.source.name ?? ""}</span>
     {#if loaded}
       <IconButton label="Previous page" size="sm" disabled={page === 0} onclick={() => (page = Math.max(0, page - 1))}><CaretLeftIcon weight="bold" /></IconButton>
       <span class="font-mono text-2xs text-foreground/80 tabular-nums">{page + 1} / {loaded.count}</span>
       <IconButton label="Next page" size="sm" disabled={page >= loaded.count - 1} onclick={() => (page = Math.min(loaded.count - 1, page + 1))}><CaretRightIcon weight="bold" /></IconButton>
-      <Button variant="primary" size="sm" disabled={!stamps.length || saving} onclick={save}><FloppyDiskIcon weight="bold" /> Save copy…</Button>
+      <DownloadButton variant="primary" size="sm" class="ml-auto" disabled={!stamps.length} busy={saving} results={result_file} onsave_as={async () => void (await save())} />
     {/if}
   </Toolbar>
 
@@ -317,9 +327,9 @@
         {slot}
         tool="sign"
         title="Sign a PDF"
-        description="Places a signature you drew on any page and saves a signed copy. The original stays as it was."
-        steps={["Open a PDF", "Draw or pick a signature", "Click where it goes, then save"]}
-        onopen={pick}
+        description="Places a signature you drew on any page and gives you a signed copy. The original stays as it was."
+        steps={["Open a PDF", "Draw or pick a signature", "Click where it goes, then download"]}
+        onopen={open}
       />
     </div>
   {:else}
@@ -436,7 +446,7 @@
     {#if loaded}
       <span>{stamps.length} {stamps.length === 1 ? "signature" : "signatures"} placed</span>
       {#if rendering}<span>rendering…</span>{/if}
-      <span class="ml-auto hidden @md:block">saves as a new file</span>
+      <span class="ml-auto hidden @md:block">the original stays as it is</span>
     {:else}
       <span>No PDF</span>
     {/if}

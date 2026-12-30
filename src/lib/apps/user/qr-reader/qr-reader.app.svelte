@@ -2,6 +2,7 @@
   import kernel, { NotificationType, type FilesService, type NotificationsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, CopyButton, EmptyState, IconButton, Section, Toolbar, button } from "$lib/core/components/ui";
   import { cn, format_datetime, error_message } from "$lib/core/utils";
   import {
@@ -68,10 +69,7 @@
     }
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ["image/*"], title: "Scan an image" });
-    if (chosen) await open_path(chosen);
-  }
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   const initial_path = untrack(() => path);
   if (initial_path) void open_path(initial_path);
@@ -135,7 +133,7 @@
     ondrop={on_drop}
   >
     <Toolbar>
-      <Button variant="quiet" size="sm" onclick={pick}><ImageSquareIcon weight="bold" /> Open image…</Button>
+      <OpenButton variant="quiet" size="sm" icon={ImageSquareIcon} label="Open image" accept={["image/*"]} onopen={open} />
       {#if camera.active}
         <Button variant="quiet" size="sm" onclick={() => camera.stop()}><CameraSlashIcon weight="bold" /> Stop camera</Button>
       {:else}
@@ -147,7 +145,7 @@
       {#if !camera.active && data.ready && data.value.entries.length === 0}
         <EmptyState icon={QrCodeIcon} title="No QR codes scanned yet" description="Open an image or use the camera. You can also paste or drop an image here.">
           {#snippet actions()}
-            <Button variant="primary" onclick={pick}><ImageSquareIcon weight="bold" /> Open image…</Button>
+            <OpenButton variant="primary" icon={ImageSquareIcon} label="Open image" accept={["image/*"]} onopen={open} />
             <Button onclick={() => camera.start()} disabled={camera.starting}><CameraIcon weight="bold" /> Use camera</Button>
           {/snippet}
         </EmptyState>

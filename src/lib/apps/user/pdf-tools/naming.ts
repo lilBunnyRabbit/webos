@@ -37,6 +37,14 @@ export function part_name(name: string, pages: number[]): string {
   return `${file_stem(name)} (${pages.length === 1 ? "page" : "pages"} ${label}).pdf`;
 }
 
+export function parts_zip_name(name: string): string {
+  return `${file_stem(name)} (split).zip`;
+}
+
+export function pages_zip_name(name: string): string {
+  return `${file_stem(name)} (pages).zip`;
+}
+
 // Zero-padded so the files sort in page order.
 export function page_image_name(name: string, page: number, count: number, extension: string): string {
   const width = String(count).length;

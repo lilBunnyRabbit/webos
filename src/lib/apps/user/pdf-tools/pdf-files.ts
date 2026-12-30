@@ -1,5 +1,6 @@
 import kernel, { type FilesService } from "$lib/core/api";
 import type { SourceFile } from "$kit/components/drop-zone";
+import type { DownloadFile } from "$lib/core/utils/download";
 import { orientation } from "$kit/utils/exif";
 import { load_image } from "$kit/utils/image";
 import type { PdfImage } from "./pdf";
@@ -17,6 +18,10 @@ function files(): FilesService {
 
 export async function read_bytes(source: SourceFile): Promise<Uint8Array> {
   return new Uint8Array(await source.file.arrayBuffer());
+}
+
+export function pdf_file(name: string, bytes: Uint8Array): DownloadFile {
+  return { name, blob: new Blob([bytes as BlobPart], { type: "application/pdf" }) };
 }
 
 export async function write_at(path: string, data: Uint8Array | Blob | string): Promise<void> {

@@ -2,13 +2,13 @@
   import kernel, { type FilesService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
-  import { Button, EmptyState, IconButton, Select, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Select, Separator, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn, error_message } from "$lib/core/utils";
   import {
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
     FilmStrip as FilmStripIcon,
-    FolderOpen as FolderOpenIcon,
     Pause as PauseIcon,
     Play as PlayIcon,
     SkipBack as SkipBackIcon,
@@ -22,13 +22,13 @@
 
   interface GifMedia {
     kind: "gif";
-    name: string;
+    file: File;
     decoder: GifDecoder;
   }
 
   interface VideoMedia extends VideoMeta {
     kind: "video";
-    name: string;
+    file: File;
     url: string;
   }
 
@@ -82,13 +82,13 @@
       if (is_video_file(file)) {
         const url = URL.createObjectURL(file);
         try {
-          next = { kind: "video", name: file.name, url, ...(await load_video_meta(url)) };
+          next = { kind: "video", file, url, ...(await load_video_meta(url)) };
         } catch (reason) {
           URL.revokeObjectURL(url);
           throw reason;
         }
       } else if (is_gif_file(file)) {
-        next = { kind: "gif", name: file.name, decoder: await GifDecoder.open(file) };
+        next = { kind: "gif", file, decoder: await GifDecoder.open(file) };
       } else if (file.type.startsWith("image/")) {
         throw new Error(`Not a GIF (${file.type}). "Copy image" usually converts to PNG and loses the animation, so open the .gif file itself.`);
       } else {
@@ -127,10 +127,7 @@
     }
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ACCEPT, title: "Open in GIF Player" });
-    if (chosen) await open_path(chosen);
-  }
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   function load_first(list: File[]) {
     const file = list.find(is_media_file) ?? list[0];
@@ -252,22 +249,23 @@
 >
   {#if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the file" description={error}>
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" accept={ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !media}
     {#if !loading}
       <EmptyState icon={FilmStripIcon} title="No media loaded" description="Open a GIF or video to step through it frame by frame. You can also drop or paste one here.">
-        {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" accept={ACCEPT} onopen={open} />{/snippet}
       </EmptyState>
     {/if}
   {:else}
     <div class="grid h-full grid-rows-[auto_1fr_auto_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
-        <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{media.name}</span>
+        <OpenButton icon_only size="sm" accept={ACCEPT} onopen={open} />
+        <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{media.file.name}</span>
         <Select size="sm" class="w-20" aria-label="Speed" options={speed_options} bind:value={speed_value} />
         <Separator vertical />
         <IconButton label="Clear" size="sm" onclick={clear}><TrashIcon weight="bold" /></IconButton>
+        <DownloadButton icon_only size="sm" results={() => media && { name: media.file.name, blob: media.file }} />
       </Toolbar>
 
       <div class="stage grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center p-6">

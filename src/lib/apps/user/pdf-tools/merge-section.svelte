@@ -2,7 +2,8 @@
   import ToolArt from "./tool-art.svelte";
   import kernel, { type AppsService } from "$lib/core/api";
   import { DropZone, source_at, type SourceFile } from "$kit/components/drop-zone";
-  import { Button, EmptyState, IconButton, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn, format_bytes, error_message } from "$lib/core/utils";
   import {
@@ -11,18 +12,18 @@
     DotsSixVertical as DotsSixVerticalIcon,
     FilePdf as FilePdfIcon,
     FilePlus as FilePlusIcon,
-    Stack as StackIcon,
     Trash as TrashIcon,
     Warning as WarningIcon,
     X as XIcon,
   } from "phosphor-svelte";
   import { untrack, type Snippet } from "svelte";
-  import { run_job } from "./job";
+  import { download_report, run_job, type JobReport } from "./job";
   import { merged_name } from "./naming";
   import { PdfWriter, page_count } from "./pdf";
-  import { PDF_ACCEPT, is_pdf, read_bytes, write_at } from "./pdf-files";
+  import { PDF_ACCEPT, is_pdf, pdf_file, read_bytes, write_at } from "./pdf-files";
   import { ReorderHandler } from "./reorder.handler.svelte";
   import { parent_path } from "$lib/core/api/services/files/path";
+  import type { DownloadFile } from "$lib/core/utils/download";
 
   const { picker, initial_paths, active }: { picker: Snippet; initial_paths: string[]; active: boolean } = $props();
   const { app_id, window: win } = get_app_context();
@@ -40,7 +41,10 @@
 
   const ready = $derived(items.filter((item) => item.pages !== null));
   const total_pages = $derived(ready.reduce((sum, item) => sum + (item.pages ?? 0), 0));
-  const start_path = $derived(items.find((item) => item.source.path)?.source.path);
+  const start_path = $derived.by(() => {
+    const path = items.find((item) => item.source.path)?.source.path;
+    return path ? parent_path(path) : undefined;
+  });
 
   const reorder = new ReorderHandler("y", (from, slot) => move_to(from, slot > from ? slot - 1 : slot));
 
@@ -77,28 +81,13 @@
   const initial = untrack(() => initial_paths);
   if (initial.length) void add_paths(initial);
 
-  async function pick() {
-    const paths = await win.pick_file({
-      accept: PDF_ACCEPT,
-      title: "Add PDFs to merge",
-      start_path: start_path ? parent_path(start_path) : undefined,
-      multiple: true,
-    });
-    if (paths.length) await add_paths(paths);
-  }
+  const name = $derived(merged_name(ready.map((item) => item.source.name)));
 
-  async function merge() {
-    if (ready.length < 2 || busy) return;
-    const path = await win.pick_save({
-      name: merged_name(ready.map((item) => item.source.name)),
-      accept: PDF_ACCEPT,
-      start_path: start_path ? parent_path(start_path) : "/home",
-      title: "Save merged PDF as",
-    });
-    if (!path) return;
+  async function merge(write: (bytes: Uint8Array) => void | Promise<void>, report: () => JobReport): Promise<boolean> {
+    if (ready.length < 2 || busy) return false;
     const list = ready.map((item) => item.source);
     busy = true;
-    await run_job(
+    const ok = await run_job(
       app_id,
       `Merging ${list.length} PDFs`,
       () => {
@@ -111,12 +100,33 @@
               return `Added ${pages} ${pages === 1 ? "page" : "pages"}`;
             },
           })),
-          { name: "Write PDF", run: async () => write_at(path, await writer.finish()) },
+          { name: "Write PDF", run: async () => write(await writer.finish()) },
         ];
       },
-      () => ({ title: "PDFs merged", message: `${path} · ${total_pages} pages`, actions: [{ label: "Open", on_click: () => apps.open(path) }] })
+      report
     );
     busy = false;
+    return ok;
+  }
+
+  async function result_file(): Promise<DownloadFile[] | null> {
+    const files: DownloadFile[] = [];
+    const target = name;
+    const ok = await merge(
+      (bytes) => void (files[0] = pdf_file(target, bytes)),
+      () => download_report(app_id, "PDFs merged", files)
+    );
+    return ok ? files : null;
+  }
+
+  async function save_as() {
+    const pages = total_pages;
+    const path = await win.pick_save({ name, accept: PDF_ACCEPT, start_path: start_path ?? "/home", title: "Save merged PDF as" });
+    if (!path) return;
+    await merge(
+      (bytes) => write_at(path, bytes),
+      () => ({ title: "PDFs merged", message: `${path} · ${pages} pages`, actions: [{ label: "Open", on_click: () => apps.open(path) }] })
+    );
   }
 
   function on_key(event: KeyboardEvent, index: number) {
@@ -131,12 +141,12 @@
 <DropZone label="Drop PDFs to add them" accept={PDF_ACCEPT} multiple {active} class="grid h-full grid-rows-[auto_1fr_auto]" ondrop={add}>
   <Toolbar>
     {@render picker()}
-    <IconButton label="Add PDFs…" size="sm" onclick={pick} disabled={busy}><FilePlusIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" icon={FilePlusIcon} label="Add PDFs" accept={PDF_ACCEPT} multiple {start_path} disabled={busy} onopen={add_paths} />
     <span class="flex-1"></span>
     {#if items.length}
       <IconButton label="Remove all" size="sm" onclick={() => (items = [])} disabled={busy}><TrashIcon weight="bold" /></IconButton>
     {/if}
-    <Button variant="primary" size="sm" onclick={merge} disabled={ready.length < 2 || busy}><StackIcon weight="bold" /> Merge…</Button>
+    <DownloadButton variant="primary" size="sm" disabled={ready.length < 2} {busy} results={result_file} onsave_as={save_as} />
   </Toolbar>
 
   <div class="min-h-0 overflow-auto">
@@ -144,12 +154,12 @@
       <EmptyState
         title="Merge PDFs into one"
         description="Puts two or more PDFs together into one file, in the order you set."
-        steps={["Add two or more PDFs", "Put them in order", "Merge them"]}
+        steps={["Add two or more PDFs", "Put them in order", "Download the merged PDF"]}
         hint="Or drop PDFs anywhere here, or paste them."
       >
         {#snippet illustration()}<ToolArt tool="merge" />{/snippet}
         {#snippet actions()}
-          <Button variant="primary" onclick={pick}><FilePlusIcon weight="bold" /> Add PDFs…</Button>
+          <OpenButton variant="primary" icon={FilePlusIcon} label="Add PDFs" accept={PDF_ACCEPT} multiple onopen={add_paths} />
         {/snippet}
       </EmptyState>
     {:else}

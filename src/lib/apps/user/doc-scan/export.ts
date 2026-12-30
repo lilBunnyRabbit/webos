@@ -1,19 +1,24 @@
-import { run_job, type JobUnit } from "$lib/apps/user/pdf-tools/job";
+import { download_report, run_job, type JobUnit } from "$lib/apps/user/pdf-tools/job";
 import { PdfWriter } from "$lib/apps/user/pdf-tools/pdf";
-import { write_at } from "$lib/apps/user/pdf-tools/pdf-files";
+import { pdf_file, write_at } from "$lib/apps/user/pdf-tools/pdf-files";
 import kernel, { type AppsService } from "$lib/core/api";
 import { base_name } from "$lib/core/api/services/files/path";
 import { format_bytes } from "$lib/core/utils";
+import type { DownloadFile } from "$lib/core/utils/download";
 import { APP_ID } from "./ids";
 import { page_points } from "./layout";
 import type { ScanPage } from "./page.svelte";
 
-/** `pages` is read on each run, so Retry saves the pages as they are then. */
-export function export_pdf(pages: () => ScanPage[], target: string): Promise<boolean> {
+/**
+ * `pages` is read on each run, so Retry takes the pages as they are then. `target` null writes nothing: the PDF, called
+ * `name`, is only made. Resolves `null` when it failed or was cancelled.
+ */
+export async function export_pdf(pages: () => ScanPage[], name: string, target: string | null): Promise<DownloadFile | null> {
   const count = pages().length;
-  return run_job(
+  const files: DownloadFile[] = [];
+  const done = await run_job(
     APP_ID,
-    count === 1 ? "Saving the scan" : `Saving ${count} scanned pages`,
+    count === 1 ? "Making the PDF" : `Making a PDF of ${count} pages`,
     () => {
       const writer = new PdfWriter();
       const units: JobUnit[] = pages().map((page, index) => ({
@@ -38,16 +43,21 @@ export function export_pdf(pages: () => ScanPage[], target: string): Promise<boo
         name: "Write PDF",
         async run() {
           const bytes = await writer.finish();
-          await write_at(target, bytes);
-          return `Saved ${format_bytes(bytes.byteLength)}`;
+          files[0] = pdf_file(name, bytes);
+          if (target !== null) await write_at(target, bytes);
+          return format_bytes(bytes.byteLength);
         },
       });
       return units;
     },
-    () => ({
-      title: "Scan saved",
-      message: base_name(target),
-      actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(target) }],
-    })
+    () =>
+      target === null
+        ? download_report(APP_ID, "Scan ready", files)
+        : {
+            title: "Scan saved",
+            message: base_name(target),
+            actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(target) }],
+          }
   );
+  return done ? files[0] : null;
 }

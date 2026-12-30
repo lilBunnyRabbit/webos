@@ -1,8 +1,8 @@
 ## Making a pack
 
-- Open an SVG or an image with the folder button, or drop or paste one onto the window. You can also open one from the file manager with Icon Pack.
+- Open an SVG or an image from your device with the folder button (the arrow has your WebOS files), or drop or paste one onto the window. You can also open one from the file manager with Icon Pack.
 - Tune the icon and the social card in the side panel. On a narrow window, switch between **Icon** and **Card** above the settings.
-- Press **Save pack…** and pick where the zip goes. It's named after your file, like `logo-icons.zip`.
+- Press **Download pack** to get the zip. The arrow beside it saves it into WebOS files. It's named after your file, like `logo-icons.zip`.
 
 ## Picking a source
 

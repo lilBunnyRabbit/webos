@@ -3,9 +3,11 @@
   import { DropZone, type SourceFile } from "$kit/components/drop-zone";
   import { PATHS } from "$lib/core/api/services/files/hierarchy";
   import { base_name } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Spinner, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { pick_device_files } from "$lib/core/utils/device-file";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { is_image_name } from "$lib/apps/user/pdf-tools/naming";
   import { is_image } from "$lib/apps/user/pdf-tools/pdf-files";
   import { report_error } from "$kit/utils/report-error";
@@ -14,8 +16,6 @@
     Camera as CameraIcon,
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
-    FilePdf as FilePdfIcon,
-    FolderOpen as FolderOpenIcon,
     Scan as ScanIcon,
     Trash as TrashIcon,
     Warning as WarningIcon,
@@ -94,11 +94,6 @@
     if (loaded.length) add(loaded);
   }
 
-  async function from_files() {
-    const chosen = await win.pick_file({ accept: IMAGE_ACCEPT, multiple: true, title: "Pictures to scan" });
-    if (chosen.length) await open_paths(chosen);
-  }
-
   function edit(target: ScanPage) {
     preview = false;
     editing = target.id;
@@ -132,22 +127,27 @@
     achievements.progress("pages-100", prefs.value.pages);
   }
 
-  async function save(): Promise<boolean> {
-    if (!pages.length || saving) return false;
-    const target = await win.pick_save({ name: scan_name(), start_path: PATHS.documents, accept: [".pdf"], title: "Save the scan" });
-    if (!target) return false;
+  async function make_pdf(name: string, target: string | null): Promise<DownloadFile | null> {
+    if (!pages.length || saving) return null;
     saving = true;
     const key = state_key;
     try {
-      const done = await export_pdf(() => pages, target);
-      if (done) {
+      const file = await export_pdf(() => pages, name, target);
+      if (file) {
         saved = key;
         count_pages();
       }
-      return done;
+      return file;
     } finally {
       saving = false;
     }
+  }
+
+  async function save(): Promise<boolean> {
+    if (!pages.length || saving) return false;
+    const name = scan_name();
+    const target = await win.pick_save({ name, start_path: PATHS.documents, accept: [".pdf"], title: "Save the scan" });
+    return target ? (await make_pdf(name, target)) !== null : false;
   }
 
   const initial = untrack(() => ({ photo, paths: [...(paths ?? []), ...(path ? [path] : [])] }));
@@ -183,12 +183,17 @@
     </div>
   {:else}
     <Toolbar>
-      <Button size="sm" variant={pages.length ? "secondary" : "primary"} onclick={() => void take()}><CameraIcon /> Add photos</Button>
-      <Button size="sm" variant="quiet" onclick={() => void from_files()}><FolderOpenIcon /> From files…</Button>
+      <OpenButton size="sm" variant={pages.length ? "secondary" : "primary"} icon={CameraIcon} label="Add photos" accept={IMAGE_ACCEPT} multiple onopen={open_paths} />
       {#if pages.length}
-        <Button size="sm" variant="primary" class="ml-auto" disabled={saving} onclick={() => void save()}>
-          {#if saving}<Spinner label="Saving" class="size-3.5" />{:else}<FilePdfIcon />{/if}Save PDF
-        </Button>
+        <DownloadButton
+          size="sm"
+          variant="primary"
+          class="ml-auto"
+          label="Download PDF"
+          busy={saving}
+          results={() => make_pdf(scan_name(), null)}
+          onsave_as={async () => void (await save())}
+        />
       {/if}
     </Toolbar>
     {#if pages.length === 0}
@@ -198,8 +203,7 @@
         description="Photograph a page at any angle, or pick photos you have. Doc Scan finds each page's edges and straightens it; drop or paste pictures here too."
       >
         {#snippet actions()}
-          <Button variant="primary" onclick={() => void take()}><CameraIcon /> Take or choose photos</Button>
-          <Button onclick={() => void from_files()}><FolderOpenIcon /> From files…</Button>
+          <OpenButton variant="primary" icon={CameraIcon} label="Take or choose photos" accept={IMAGE_ACCEPT} multiple onopen={open_paths} />
         {/snippet}
       </EmptyState>
     {:else}

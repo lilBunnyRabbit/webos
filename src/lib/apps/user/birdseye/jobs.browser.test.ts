@@ -7,7 +7,7 @@ import { TasksService } from "$lib/core/api/services/tasks/service.svelte";
 import { probe_video } from "$kit/utils/video/capture";
 import { bird_scene } from "./bird-fixture";
 import { make_bird_video, make_square_video, square_path } from "./fixtures";
-import { export_locked, run_track } from "./jobs";
+import { export_locked, run_track, write_locked } from "./jobs";
 import { build_path, FrameStatus, splice_track, status_of } from "./path";
 import { draw_locked, EdgeFill } from "./render";
 
@@ -77,9 +77,11 @@ test("tracks the square in a played webm and saves the locked video beside it", 
     settings: { zoom: 2, follow_size: false, fill: EdgeFill.BLACK, color: "" },
   });
   expect(saved?.path).toBe("/home/square-birdseye.webm");
-  const info = await probe_video((await files.get_file(saved!.path))!);
+  const info = await probe_video((await files.get_file(saved!.path!))!);
   expect(info).toMatchObject({ width: 640, height: 360 });
   expect(info.duration).toBeCloseTo(2, 0);
+
+  expect(await write_locked("/tmp/device/a1/square.webm", saved!.name, saved!.blob)).toBe("/home/Videos/square-birdseye.webm");
 });
 
 test("marks the frames where the square is gone as lost, and finds it again after", async () => {

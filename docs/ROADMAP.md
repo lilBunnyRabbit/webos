@@ -87,6 +87,7 @@ Agreed with the owner on 2026-10-12 ([brainstorm](brainstorm/2026-10-12_roadmap-
 - [x] App storage in OPFS, WebOS 4.0.0 ([ADR-094](adrs/094-app-storage-opfs.md), [brainstorm](brainstorm/2026-11-05_app-storage-opfs.md)): every app's localStorage keys copied into `/var/lib/apps/{id}/storage.json` at boot, `storage.get`/`set`/`persisted`/`remove` and the deprecated manifest fields removed
 - [-] Device-first files ([ADR-104](adrs/104-device-first-files.md), [brainstorm](brainstorm/2026-12-30_device-first-files.md))
   - [x] `OpenButton` and `DownloadButton`, `download` and `upload` in the shell, every Image Tools section, no results left in `/tmp`, WebOS 4.26.0
+  - [x] PDF Tools, Format Lab, Metadata, Icon Pack, SVG Workbench, QR Reader, QR Studio, Video Tools, Birdseye, GIF Player, Doc Scan, Markdown to PDF, Font Viewer; one encode per video, WebOS 4.27.0
   - [ ] The other tools and viewers
   - [ ] Document apps: Download and From device
 - [x] Save to this device, WebOS 4.1.0 ([ADR-095](adrs/095-save-to-device.md), [brainstorm](brainstorm/2026-11-06_save-to-device.md)): "This device…" in the save picker, native Save dialog or a download, every app with Save as

@@ -2,14 +2,14 @@
   import ToolArt from "./tool-art.svelte";
   import kernel, { type AppsService } from "$lib/core/api";
   import { DropZone, source_at, type SourceFile } from "$kit/components/drop-zone";
-  import { Button, EmptyState, IconButton, Select, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Select, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn } from "$lib/core/utils";
   import {
     ArrowLeft as ArrowLeftIcon,
     ArrowRight as ArrowRightIcon,
     DotsSixVertical as DotsSixVerticalIcon,
-    FilePdf as FilePdfIcon,
     ImageSquare as ImageSquareIcon,
     Trash as TrashIcon,
     X as XIcon,
@@ -17,12 +17,13 @@
   import { untrack, type Snippet } from "svelte";
   import { empty_storage, storage_schema } from "./storage";
   import { PageSize } from "./geometry";
-  import { run_job } from "./job";
+  import { download_report, run_job, type JobReport } from "./job";
   import { images_pdf_name } from "./naming";
   import { PdfWriter } from "./pdf";
-  import { IMAGE_ACCEPT, is_image, prepare_image, write_at } from "./pdf-files";
+  import { IMAGE_ACCEPT, PDF_ACCEPT, is_image, pdf_file, prepare_image, write_at } from "./pdf-files";
   import { ReorderHandler } from "./reorder.handler.svelte";
   import { parent_path } from "$lib/core/api/services/files/path";
+  import type { DownloadFile } from "$lib/core/utils/download";
 
   const { picker, initial_paths, active }: { picker: Snippet; initial_paths: string[]; active: boolean } = $props();
   const { app_id, window: win, storage } = get_app_context();
@@ -51,7 +52,10 @@
 
   let items = $state.raw<ImageItem[]>([]);
   let busy = $state(false);
-  const start_path = $derived(items.find((item) => item.source.path)?.source.path);
+  const start_path = $derived.by(() => {
+    const path = items.find((item) => item.source.path)?.source.path;
+    return path ? parent_path(path) : undefined;
+  });
 
   const reorder = new ReorderHandler("x", (from, slot) => move_to(from, slot > from ? slot - 1 : slot));
 
@@ -89,29 +93,14 @@
   const initial = untrack(() => initial_paths);
   if (initial.length) void add_paths(initial);
 
-  async function pick() {
-    const paths = await win.pick_file({
-      accept: IMAGE_ACCEPT,
-      title: "Add images",
-      start_path: start_path ? parent_path(start_path) : undefined,
-      multiple: true,
-    });
-    if (paths.length) await add_paths(paths);
-  }
+  const name = $derived(images_pdf_name(items.map((item) => item.source.name)));
 
-  async function create() {
-    if (!items.length || busy) return;
-    const path = await win.pick_save({
-      name: images_pdf_name(items.map((item) => item.source.name)),
-      accept: [".pdf", "application/pdf"],
-      start_path: start_path ? parent_path(start_path) : "/home",
-      title: "Save PDF as",
-    });
-    if (!path) return;
+  async function create(write: (bytes: Uint8Array) => void | Promise<void>, report: () => JobReport): Promise<boolean> {
+    if (!items.length || busy) return false;
     const list = items.map((item) => item.source);
     const { size, margin } = data.value.images;
     busy = true;
-    await run_job(
+    const ok = await run_job(
       app_id,
       `Making a PDF of ${list.length} ${list.length === 1 ? "image" : "images"}`,
       () => {
@@ -125,12 +114,33 @@
               return `${image.width}×${image.height} ${image.kind.toUpperCase()}`;
             },
           })),
-          { name: "Write PDF", run: async () => write_at(path, await writer.finish()) },
+          { name: "Write PDF", run: async () => write(await writer.finish()) },
         ];
       },
-      () => ({ title: "PDF created", message: `${path} · ${list.length} ${list.length === 1 ? "page" : "pages"}`, actions: [{ label: "Open", on_click: () => apps.open(path) }] })
+      report
     );
     busy = false;
+    return ok;
+  }
+
+  async function result_file(): Promise<DownloadFile[] | null> {
+    const files: DownloadFile[] = [];
+    const target = name;
+    const ok = await create(
+      (bytes) => void (files[0] = pdf_file(target, bytes)),
+      () => download_report(app_id, "PDF created", files)
+    );
+    return ok ? files : null;
+  }
+
+  async function save_as() {
+    const count = items.length;
+    const path = await win.pick_save({ name, accept: PDF_ACCEPT, start_path: start_path ?? "/home", title: "Save PDF as" });
+    if (!path) return;
+    await create(
+      (bytes) => write_at(path, bytes),
+      () => ({ title: "PDF created", message: `${path} · ${count} ${count === 1 ? "page" : "pages"}`, actions: [{ label: "Open", on_click: () => apps.open(path) }] })
+    );
   }
 
   function on_key(event: KeyboardEvent, index: number) {
@@ -150,14 +160,14 @@
 <DropZone label="Drop images to add them" accept={IMAGE_ACCEPT} multiple {active} class="grid h-full grid-rows-[auto_1fr_auto]" ondrop={add}>
   <Toolbar>
     {@render picker()}
-    <IconButton label="Add images…" size="sm" onclick={pick} disabled={busy}><ImageSquareIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" icon={ImageSquareIcon} label="Add images" accept={IMAGE_ACCEPT} multiple {start_path} disabled={busy} onopen={add_paths} />
     <span class="flex-1"></span>
     <Select size="sm" aria-label="Page size" class="w-auto" options={SIZES} bind:value={data.value.images.size} />
     <Select size="sm" aria-label="Margin" class="w-auto" options={MARGINS} bind:value={data.value.images.margin} />
     {#if items.length}
       <IconButton label="Remove all" size="sm" onclick={clear} disabled={busy}><TrashIcon weight="bold" /></IconButton>
     {/if}
-    <Button variant="primary" size="sm" onclick={create} disabled={!items.length || busy}><FilePdfIcon weight="bold" /> Create PDF…</Button>
+    <DownloadButton variant="primary" size="sm" class="ml-auto" disabled={!items.length} {busy} results={result_file} onsave_as={save_as} />
   </Toolbar>
 
   <div class={cn("min-h-0 overflow-auto", items.length && "bg-background-darker")}>
@@ -165,12 +175,12 @@
       <EmptyState
         title="Make a PDF from images"
         description="Each image becomes a page, in the order shown: scans, photos of receipts, screenshots."
-        steps={["Add images", "Put them in order", "Create the PDF"]}
+        steps={["Add images", "Put them in order", "Download the PDF"]}
         hint="Or drop images anywhere here, or paste them."
       >
         {#snippet illustration()}<ToolArt tool="images" />{/snippet}
         {#snippet actions()}
-          <Button variant="primary" onclick={pick}><ImageSquareIcon weight="bold" /> Add images…</Button>
+          <OpenButton variant="primary" icon={ImageSquareIcon} label="Add images" accept={IMAGE_ACCEPT} multiple onopen={add_paths} />
         {/snippet}
       </EmptyState>
     {:else}

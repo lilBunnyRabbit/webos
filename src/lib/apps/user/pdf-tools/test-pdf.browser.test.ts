@@ -59,7 +59,7 @@ test("pdf.js opens and draws every kind of page", async () => {
 
 test("an exact size lands on the byte and still opens", async () => {
   const result = await generate_test_pdf("pdf-tools", { ...DEFAULT_PDF, pages: 3 }, 5 * 1024 * 1024 + 7, "/home/b.pdf");
-  expect(result).toMatchObject({ ok: true, size: 5 * 1024 * 1024 + 7 });
+  expect(result).toMatchObject({ ok: true, blob: { size: 5 * 1024 * 1024 + 7 } });
   expect((await files.get_file("/home/b.pdf"))!.size).toBe(5 * 1024 * 1024 + 7);
   const document = await open_document(await bytes_at("/home/b.pdf"), "b.pdf");
   expect(document.numPages).toBe(3);

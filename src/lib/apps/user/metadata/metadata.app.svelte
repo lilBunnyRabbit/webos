@@ -2,18 +2,20 @@
   import kernel, { type FilesService, type NotificationsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
-  import { Button, Checkbox, EmptyState, IconButton, Section, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Checkbox, EmptyState, IconButton, Section, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { parent_path } from "$lib/core/api/services/files/path";
   import { cn, error_message, format_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import {
     ArrowSquareOut as ArrowSquareOutIcon,
     Binary as BinaryIcon,
-    Broom as BroomIcon,
     FileMagnifyingGlass as FileMagnifyingGlassIcon,
-    FolderOpen as FolderOpenIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
   import { untrack } from "svelte";
-  import { APP_ID, open_in_hex, strip_beside, write_at } from "./files";
+  import { APP_ID, open_in_hex, write_at, write_new } from "./files";
   import { inspect, type Inspection } from "./inspect";
   import { strip_metadata, stripped_name } from "./strip";
   import { report_error } from "$kit/utils/report-error";
@@ -65,34 +67,42 @@
     error = `File not found: ${target}`;
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ title: "Open in Metadata", accept: ACCEPT });
-    if (chosen) await open_path(chosen);
-  }
+  const start_path = $derived(source ? parent_path(source) : undefined);
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   const initial = untrack(() => path);
   if (initial) void open_path(initial);
 
   $effect(() => win.set_title(file?.name ?? null));
 
-  async function strip() {
+  async function strip(from: File) {
+    return strip_metadata(new Uint8Array(await from.arrayBuffer()), { keep_orientation });
+  }
+
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!file) return null;
+    const { name, type } = file;
+    const { bytes } = await strip(file);
+    return { name: stripped_name(name), blob: new Blob([bytes as BlobPart], { type }) };
+  }
+
+  async function save(pick: boolean) {
     if (!file || saving) return;
+    const name = stripped_name(file.name);
     saving = true;
     try {
-      let target: string;
-      let removed: number;
-      if (source) ({ path: target, removed } = await strip_beside(source, keep_orientation));
-      else {
-        const chosen = await win.pick_save({ title: "Save the clean copy", name: stripped_name(file.name), accept: ACCEPT });
-        if (!chosen) return;
-        const result = strip_metadata(new Uint8Array(await file.arrayBuffer()), { keep_orientation });
-        await write_at(chosen, result.bytes);
-        [target, removed] = [chosen, result.removed];
-      }
+      const { bytes, removed } = await strip(file);
+      let target: string | null;
+      if (pick) {
+        target = await win.pick_save({ title: "Save the clean copy", name, accept: ACCEPT, start_path });
+        if (!target) return;
+        await write_at(target, bytes);
+      } else target = await write_new(await results_folder(source, "Pictures"), name, bytes);
+      const path = target;
       notifications.notify(APP_ID, {
         title: removed === 1 ? "Removed 1 metadata block" : `Removed ${removed} metadata blocks`,
-        message: target,
-        actions: [{ label: "Open", on_click: () => void open_path(target) }],
+        message: path,
+        actions: [{ label: "Open", on_click: () => void open_path(path) }],
       });
     } catch (reason) {
       report_error(APP_ID, "Couldn't strip the metadata", reason);
@@ -120,7 +130,7 @@
 </script>
 
 {#snippet open_actions()}
-  <Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+  <OpenButton variant="primary" accept={ACCEPT} onopen={open} />
 {/snippet}
 
 <div
@@ -146,7 +156,7 @@
   {:else}
     <div class="grid h-full grid-rows-[auto_1fr_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton icon_only size="sm" accept={ACCEPT} {start_path} onopen={open} />
         <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">{file.name}</span>
         {#if source}
           <IconButton label="Raw bytes in Hex Viewer" size="sm" onclick={() => open_in_hex(source!)}><BinaryIcon weight="bold" /></IconButton>
@@ -158,15 +168,17 @@
               Keep orientation
             </label>
           {/if}
-          <Button
+          <DownloadButton
             size="sm"
             variant="primary"
-            disabled={found.removable === 0 || saving}
-            title={found.removable === 0 ? "Nothing to strip" : source ? "Saves a copy next to the original" : "Saves a copy where you choose"}
-            onclick={strip}
-          >
-            <BroomIcon weight="bold" /> Strip & save
-          </Button>
+            class="ml-auto"
+            label="Download clean copy"
+            disabled={found.removable === 0}
+            busy={saving}
+            results={result_file}
+            onsave={() => save(false)}
+            onsave_as={() => save(true)}
+          />
         {/if}
       </Toolbar>
 

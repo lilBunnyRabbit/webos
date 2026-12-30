@@ -8,8 +8,9 @@ import kernel, {
   type TasksService,
 } from "$lib/core/api";
 import type { AppId } from "$lib/core/api/services/apps/type";
-import { base_name, parent_path } from "$lib/core/api/services/files/path";
 import { error_message, format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
+import { results_folder } from "$lib/core/utils/results-folder";
 import { capture } from "$kit/utils/video/capture";
 import { audio_slices, decode_audio, WebmEncoder, type VideoSetup } from "$kit/utils/video/encode";
 import { can_encode_aac, Mp4Encoder } from "$kit/utils/video/mp4";
@@ -35,8 +36,6 @@ import type { FixedQuality } from "./kinds";
 import { map_pixels, median_cut } from "$kit/utils/codecs/quantize";
 import { OutputClock, PauseFilter, skip_size, skip_threshold, to_grey } from "./skip";
 
-export const VIDEOS = "/home/Videos";
-
 /** The frame rate clips are encoded at: the encoder's bitrate and the H.264 level are set for it. */
 const CLIP_FPS = 30;
 
@@ -45,7 +44,7 @@ const child_path = (folder: string, name: string) => `${folder === "/" ? "" : fo
 
 export interface ClipSource {
   name: string;
-  /** `null` for a file from the device; its output goes to Videos. */
+  /** `null` for a dropped or pasted file; its output goes to Videos. */
   path: string | null;
   file: File;
   size: Size;
@@ -77,13 +76,17 @@ export interface ClipRun {
   settings: ClipSettings;
   /** Folder and name to write; beside the source, or in Videos, by default. A taken name gets a free one. */
   target?: { folder: string; name: string };
+  /** Writes nothing: the result only carries the file, for a download. */
+  in_memory?: boolean;
   signal?: AbortSignal;
   on_job?: (job: TaskJob) => void;
 }
 
 export interface ClipResult {
-  path: string;
-  size: number;
+  name: string;
+  blob: Blob;
+  /** `null` until it's written. */
+  path: string | null;
   /** Seconds of the source part and of the output, when pauses were skipped. */
   length?: { source: number; output: number };
   /** Something the user should know about the file, like an MP4 saved without its sound. */
@@ -92,29 +95,18 @@ export interface ClipResult {
 
 export type ClipOutcome = { ok: true; result: ClipResult } | { ok: false; cancelled: boolean; error: string };
 
-async function videos_folder(): Promise<string> {
-  if (await files().get_directory(VIDEOS)) return VIDEOS;
-  const home = await files().get_directory(parent_path(VIDEOS));
-  if (!home) throw new Error("The home folder is missing.");
-  await files().create_directory(home, base_name(VIDEOS));
-  return VIDEOS;
+function result_name(run: ClipRun): string {
+  const format = run.settings.output === Output.CLIP ? run.settings.format : undefined;
+  return run.target?.name ?? output_name(run.source.name, run.settings.output, format);
 }
 
-async function write(blob: Blob, run: ClipRun): Promise<ClipResult> {
-  const folder = run.target?.folder ?? (run.source.path ? parent_path(run.source.path) : await videos_folder());
-  const directory = await files().get_directory(folder);
-  if (!directory) throw new Error(`${folder}: no such folder`);
-  const handle = await files().create_file(
-    directory,
-    run.target?.name ??
-      output_name(
-        run.source.name,
-        run.settings.output,
-        run.settings.output === Output.CLIP ? run.settings.format : undefined
-      ),
-    { content: blob }
-  );
-  return { path: child_path(folder, handle.name), size: blob.size };
+/** Writes a made file, beside the video it came from (or in Videos) unless `folder` says where. */
+export async function write_clip(source: string | null, name: string, blob: Blob, folder?: string): Promise<string> {
+  const into = folder ?? (await results_folder(source, "Videos"));
+  const directory = await files().get_directory(into);
+  if (!directory) throw new Error(`${into}: no such folder`);
+  const handle = await files().create_file(directory, name, { content: blob });
+  return child_path(into, handle.name);
 }
 
 function progress_line(range: Range, time: number, started: number): string {
@@ -358,14 +350,14 @@ function audio_steps(run: ClipRun, context: TaskContext, out: Built): Step[] {
 }
 
 function done_message(result: ClipResult): string {
-  const parts = [result.path, format_bytes(result.size)];
+  const parts = [result.path ?? result.name, format_bytes(result.blob.size)];
   if (result.length) parts.push(`${format_time(result.length.source, 1)} → ${format_time(result.length.output, 1)}`);
   if (result.note) parts.push(result.note);
   return parts.join(" · ");
 }
 
 const TITLES: Record<Output, string> = { clip: "Trimming", gif: "Making a GIF of", audio: "Extracting the sound of" };
-const DONE: Record<Output, string> = { clip: "Clip saved", gif: "GIF saved", audio: "Sound saved" };
+const NOUNS: Record<Output, string> = { clip: "Clip", gif: "GIF", audio: "Sound" };
 
 export async function export_clip(run: ClipRun): Promise<ClipOutcome> {
   const { settings } = run;
@@ -390,12 +382,18 @@ export async function export_clip(run: ClipRun): Promise<ClipOutcome> {
           })
         ),
         createTask<void, void>({
-          name: "Write file",
+          name: run.in_memory ? "Finish" : "Write file",
           async execute() {
             context.signal.throwIfAborted();
-            context.message(`Writing ${format_bytes(out.blob!.size)}`);
-            result = { ...(await write(out.blob!, run)), length: out.length, note: out.note };
-            this.logger.info(`${result.path} · ${format_bytes(result.size)}`);
+            const blob = out.blob!;
+            const name = result_name(run);
+            let path: string | null = null;
+            if (!run.in_memory) {
+              context.message(`Writing ${format_bytes(blob.size)}`);
+              path = await write_clip(run.source.path, name, blob, run.target?.folder);
+            }
+            result = { name, blob, path, length: out.length, note: out.note };
+            this.logger.info(`${path ?? name} · ${format_bytes(blob.size)}`);
           },
         }),
       ];
@@ -404,15 +402,19 @@ export async function export_clip(run: ClipRun): Promise<ClipOutcome> {
     {
       title: `${TITLES[settings.output]} ${run.source.name}`,
       signal: run.signal,
-      done: () => ({
-        title: DONE[settings.output],
-        message: result ? done_message(result) : undefined,
-        actions: result
-          ? [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(result!.path) }]
-          : [],
-      }),
+      done: () => {
+        const { path, name, blob } = result!;
+        return {
+          title: `${NOUNS[settings.output]} ${path === null ? "ready" : "saved"}`,
+          message: done_message(result!),
+          actions: [
+            ...(path === null ? [] : [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }]),
+            { label: path === null ? "Download again" : "Download", on_click: () => download_blob(blob, name) },
+          ],
+        };
+      },
       failed: (error, cancelled) => ({
-        title: cancelled ? "Cancelled" : `Couldn't save the ${settings.output === Output.GIF ? "GIF" : "clip"}`,
+        title: cancelled ? "Cancelled" : `Couldn't make the ${settings.output === Output.CLIP ? "clip" : NOUNS[settings.output].replace("Sound", "sound")}`,
         message: cancelled ? "Nothing was saved" : error_message(error),
       }),
     }

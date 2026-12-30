@@ -1,5 +1,6 @@
 <script lang="ts">
   import kernel, { type NotificationsService } from "$lib/core/api";
+  import { DownloadButton } from "$lib/core/components/device";
   import { Button, IconButton, Section as Group, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import {
@@ -16,7 +17,7 @@
   import SignaturePad from "./signature-pad.svelte";
   import SignaturePreview from "./signature-preview.svelte";
   import { watch_signatures } from "./signatures.svelte";
-  import { build_signature, type StrokePoint } from "./stroke";
+  import { build_signature, signature_svg, type StrokePoint } from "./stroke";
   import { file_stem } from "$lib/core/api/services/files/path";
   import { report_error } from "$kit/utils/report-error";
 
@@ -125,6 +126,13 @@
                 </div>
                 <span class="min-w-0 flex-1 truncate text-ui" title={item.path}>{file_stem(item.name)}</span>
                 <IconButton label="Sign a PDF with “{file_stem(item.name)}”" size="sm" onclick={() => on_use(item.name)}><PenNibIcon weight="bold" /></IconButton>
+                <DownloadButton
+                  icon_only
+                  variant="quiet"
+                  size="sm"
+                  label="Download “{file_stem(item.name)}”"
+                  results={() => ({ name: item.name, blob: new Blob([signature_svg(item.signature)], { type: "image/svg+xml" }) })}
+                />
                 <IconButton label="Rename" size="sm" onclick={() => rename(item.name)}><PencilSimpleIcon weight="bold" /></IconButton>
                 <IconButton label="Delete" size="sm" onclick={() => remove(item.name)}><TrashIcon weight="bold" /></IconButton>
               </li>

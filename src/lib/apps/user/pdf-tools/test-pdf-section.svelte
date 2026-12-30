@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { Button, Input, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton } from "$lib/core/components/device";
+  import { Input, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message, format_bytes, parse_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { paint } from "$kit/utils/image";
-  import { FloppyDisk as FloppyDiskIcon, WarningCircle as WarningCircleIcon } from "phosphor-svelte";
+  import { WarningCircle as WarningCircleIcon } from "phosphor-svelte";
   import type { Snippet } from "svelte";
   import { empty_storage, storage_schema } from "./storage";
   import { open_document, render_width } from "./render";
@@ -20,7 +23,8 @@
     test_pdf_schema,
     type TestPdfOptions,
   } from "./test-pdf";
-  import { documents_folder, generate_test_pdf } from "./test-pdf-job";
+  import { PDF_ACCEPT } from "./pdf-files";
+  import { generate_test_pdf } from "./test-pdf-job";
 
   const { picker, active }: { picker: Snippet; active: boolean } = $props();
   const { app_id, window: win, storage } = get_app_context();
@@ -104,10 +108,17 @@
     };
   });
 
-  async function generate() {
+  async function result_file(): Promise<DownloadFile | null> {
+    if (target_error) return null;
+    const name = test_pdf_name(options, target);
+    const made = await generate_test_pdf(app_id, $state.snapshot(options) as TestPdfOptions, target, null);
+    return made.ok ? { name, blob: made.blob } : null;
+  }
+
+  async function save_as() {
     if (target_error) return;
-    const folder = await documents_folder().catch(() => "/home");
-    const path = await win.pick_save({ name: test_pdf_name(options, target), accept: [".pdf", "application/pdf"], start_path: folder, title: "Save test PDF as" });
+    const start_path = await results_folder(null, "Documents").catch(() => "/home");
+    const path = await win.pick_save({ name: test_pdf_name(options, target), accept: PDF_ACCEPT, start_path, title: "Save test PDF as" });
     if (path) await generate_test_pdf(app_id, $state.snapshot(options) as TestPdfOptions, target, path);
   }
 </script>
@@ -134,7 +145,7 @@
     {@render picker()}
     <span class="min-w-0 flex-1 truncate px-1 text-ui font-medium">Test PDF</span>
     {#if rendering}<Spinner label="Rendering preview" />{/if}
-    <Button variant="primary" size="sm" disabled={target_error !== null} onclick={generate}><FloppyDiskIcon weight="bold" /> Generate…</Button>
+    <DownloadButton variant="primary" size="sm" disabled={target_error !== null} results={result_file} onsave_as={save_as} />
   </Toolbar>
 
   <div class="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] @2xl:grid-cols-[18rem_minmax(0,1fr)] @2xl:grid-rows-[minmax(0,1fr)]">

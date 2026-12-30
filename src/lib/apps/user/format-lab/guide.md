@@ -1,6 +1,6 @@
 ## Comparing
 
-- Open an image with the folder button, **From device…**, by dropping or pasting it, or with **Open with** on a picture. All four formats start encoding at once; a progress toast lets you cancel.
+- Open an image with the folder button (from your device; its arrow has your WebOS files), by dropping or pasting it, or with **Open with** on a picture. All four formats start encoding at once; a progress toast lets you cancel.
 - Drag the divider across the picture to compare. Pick what sits on each side from the two lists above it: the source or any format on the left, a format on the right. **Show** on a card puts that format on the right.
 - **Heatmap** colours the right side where it lost the most detail compared with the source.
 
@@ -12,7 +12,8 @@
 
 ## Saving
 
-- **Save** on a card, or **Save all**. An image opened from your files saves next to it, with a new name if one is taken. A dropped or pasted image asks where to go, starting in Pictures.
+- **Download** on a card, or **Download all** for one zip with every format.
+- The arrow beside either saves into WebOS files: next to an image that came from there, in Pictures for any other, with a new name if one is taken. **Save as…** picks the place.
 
 ## Inspect
 

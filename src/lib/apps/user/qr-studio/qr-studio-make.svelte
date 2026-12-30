@@ -1,15 +1,16 @@
 <script lang="ts">
   import kernel, { NotificationType, type ClipboardService, type FilesService, type NotificationsService } from "$lib/core/api";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import { DownloadButton } from "$lib/core/components/device";
   import { Badge, Button, EmptyState, IconButton, Input, Segmented, Select, Slider, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { encode_image, ImageFormat, write_image } from "$kit/utils/image";
   import { create_qr_detector, detect_qr, type BarcodeDetector } from "$kit/utils/qr";
   import {
     Check as CheckIcon,
     Copy as CopyIcon,
-    FloppyDisk as FloppyDiskIcon,
     Lightbulb as LightbulbIcon,
     QrCode as QrCodeIcon,
     WarningCircle as WarningCircleIcon,
@@ -106,7 +107,17 @@
     return qr_svg(current.size, current.modules, $state.snapshot(prefs.value.style));
   }
 
-  async function save() {
+  function png_blob(current: QrCode): Promise<Blob> {
+    return encode_image(qr_canvas(current.size, current.modules, $state.snapshot(prefs.value.style)), ImageFormat.PNG);
+  }
+
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!code) return null;
+    if (prefs.value.options.format === Format.SVG) return { name: "qr-code.svg", blob: new Blob([svg_text(code)], { type: "image/svg+xml" }) };
+    return { name: "qr-code.png", blob: await png_blob(code) };
+  }
+
+  async function save_as() {
     if (!code) return;
     const format = prefs.value.options.format;
     const path = await win.pick_save({
@@ -139,7 +150,7 @@
     try {
       if (prefs.value.options.format === Format.SVG) await clipboard.copy_text(svg_text(code));
       else {
-        const blob = await encode_image(qr_canvas(code.size, code.modules, $state.snapshot(prefs.value.style)), ImageFormat.PNG);
+        const blob = await png_blob(code);
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       }
     } catch (reason) {
@@ -183,7 +194,7 @@
     <IconButton size="sm" label={copied ? "Copied" : `Copy as ${prefs.value.options.format.toUpperCase()}`} disabled={!code} onclick={copy}>
       {#if copied}<CheckIcon weight="bold" class="text-success" />{:else}<CopyIcon weight="bold" />{/if}
     </IconButton>
-    <Button variant="primary" size="sm" aria-label="Save as {prefs.value.options.format.toUpperCase()}" disabled={!code} onclick={save}><FloppyDiskIcon weight="bold" /> <span class="hidden @md:inline">Save…</span></Button>
+    <DownloadButton variant="primary" size="sm" class="ml-auto" disabled={!code} results={result_file} onsave_as={save_as} />
   </Toolbar>
 
   <div class="min-h-0 overflow-auto @2xl:grid @2xl:grid-cols-[20rem_minmax(0,1fr)] @2xl:overflow-hidden">

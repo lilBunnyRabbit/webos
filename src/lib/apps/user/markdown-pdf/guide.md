@@ -1,9 +1,10 @@
 ## Writing
 
-- Open a `.md` file, start a **Blank** one, or try the **Sample** to see what the layout does. In Files, a Markdown file also opens here from **Open with**.
+- Open a `.md` file from your device (the arrow has your WebOS files), start a **Blank** one, or try the **Sample** to see what the layout does. In Files, a Markdown file also opens here from **Open with**.
 - Write in the editor and watch the pages beside it, or below it in a narrow window. **Edit**, **Split** and **Pages** switch between the editor, both, or the pages alone.
 - The first top-level heading (`# Title`) is the title the header shows; without one, the file name is.
-- **Save** writes the Markdown file back (Ctrl+S, Ctrl+Shift+S for Save as). A new document asks where to save it.
+- **Save** writes the Markdown file back (Ctrl+S, Ctrl+Shift+S for Save as). A new document, or one from your device, asks where to save it.
+- The download button puts the Markdown file on your device.
 
 ## Exporting
 

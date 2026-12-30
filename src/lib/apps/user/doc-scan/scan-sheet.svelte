@@ -1,10 +1,10 @@
 <script lang="ts">
   import kernel, { type AppSheetProps, type FilesService } from "$lib/core/api";
   import { base_name } from "$lib/core/api/services/files/path";
+  import { OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, Spinner } from "$lib/core/components/ui";
-  import { get_app_context } from "$lib/core/contexts/app";
   import { pick_device_files } from "$lib/core/utils/device-file";
-  import { Camera as CameraIcon, FolderOpen as FolderOpenIcon, Scan as ScanIcon } from "phosphor-svelte";
+  import { Camera as CameraIcon, Scan as ScanIcon } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
   import PageEditor from "./page-editor.svelte";
   import { ScanPage } from "./page.svelte";
@@ -13,8 +13,8 @@
 
   let { input, resolve }: AppSheetProps<ScanInput, Blob> = $props();
 
-  // The caller's window: its pickers open over it, and nothing of Doc Scan's own is stored in the caller's storage.
-  const { window: win } = get_app_context();
+  // The app context here is the caller's: OpenButton's pickers open over its window, and nothing of Doc Scan's own is
+  // stored in the caller's storage.
   const files = $derived(kernel.service<FilesService>("files"));
 
   let page = $state.raw<ScanPage | null>(null);
@@ -33,10 +33,9 @@
     if (file) start(file, file.name);
   }
 
-  async function from_files() {
-    const path = await win.pick_file({ accept: ["image/*"], title: "Scan a picture" });
-    const file = path ? await files.get_file(path) : null;
-    if (path && file) start(file, base_name(path));
+  async function open([path]: string[]) {
+    const file = await files.get_file(path);
+    if (file) start(file, base_name(path));
   }
 
   async function use() {
@@ -65,8 +64,7 @@
     {:else}
       <EmptyState icon={ScanIcon} title="Photograph a page" description="Take a photo of the page, or pick one. Its edges are found for you.">
         {#snippet actions()}
-          <Button variant="primary" onclick={() => void take()}><CameraIcon /> Take or choose a photo</Button>
-          <Button onclick={() => void from_files()}><FolderOpenIcon /> From files…</Button>
+          <OpenButton variant="primary" icon={CameraIcon} label="Take or choose a photo" accept={["image/*"]} onopen={open} />
         {/snippet}
       </EmptyState>
     {/if}

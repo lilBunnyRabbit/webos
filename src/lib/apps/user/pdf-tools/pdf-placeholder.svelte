@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { Button, EmptyState, Spinner } from "$lib/core/components/ui";
-  import { FolderOpen as FolderOpenIcon, LockKey as LockKeyIcon, Warning as WarningIcon } from "phosphor-svelte";
+  import { OpenButton } from "$lib/core/components/device";
+  import { EmptyState, Spinner } from "$lib/core/components/ui";
+  import { LockKey as LockKeyIcon, Warning as WarningIcon } from "phosphor-svelte";
+  import { PDF_ACCEPT } from "./pdf-files";
   import type { PdfSlot } from "./pdf-slot.svelte";
   import type { Section } from "./sections";
   import ToolArt from "./tool-art.svelte";
@@ -11,14 +13,14 @@
     title: string;
     description: string;
     steps: string[];
-    onopen: () => void;
+    onopen: (paths: string[]) => void;
   }
 
   const { slot, tool, title, description, steps, onopen }: Props = $props();
 </script>
 
 {#snippet actions()}
-  <Button variant="primary" onclick={onopen}><FolderOpenIcon weight="bold" /> Open a PDF…</Button>
+  <OpenButton variant="primary" label="Open a PDF" accept={PDF_ACCEPT} {onopen} />
 {/snippet}
 
 {#if slot.loading}

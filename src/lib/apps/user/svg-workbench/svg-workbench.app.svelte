@@ -1,6 +1,8 @@
 <script lang="ts">
   import kernel, { type FilesService, type NotificationsService } from "$lib/core/api";
-  import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
+  import { base_name, file_stem, parent_path } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import {
     Badge,
     Button,
@@ -21,13 +23,13 @@
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { error_message, format_bytes, resolve_token } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { has_files } from "$kit/utils/image";
   import {
     ArrowsClockwise as ArrowsClockwiseIcon,
     ArrowsOut as ArrowsOutIcon,
     BezierCurve as BezierCurveIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     MagnifyingGlassMinus as MagnifyingGlassMinusIcon,
     MagnifyingGlassPlus as MagnifyingGlassPlusIcon,
     Plus as PlusIcon,
@@ -134,11 +136,8 @@
   const initial = untrack(() => props.path);
   if (initial) load(() => read_at(initial));
 
-  async function pick() {
-    const start_path = source?.path ? parent_path(source.path) : undefined;
-    const chosen = await win.pick_file({ accept: ACCEPT, start_path, title: "Open an SVG" });
-    if (chosen) load(() => read_at(chosen));
-  }
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => void load(() => read_at(paths[0]));
 
   let optimize_run = 0;
 
@@ -252,19 +251,21 @@
     report_error(app_id, title, reason);
   }
 
-  const start_folder = () => (source?.path ? parent_path(source.path) : "/home");
+  function result_svg(): DownloadFile | null {
+    return source && output !== null ? { name: optimized_name(source.name), blob: new Blob([output], { type: "image/svg+xml" }) } : null;
+  }
 
-  async function save_copy() {
+  async function save_copy(pick: boolean) {
     if (!source || output === null) return;
+    const name = optimized_name(source.name);
+    const content = output;
     try {
-      let path: string;
-      if (source.path) path = await write_new(parent_path(source.path), optimized_name(source.name), output);
-      else {
-        const chosen = await win.pick_save({ name: optimized_name(source.name), accept: ACCEPT, start_path: start_folder() });
-        if (!chosen) return;
-        await write_over(chosen, output);
-        path = chosen;
-      }
+      let path: string | null;
+      if (pick) {
+        path = await win.pick_save({ name, accept: ACCEPT, start_path: start_path ?? "/home" });
+        if (!path) return;
+        await write_over(path, content);
+      } else path = await write_new(await results_folder(source.path, "Pictures"), name, content);
       notifications.notify(app_id, { title: "Optimised SVG saved", message: path });
     } catch (reason) {
       report("Couldn't save the SVG", reason);
@@ -301,19 +302,30 @@
     custom_size = null;
   }
 
-  async function save_pngs() {
+  async function result_pngs(): Promise<DownloadFile[]> {
+    if (!source || !size) return [];
+    const { name, text } = source;
+    const svg = output ?? text;
+    const natural = size;
+    const made: DownloadFile[] = [];
+    for (const value of chosen_sizes) {
+      const canvas = await rasterize(svg, png_size(natural, value));
+      made.push({ name: png_name(name, value), blob: await canvas.convertToBlob({ type: "image/png" }) });
+    }
+    return made;
+  }
+
+  async function save_pngs(pick: boolean) {
     if (!source || !size || !chosen_sizes.length) return;
-    const svg = output ?? source.text;
-    let folder = source.path ? parent_path(source.path) : null;
-    folder ??= await win.pick_directory({ start_path: "/home", title: "Save PNGs into" });
-    if (!folder) return;
     busy = true;
     try {
+      const made = await result_pngs();
+      const folder = pick
+        ? await win.pick_directory({ start_path: start_path ?? "/home", title: "Save PNGs into" })
+        : await results_folder(source.path, "Pictures");
+      if (!folder) return;
       const written: string[] = [];
-      for (const value of chosen_sizes) {
-        const canvas = await rasterize(svg, png_size(size, value));
-        written.push(await write_new(folder, png_name(source.name, value), await canvas.convertToBlob({ type: "image/png" })));
-      }
+      for (const { name, blob } of made) written.push(await write_new(folder, name, blob));
       notifications.notify(app_id, {
         title: written.length === 1 ? "PNG saved" : `${written.length} PNGs saved`,
         message: written.length === 1 ? written[0] : folder,
@@ -325,9 +337,13 @@
     }
   }
 
+  function result_component(): DownloadFile | null {
+    return source && component_source !== null ? { name: `${component_name(source.name)}.svelte`, blob: new Blob([component_source]) } : null;
+  }
+
   async function save_component() {
     if (!source || component_source === null) return;
-    const chosen = await win.pick_save({ name: `${component_name(source.name)}.svelte`, accept: [".svelte"], start_path: start_folder() });
+    const chosen = await win.pick_save({ name: `${component_name(source.name)}.svelte`, accept: [".svelte"], start_path: start_path ?? "/home" });
     if (!chosen) return;
     try {
       await write_over(chosen, component_source);
@@ -398,14 +414,14 @@
   ondrop={on_drop}
 >
   <Toolbar>
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an SVG" accept={ACCEPT} {start_path} onopen={open} />
     <span class="min-w-20 flex-1 truncate px-1 text-ui font-medium" title={source?.path ?? undefined}>{source?.name ?? ""}</span>
     {#if source}
       <Select size="sm" aria-label="View" class="w-auto @2xl:hidden" options={VIEWS} bind:value={view.value} />
-      {#if source.path}
+      {#if source.path && !is_temporary_path(source.path)}
         <IconButton label="Replace the original…" size="sm" disabled={output === null} onclick={overwrite}><ArrowsClockwiseIcon weight="bold" /></IconButton>
       {/if}
-      <Button variant="primary" size="sm" disabled={output === null} onclick={save_copy}><FloppyDiskIcon weight="bold" /> Save{source.path ? "" : "…"}</Button>
+      <DownloadButton variant="primary" size="sm" class="ml-auto" disabled={output === null} results={result_svg} onsave={() => save_copy(false)} onsave_as={() => save_copy(true)} />
     {/if}
   </Toolbar>
 
@@ -413,11 +429,11 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading the SVG" /></div>
   {:else if load_error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the SVG" description={load_error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another" accept={ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !source}
     <EmptyState icon={BezierCurveIcon} title="No SVG open" description="Optimises an SVG with SVGO, exports PNGs and makes Svelte components. Open one, drop it here or paste its markup.">
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an SVG…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an SVG" accept={ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div class="grid min-h-0 grid-cols-[minmax(0,1fr)] @2xl:grid-cols-[15rem_minmax(0,1fr)]">
@@ -541,11 +557,17 @@
             </form>
             <Separator />
             <div class="flex flex-wrap items-center gap-2">
-              <Button variant="primary" size="sm" disabled={busy || !chosen_sizes.length} onclick={save_pngs}>
-                <FloppyDiskIcon weight="bold" /> Save {chosen_sizes.length === 1 ? "1 PNG" : `${chosen_sizes.length} PNGs`}{source.path ? "" : "…"}
-              </Button>
-              {#if busy}<Spinner label="Saving PNGs" />{/if}
-              <span class="text-2xs text-foreground/65">{source.path ? "Next to the SVG, from the optimised markup" : "From the optimised markup"}</span>
+              <DownloadButton
+                size="sm"
+                label={chosen_sizes.length === 1 ? "Download 1 PNG" : `Download ${chosen_sizes.length} PNGs`}
+                disabled={!chosen_sizes.length}
+                {busy}
+                results={result_pngs}
+                zip_name="{file_stem(source.name)} (PNGs).zip"
+                onsave={() => save_pngs(false)}
+                onsave_as={() => save_pngs(true)}
+              />
+              <span class="text-2xs text-foreground/65">From the optimised markup</span>
             </div>
           </div>
         {:else}
@@ -560,7 +582,7 @@
             </label>
             <span class="ml-auto flex items-center gap-1">
               <CopyButton text={component_source ?? ""} disabled={component_source === null} label="Copy component" />
-              <Button size="sm" disabled={component_source === null} onclick={save_component}><FloppyDiskIcon weight="bold" /> Save…</Button>
+              <DownloadButton size="sm" disabled={component_source === null} results={result_component} onsave_as={save_component} />
             </span>
           </div>
           <pre class="m-3 min-h-0 flex-1 overflow-auto rounded-md bg-background-darker p-3 font-mono text-2xs leading-relaxed select-text">{component_source ?? ""}</pre>

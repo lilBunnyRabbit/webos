@@ -1,53 +1,42 @@
 import { createTask, createTaskGroup } from "@lilbunnyrabbit/task-manager";
 import kernel, { TaskJobStatus, type AppsService, type FilesService, type TasksService } from "$lib/core/api";
 import type { AppId } from "$lib/core/api/services/apps/type";
-import { PATHS } from "$lib/core/api/services/files/hierarchy";
 import { base_name, parent_path } from "$lib/core/api/services/files/path";
 import { error_message, format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
 import { write_at } from "./pdf-files";
-import { latin1, pdf_date, pdf_parts, plan_pdf, type PdfLayout, type TestPdfOptions } from "./test-pdf";
+import { latin1, pdf_date, pdf_parts, plan_pdf, test_pdf_name, type PdfLayout, type TestPdfOptions } from "./test-pdf";
 
 const files = () => kernel.service<FilesService>("files");
 
 const FLUSH = 1 << 20;
-
-export const DOCUMENTS = PATHS.documents;
-
-export async function documents_folder(): Promise<string> {
-  if (await files().get_directory(DOCUMENTS)) return DOCUMENTS;
-  const home = await files().get_directory(parent_path(DOCUMENTS));
-  if (!home) throw new Error("The home folder is missing.");
-  await files().create_directory(home, base_name(DOCUMENTS));
-  return DOCUMENTS;
-}
 
 async function remove(path: string): Promise<void> {
   const folder = await files().get_directory(parent_path(path));
   if (folder) await files().delete_entry(folder, base_name(path)).catch(() => {});
 }
 
-export type TestPdfResult = { ok: true; path: string; size: number } | { ok: false; error: string };
+export type TestPdfResult = { ok: true; blob: Blob } | { ok: false; error: string };
 
 // Parts go into Blobs (the browser spills them to disk past its memory limit) and reach `path` in one write at the end,
-// so a cancelled run leaves nothing behind.
+// so a cancelled run leaves nothing behind. `path` null only makes the file, for a download.
 export async function generate_test_pdf(
   app_id: AppId,
   options: TestPdfOptions,
   target: number | null,
-  path: string,
+  path: string | null,
   signal?: AbortSignal
 ): Promise<TestPdfResult> {
-  const existed = (await files().get_file(path)) !== null;
-  const name = base_name(path);
+  const existed = path !== null && (await files().get_file(path)) !== null;
+  const name = path === null ? test_pdf_name(options, target) : base_name(path);
   const date = pdf_date(new Date());
-  let size = 0;
+  let blob: Blob | null = null;
 
   const job = kernel.service<TasksService>("tasks").run(
     app_id,
     (context) => {
       let layout: PdfLayout | null = null;
       let total = 0;
-      let blob: Blob | null = null;
       const plan = createTask<void, void>({
         name: target === null ? "Lay out" : `Lay out ${format_bytes(target)}`,
         async execute() {
@@ -55,9 +44,11 @@ export async function generate_test_pdf(
           context.message("Laying out pages");
           const planned = plan_pdf(options, target, date);
           if (!planned.ok) throw new Error(planned.error);
-          const { usage, quota } = await files().get_storage_estimate();
-          if (planned.bytes > quota - usage)
-            throw new Error(`Not enough storage: needs ${format_bytes(planned.bytes)}, ${format_bytes(Math.max(0, quota - usage))} free`);
+          if (path !== null) {
+            const { usage, quota } = await files().get_storage_estimate();
+            if (planned.bytes > quota - usage)
+              throw new Error(`Not enough storage: needs ${format_bytes(planned.bytes)}, ${format_bytes(Math.max(0, quota - usage))} free`);
+          }
           layout = planned.layout;
           total = planned.bytes;
           this.logger.info(`${options.pages} pages · ${format_bytes(total)}`);
@@ -112,25 +103,29 @@ export async function generate_test_pdf(
           context.signal.throwIfAborted();
           context.message(`Writing ${name}`);
           try {
-            await write_at(path, blob!);
+            await write_at(path!, blob!);
           } catch (error) {
-            if (!existed) await remove(path);
+            if (!existed) await remove(path!);
             throw error;
           }
-          size = blob!.size;
-          this.logger.info(`${path} · ${format_bytes(size)}`);
+          this.logger.info(`${path} · ${format_bytes(blob!.size)}`);
         },
       });
-      return createTaskGroup({ name: `Test PDF ${name}`, tasks: () => [plan(), pages(), write()] })();
+      return createTaskGroup({ name: `Test PDF ${name}`, tasks: () => [plan(), pages(), ...(path === null ? [] : [write()])] })();
     },
     {
       title: `Generating ${name}`,
       signal,
-      done: () => ({
-        title: "Test PDF saved",
-        message: `${path} · ${options.pages} ${options.pages === 1 ? "page" : "pages"} · ${format_bytes(size)}`,
-        actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }],
-      }),
+      done: () => {
+        const details = `${options.pages} ${options.pages === 1 ? "page" : "pages"} · ${format_bytes(blob!.size)}`;
+        return path === null
+          ? { title: "Test PDF ready", message: details, actions: [{ label: "Download again", on_click: () => download_blob(blob!, name) }] }
+          : {
+              title: "Test PDF saved",
+              message: `${path} · ${details}`,
+              actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }],
+            };
+      },
       failed: (error, cancelled) => ({
         title: cancelled ? "Test PDF cancelled" : "Couldn't generate the test PDF",
         message: cancelled ? "Nothing was saved" : error_message(error),
@@ -138,6 +133,6 @@ export async function generate_test_pdf(
     }
   );
   await job.done;
-  if (job.status === TaskJobStatus.DONE) return { ok: true, path, size };
+  if (job.status === TaskJobStatus.DONE) return { ok: true, blob: blob! };
   return { ok: false, error: job.status === TaskJobStatus.CANCELLED ? "stopped" : (job.error ?? "failed") };
 }

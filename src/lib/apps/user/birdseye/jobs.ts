@@ -7,8 +7,10 @@ import kernel, {
   type TasksService,
 } from "$lib/core/api";
 import type { AppId } from "$lib/core/api/services/apps/type";
-import { base_name, file_stem, parent_path } from "$lib/core/api/services/files/path";
+import { file_stem } from "$lib/core/api/services/files/path";
 import { error_message, format_bytes } from "$lib/core/utils";
+import { download_blob } from "$lib/core/utils/download";
+import { results_folder } from "$lib/core/utils/results-folder";
 import type { Bounds, Dimensions } from "$lib/core/utils/type";
 import { capture } from "$kit/utils/video/capture";
 import { audio_slices, decode_audio, WebmEncoder } from "$kit/utils/video/encode";
@@ -17,8 +19,6 @@ import { to_gray } from "./ncc";
 import { centre_camera, draw_locked, type RenderSettings } from "./render";
 import { path_at, FrameStatus, status_of, type CameraPath } from "./path";
 import { Tracker, type TrackPoint } from "./tracker";
-
-export const VIDEOS = "/home/Videos";
 
 /** Above this, a frame's work yields so the window stays responsive; playback holds meanwhile. */
 const SLICE_MS = 8;
@@ -118,32 +118,36 @@ export async function run_track(run: TrackRun): Promise<TrackOutcome> {
 export interface ExportRun {
   app_id: AppId;
   name: string;
-  /** `null` for a file from the device; its output goes to Videos. */
+  /** `null` for a dropped or pasted file; its output goes to Videos. */
   path: string | null;
   file: Blob;
   frame: Dimensions;
   duration: number;
   camera: CameraPath | null;
   settings: RenderSettings;
+  /** Writes nothing: the result only carries the file, for a download. */
+  in_memory?: boolean;
   on_job?: (job: TaskJob) => void;
 }
 
 export interface ExportResult {
-  path: string;
-  size: number;
+  name: string;
+  blob: Blob;
+  /** `null` until it's written. */
+  path: string | null;
 }
 
 export function output_name(source: string): string {
   return `${file_stem(source)}-birdseye.webm`;
 }
 
-async function output_folder(path: string | null): Promise<string> {
-  if (path) return parent_path(path);
-  if (await files().get_directory(VIDEOS)) return VIDEOS;
-  const home = await files().get_directory(parent_path(VIDEOS));
-  if (!home) throw new Error("The home folder is missing.");
-  await files().create_directory(home, base_name(VIDEOS));
-  return VIDEOS;
+/** Writes a finished export beside the video it came from, or in Videos. */
+export async function write_locked(source: string | null, name: string, blob: Blob): Promise<string> {
+  const folder = await results_folder(source, "Videos");
+  const directory = await files().get_directory(folder);
+  if (!directory) throw new Error(`${folder}: no such folder`);
+  const handle = await files().create_file(directory, name, { content: blob });
+  return child_path(folder, handle.name);
 }
 
 export async function export_locked(run: ExportRun): Promise<ExportResult | null> {
@@ -200,32 +204,37 @@ export async function export_locked(run: ExportRun): Promise<ExportResult | null
         },
       });
       const write = createTask<void, void>({
-        name: "Write file",
+        name: run.in_memory ? "Finish" : "Write file",
         async execute() {
           context.signal.throwIfAborted();
           const blob = out.blob!;
-          context.message(`Writing ${format_bytes(blob.size)}`);
-          const folder = await output_folder(run.path);
-          const directory = await files().get_directory(folder);
-          if (!directory) throw new Error(`${folder}: no such folder`);
-          const handle = await files().create_file(directory, output_name(run.name), { content: blob });
-          result = { path: child_path(folder, handle.name), size: blob.size };
-          this.logger.info(`${result.path} · ${format_bytes(result.size)}`);
+          const name = output_name(run.name);
+          let path: string | null = null;
+          if (!run.in_memory) {
+            context.message(`Writing ${format_bytes(blob.size)}`);
+            path = await write_locked(run.path, name, blob);
+          }
+          result = { name, blob, path };
+          this.logger.info(`${path ?? name} · ${format_bytes(blob.size)}`);
         },
       });
       return createTaskGroup({ name: "Export", tasks: () => [read_audio(), render(), write()] })();
     },
     {
       title: `Exporting ${run.name}`,
-      done: () => ({
-        title: "Video saved",
-        message: result ? `${result.path} · ${format_bytes(result.size)}` : undefined,
-        actions: result
-          ? [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(result!.path) }]
-          : [],
-      }),
+      done: () => {
+        const { path, name, blob } = result!;
+        return {
+          title: path === null ? "Video ready" : "Video saved",
+          message: `${path ?? name} · ${format_bytes(blob.size)}`,
+          actions: [
+            ...(path === null ? [] : [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }]),
+            { label: path === null ? "Download again" : "Download", on_click: () => download_blob(blob, name) },
+          ],
+        };
+      },
       failed: (error, cancelled) => ({
-        title: cancelled ? "Cancelled" : "Couldn't save the video",
+        title: cancelled ? "Cancelled" : "Couldn't make the video",
         message: cancelled ? "Nothing was saved" : error_message(error),
       }),
     }

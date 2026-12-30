@@ -9,19 +9,18 @@
     type TaskJob,
   } from "$lib/core/api";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
-  import { Button, EmptyState, IconButton, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { Button, EmptyState, Segmented, Select, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { error_message, format_bytes, resolve_token } from "$lib/core/utils";
-  import { pick_device_files } from "$lib/core/utils/device-file";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { results_folder } from "$lib/core/utils/results-folder";
   import { SSIM_STEP, SSIM_WINDOW } from "$kit/utils/codecs";
   import { CODECS, type CodecFormat } from "$kit/utils/codecs/formats";
   import { has_files, paint } from "$kit/utils/image";
   import {
-    Devices as DevicesIcon,
-    DownloadSimple as DownloadSimpleIcon,
     FileImage as FileImageIcon,
-    FolderOpen as FolderOpenIcon,
     Lightning as LightningIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
@@ -35,7 +34,7 @@
   import { draw_heatmap } from "./heatmap";
   import { LAB_FORMATS, empty_storage, storage_schema, type LabFormat } from "./settings";
   import { has_alpha, read_image } from "$kit/utils/codecs/source";
-  import { IMAGE_ACCEPT, converted_name, is_image, is_inspectable } from "./source";
+  import { IMAGE_ACCEPT, converted_name, formats_zip_name, is_image, is_inspectable } from "./source";
   import { report_error } from "$kit/utils/report-error";
 
   const View = { COMPARE: "compare", INSPECT: "inspect" } as const;
@@ -179,15 +178,15 @@
   const initial = untrack(() => initial_path);
   if (initial) open_path(initial);
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: IMAGE_ACCEPT, title: "Open in Format Lab", start_path: source?.path ? parent_path(source.path) : undefined });
-    if (chosen) open_path(chosen);
+  const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
+  const open = (paths: string[]) => void open_path(paths[0]);
+
+  function result_file(format: LabFormat): DownloadFile | null {
+    const result = current(format);
+    return source && result && { name: converted_name(source.name, format), blob: result.blob };
   }
 
-  async function pick_device() {
-    const [file] = await pick_device_files({ accept: IMAGE_ACCEPT });
-    if (file) take(file, null);
-  }
+  const result_files = () => LAB_FORMATS.flatMap((format) => result_file(format) ?? []);
 
   function encode(formats: readonly LabFormat[] = LAB_FORMATS) {
     const lab_source = source;
@@ -248,12 +247,18 @@
     const result = current(format);
     if (!source || !result) return;
     try {
-      if (source.path) {
-        saved([await write(format, parent_path(source.path))]);
-        return;
-      }
+      saved([await write(format, await results_folder(source.path, "Pictures"))]);
+    } catch (error) {
+      report_error(app_id, "Couldn't save the image", error);
+    }
+  }
+
+  async function save_as(format: LabFormat) {
+    const result = current(format);
+    if (!source || !result) return;
+    try {
       const name = converted_name(source.name, format);
-      const chosen = await win.pick_save({ name, accept: [CODECS[format].extension], start_path: "/home/Pictures", title: `Save as ${CODECS[format].label}` });
+      const chosen = await win.pick_save({ name, accept: [CODECS[format].extension], start_path: start_path ?? "/home/Pictures", title: `Save as ${CODECS[format].label}` });
       if (!chosen) return;
       const directory = await files.get_directory(parent_path(chosen));
       if (!directory) throw new Error(`Folder not found: ${parent_path(chosen)}`);
@@ -264,14 +269,14 @@
     }
   }
 
-  async function save_all() {
+  async function save_all(pick = false) {
     if (!source) return;
     const ready = LAB_FORMATS.filter((format) => current(format));
     if (ready.length === 0) return;
     try {
-      const folder = source.path
-        ? parent_path(source.path)
-        : await win.pick_directory({ title: `Save ${ready.length} formats to…`, start_path: "/home/Pictures" });
+      const folder = pick
+        ? await win.pick_directory({ title: `Save ${ready.length} formats to…`, start_path: start_path ?? "/home/Pictures" })
+        : await results_folder(source.path, "Pictures");
       if (!folder) return;
       const paths: string[] = [];
       for (const format of ready) paths.push(await write(format, folder));
@@ -337,18 +342,29 @@
   ondrop={on_drop}
 >
   <Toolbar>
-    <IconButton label="Open…" size="sm" onclick={pick} class="pointer-coarse:size-11"><FolderOpenIcon weight="bold" /></IconButton>
-    <IconButton label="Open from device…" size="sm" onclick={pick_device} class="pointer-coarse:size-11"><DevicesIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={IMAGE_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-24 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
     {#if source}
       <Segmented size="sm" label="View" options={VIEWS} bind:value={() => view, show_view} />
       {#if view === View.COMPARE}
-        <Button size="sm" variant="quiet" disabled={ready_count === 0 || busy} onclick={save_all} class="pointer-coarse:h-11">
-          <DownloadSimpleIcon weight="bold" /> Save all
-        </Button>
-        <Button size="sm" variant="primary" disabled={busy || stale.length === 0} onclick={() => encode(stale)} class="pointer-coarse:h-11">
-          <LightningIcon weight="bold" /> Encode
-        </Button>
+        {#if stale.length > 0}
+          <Button size="sm" variant="primary" disabled={busy} onclick={() => encode(stale)} class="pointer-coarse:h-11">
+            <LightningIcon weight="bold" /> Encode
+          </Button>
+        {/if}
+        {#if ready_count > 0}
+          <DownloadButton
+            size="sm"
+            class="ml-auto"
+            variant={stale.length > 0 ? "secondary" : "primary"}
+            label="Download all"
+            disabled={busy}
+            results={result_files}
+            zip_name={formats_zip_name(source.name)}
+            onsave={() => save_all()}
+            onsave_as={() => save_all(true)}
+          />
+        {/if}
       {/if}
     {/if}
   </Toolbar>
@@ -358,7 +374,7 @@
   {:else if load_error && !source}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't read the image" description={load_error}>
       {#snippet actions()}
-        <Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>
+        <OpenButton label="Open another" accept={IMAGE_ACCEPT} onopen={open} />
       {/snippet}
     </EmptyState>
   {:else if !source}
@@ -368,8 +384,7 @@
       description="Open an image, drop it here or paste it. It's encoded as JPEG, WebP, AVIF and JPEG XL to compare. An AVIF or JPEG XL opens in Inspect."
     >
       {#snippet actions()}
-        <Button variant="primary" onclick={pick} class="pointer-coarse:h-11"><FolderOpenIcon weight="bold" /> Open an image…</Button>
-        <Button onclick={pick_device} class="pointer-coarse:h-11"><DevicesIcon weight="bold" /> From device…</Button>
+        <OpenButton variant="primary" label="Open an image" accept={IMAGE_ACCEPT} onopen={open} />
       {/snippet}
     </EmptyState>
   {:else if view === View.INSPECT}
@@ -429,7 +444,9 @@
             source_size={source.file.size}
             shown={right === format}
             onshow={() => (right = format)}
+            download={() => result_file(format)}
             onsave={() => save(format)}
+            onsave_as={() => save_as(format)}
           />
         {/each}
       </aside>

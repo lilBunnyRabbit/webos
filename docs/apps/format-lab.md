@@ -4,7 +4,7 @@ Id `format-lab` · Source: `src/lib/apps/user/format-lab/`, codecs in `src/lib/k
 
 ## What it does
 
-For anyone curious what AVIF and JPEG XL buy over JPEG and WebP. One image is encoded in all four formats side by side: a swipe compare against the source or another format, size and saving against the source, encode time, an SSIM score and a heatmap of where quality was lost, per-format settings, save one or all. It also reads AVIF and JPEG XL headers (dimensions, bit depth, alpha, animation, colour, HDR), and adds a `convert` shell command.
+For anyone curious what AVIF and JPEG XL buy over JPEG and WebP. One image is encoded in all four formats side by side: a swipe compare against the source or another format, size and saving against the source, encode time, an SSIM score and a heatmap of where quality was lost, per-format settings, download one or all. It also reads AVIF and JPEG XL headers (dimensions, bit depth, alpha, animation, colour, HDR), and adds a `convert` shell command.
 
 ## How it works
 
@@ -94,9 +94,9 @@ convert <path…> --to avif|jxl|webp|jpeg|png [-q 1–100] [-o folder]
 | What | Where | Format |
 |------|-------|--------|
 | Per-format settings | `settings` in `/var/lib/apps/format-lab/storage.json` (`storage.file()`, `storage_schema` in `settings.ts`; the old `app.format-lab.settings`, moved in by the 4.0 boot copy) | `{ jpeg, webp, avif, jxl: { quality, effort, lossless } }` (`settings.ts:21`); an invalid value falls back to the defaults |
-| Saved images | Beside the source, or a picked folder (default `/home/Pictures`) | The encoded bytes |
+| Saved images | `results_folder`: beside the source, or `/home/Pictures` for one that was dropped, pasted or opened from the device; Save as… picks the place | The encoded bytes |
 
-Nothing else is stored; results live in memory until the window closes.
+Nothing else is stored; results live in memory until the window closes. Files go in and out device first ([ADR-104](../adrs/104-device-first-files.md)): Download on a card sends its bytes, Download all every current result as `{stem} (formats).zip`, and the saves above sit behind each button's arrow. The toolbar shows Encode while a format is out of date; Download all is the primary button once none is.
 
 **Props**: `{ path }` (`FILE_PROPS`), the image to open. Format Lab is a tool for `image/*`, not an association, so an AVIF or JPEG XL still opens in Media Preview by default (`index.ts:14`).
 

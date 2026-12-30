@@ -6,8 +6,10 @@
     type ShortcutsService,
   } from "$lib/core/api";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
-  import { is_system_path } from "$lib/core/api/services/files/hierarchy";
+  import { is_system_path, is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { print_html } from "$lib/core/utils/print";
+  import { import_device_files } from "$lib/core/components/files/picker";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn, format_date, error_message } from "$lib/core/utils";
   import { Language, load_language, token_highlight, token_theme } from "$kit/components/code";
@@ -19,8 +21,6 @@
     FilePdf as FilePdfIcon,
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
-    FloppyDiskBack as FloppyDiskBackIcon,
-    FolderOpen as FolderOpenIcon,
     Printer as PrinterIcon,
     Sparkle as SparkleIcon,
     SlidersHorizontal as SlidersHorizontalIcon,
@@ -175,6 +175,8 @@
       }
       const content = await file.text();
       if (id !== load_id) return;
+      // The copy of a device file goes with /tmp at the next boot, so it opens like a new document: Save asks where.
+      if (is_temporary_path(target)) return start(file.name, content);
       base_modified = file.lastModified;
       saved_text = content;
       set_doc(content);
@@ -210,15 +212,13 @@
     if (await discard_ok()) start(null, SAMPLE);
   }
 
-  async function open() {
-    if (!(await discard_ok())) return;
-    const chosen = await win.pick_file({
-      accept: ACCEPT,
-      start_path: path ? parent_path(path) : undefined,
-      title: "Open in Markdown to PDF",
-    });
-    if (chosen) await load(chosen);
+  const start_path = $derived(path ? parent_path(path) : undefined);
+
+  async function open([chosen]: string[]) {
+    if (chosen && (await discard_ok())) await load(chosen);
   }
+
+  const open_device = async () => open(await import_device_files(ACCEPT));
 
   async function write(target: string): Promise<boolean> {
     try {
@@ -354,7 +354,7 @@
     const scoped = (id: string, keys: string, label: string, run: () => void) =>
       shortcuts.register({ id: `markdown-pdf.${id}`, keys, label, category: ShortcutCategory.APP, window: window_id, run });
     const disposers = [
-      scoped("open", "mod+o", "Open…", open),
+      scoped("open", "mod+o", "Open…", open_device),
       scoped("save", "mod+s", "Save", save),
       scoped("save-as", "mod+shift+s", "Save as…", save_as),
       scoped("export", "mod+p", "Export PDF", export_pdf),
@@ -364,11 +364,20 @@
 </script>
 
 <div class="grid h-full grid-rows-[auto_1fr_auto]">
-  <Toolbar>
+  <Toolbar class="gap-1 @md:gap-1.5">
     <IconButton label="New" size="sm" onclick={new_doc}><FilePlusIcon weight="bold" /></IconButton>
-    <IconButton label="Open…" size="sm" onclick={open}><FolderOpenIcon weight="bold" /></IconButton>
-    <IconButton label="Save" size="sm" disabled={!ready} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
-    <IconButton label="Save as…" size="sm" disabled={!ready} onclick={save_as}><FloppyDiskBackIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" accept={ACCEPT} {start_path} onopen={open} />
+    <IconButton label="Save" size="sm" class="hidden @md:inline-flex" disabled={!ready} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
+    <DownloadButton
+      icon_only
+      size="sm"
+      variant="quiet"
+      label="Download Markdown"
+      disabled={!ready}
+      results={() => ({ name, blob: new Blob([text], { type: "text/markdown" }) })}
+      onsave={async () => void (await save())}
+      onsave_as={async () => void (await save_as())}
+    />
     <Separator vertical class="hidden @md:block" />
     <span class="hidden min-w-0 flex-1 truncate font-mono text-2xs text-foreground/80 @2xl:block" title={path ?? "Not saved yet"}>
       {ready ? (path ?? "Not saved yet") : ""}
@@ -415,7 +424,7 @@
           <EmptyState icon={FilePdfIcon} title="Turn Markdown into a PDF" description="Open a Markdown file or start writing. Pages show as they'll print.">
             {#snippet actions()}
               <div class="flex flex-wrap justify-center gap-2">
-                <Button variant="primary" onclick={open}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+                <OpenButton variant="primary" accept={ACCEPT} {start_path} onopen={open} />
                 <Button onclick={new_doc}><FilePlusIcon weight="bold" /> Blank</Button>
                 <Button variant="quiet" onclick={sample}><SparkleIcon weight="bold" /> Sample</Button>
               </div>
@@ -431,7 +440,7 @@
             description={status === Status.MISSING ? (path ?? "") : error}
           >
             {#snippet actions()}
-              <Button variant="primary" onclick={open}><FolderOpenIcon weight="bold" /> Open a file…</Button>
+              <OpenButton variant="primary" accept={ACCEPT} {start_path} onopen={open} />
             {/snippet}
           </EmptyState>
         {/if}

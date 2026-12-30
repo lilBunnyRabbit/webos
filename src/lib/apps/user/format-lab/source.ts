@@ -17,6 +17,10 @@ export function converted_name(name: string, format: CodecFormat): string {
   return `${file_stem(name)}${CODECS[format].extension}`;
 }
 
+export function formats_zip_name(name: string): string {
+  return `${file_stem(name)} (formats).zip`;
+}
+
 export function is_inspectable(name: string): boolean {
   const extension = file_extension(name);
   return extension === ".avif" || extension === ".jxl";

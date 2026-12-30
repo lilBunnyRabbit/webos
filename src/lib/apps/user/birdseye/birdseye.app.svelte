@@ -1,6 +1,7 @@
 <script lang="ts">
-  import kernel, { type AppsService, type FilesService, type TaskJob } from "$lib/core/api";
-  import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import kernel, { type AppsService, type FilesService, type NotificationsService, type TaskJob } from "$lib/core/api";
+  import { parent_path } from "$lib/core/api/services/files/path";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Segmented, Select, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { error_message, format_bytes } from "$lib/core/utils";
@@ -15,8 +16,6 @@
     CaretLeft as CaretLeftIcon,
     CaretRight as CaretRightIcon,
     Crosshair as CrosshairIcon,
-    FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     FrameCorners as FrameCornersIcon,
     Pause as PauseIcon,
     Play as PlayIcon,
@@ -25,7 +24,9 @@
     X as XIcon,
   } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
-  import { export_locked, run_track, type ExportResult } from "./jobs";
+  import type { DownloadFile } from "$lib/core/utils/download";
+  import { report_error } from "$kit/utils/report-error";
+  import { export_locked, run_track, write_locked, type ExportResult } from "./jobs";
   import { build_path, FrameStatus, next_lost, path_at, sample_at, splice_track, status_of, status_runs } from "./path";
   import { centre_camera, draw_locked, EdgeFill, read_token, THEME_COLORS, ZOOM, type ThemeColor } from "./render";
   import Timeline from "./timeline.svelte";
@@ -39,6 +40,7 @@
   const { path }: { path?: string } = $props();
   const { app_id, window: win } = get_app_context();
   const files = $derived(kernel.service<FilesService>("files"));
+  const notifications = $derived(kernel.service<NotificationsService>("notifications"));
 
   interface Loaded extends VideoInfo {
     name: string;
@@ -76,7 +78,8 @@
   let color = $state<ThemeColor>("background-darkest");
 
   let job = $state.raw<TaskJob | null>(null);
-  let result = $state.raw<ExportResult | null>(null);
+  /** The last video made, and the settings that made it: while they hold, another download or save renders nothing. */
+  let result = $state.raw<(ExportResult & { key: string; source: Loaded }) | null>(null);
 
   const VIEWS = [
     { value: View.SOURCE, label: "Source" },
@@ -147,11 +150,8 @@
   const initial = untrack(() => path);
   if (initial) void load_path(initial);
 
-  async function pick() {
-    const start_path = loaded?.path ? parent_path(loaded.path) : undefined;
-    const chosen = await win.pick_file({ accept: VIDEO_ACCEPT, start_path, title: "Open a video" });
-    if (chosen) await load_path(chosen);
-  }
+  const start_path = $derived(loaded?.path ? parent_path(loaded.path) : undefined);
+  const open = (paths: string[]) => void load_path(paths[0]);
 
   function take(list: File[]) {
     const file = list.find((item) => item.type.startsWith("video/") || is_video_name(item.name));
@@ -238,25 +238,60 @@
     seek(target);
   }
 
-  async function save() {
-    if (!loaded || running) return;
+  const render_settings = () => ({ zoom, follow_size, fill, color: read_token(color) });
+
+  async function make(in_memory: boolean): Promise<ExportResult | null> {
+    if (!loaded || running) return null;
     video?.pause();
     result = null;
-    result = await export_locked({
+    const source = loaded;
+    const settings = render_settings();
+    const made = await export_locked({
       app_id,
-      name: loaded.name,
-      path: loaded.path,
-      file: loaded.file,
-      frame: loaded,
-      duration: loaded.duration,
+      name: source.name,
+      path: source.path,
+      file: source.file,
+      frame: source,
+      duration: source.duration,
       camera: camera_path,
-      settings: { zoom, follow_size, fill, color: read_token(color) },
+      settings,
+      in_memory,
       on_job: (next) => (job = next),
     });
+    if (made && loaded === source) result = { ...made, source, key: JSON.stringify(settings) };
+    return made;
   }
 
-  const open_result = () => result && kernel.service<AppsService>("apps").open(result.path);
-  const show_result = () => result && kernel.service<AppsService>("apps").launch("file-explorer", { path: parent_path(result.path) });
+  /** A new track clears `result`, so only the settings can have moved on. */
+  const current_result = () => (result?.key === JSON.stringify(render_settings()) ? result : null);
+
+  async function result_file(): Promise<DownloadFile | null> {
+    return current_result() ?? make(true);
+  }
+
+  async function save() {
+    if (current_result()) await save_result();
+    else await make(false);
+  }
+
+  async function save_result() {
+    const made = result;
+    if (!made) return;
+    try {
+      const path = await write_locked(made.source.path, made.name, made.blob);
+      if (result === made) result = { ...made, path };
+      notifications.notify(app_id, {
+        title: "Video saved",
+        message: `${path} · ${format_bytes(made.blob.size)}`,
+        actions: [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }],
+      });
+    } catch (reason) {
+      report_error(app_id, "Couldn't save the video", reason);
+    }
+  }
+
+  const open_result = (path: string) => kernel.service<AppsService>("apps").open(path);
+  const show_result = (path: string) => kernel.service<AppsService>("apps").launch("file-explorer", { path: parent_path(path) });
 
   function track_time(element: HTMLVideoElement) {
     let frame = 0;
@@ -405,7 +440,7 @@
   ondrop={on_drop}
 >
   <Toolbar>
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a video" accept={VIDEO_ACCEPT} {start_path} onopen={open} />
     <span class="min-w-16 flex-1 truncate px-1 text-ui font-medium">{loaded?.name ?? ""}</span>
     {#if loaded}
       {#if running}
@@ -415,7 +450,7 @@
         <Button variant="primary" size="sm" disabled={!box_ready} onclick={start_track}><CrosshairIcon weight="bold" /> Track</Button>
       {:else}
         <Button size="sm" onclick={start_box} title="Draw a box around the subject on this frame (B)"><CrosshairIcon weight="bold" /> Box</Button>
-        <Button variant="primary" size="sm" disabled={!track.length} onclick={save}><FloppyDiskIcon weight="bold" /> Save</Button>
+        <DownloadButton variant="primary" size="sm" disabled={!track.length} results={result_file} onsave={save} />
       {/if}
     {/if}
   </Toolbar>
@@ -424,7 +459,7 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading video" /></div>
   {:else if error && !loaded}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the video" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another" accept={VIDEO_ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !loaded}
     <EmptyState
@@ -432,7 +467,7 @@
       title="No video open"
       description="Box a moving subject and Birdseye keeps it still in the middle while the world moves around it. Open a video, drop it here or paste it."
     >
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a video…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open a video" accept={VIDEO_ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div class="grid min-h-0 grid-rows-[minmax(13rem,1fr)_minmax(0,17rem)] @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:grid-rows-[minmax(0,1fr)]">
@@ -551,16 +586,23 @@
         </div>
 
         {#if running && job}
-          {@render progress(job.title.startsWith("Tracking") ? "Tracking" : "Saving", job)}
+          {@render progress(job.title.startsWith("Tracking") ? "Tracking" : "Making the video", job)}
         {/if}
 
         {#if result}
           <div class="flex flex-col gap-2" {@attach (node) => node.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
-            {@render heading("Saved")}
-            <p class="truncate px-0.5 text-ui" title={result.path}>{base_name(result.path)} · <span class="font-mono text-2xs">{format_bytes(result.size)}</span></p>
-            <div class="flex gap-2">
-              <Button size="sm" onclick={open_result}>Open</Button>
-              <Button size="sm" variant="quiet" onclick={show_result}>Show in folder</Button>
+            {@render heading(result.path ? "Saved" : "Ready")}
+            <p class="flex items-baseline gap-2 px-0.5 text-ui" title={result.path ?? result.name}>
+              <span class="min-w-0 truncate">{result.name}</span>
+              <span class="ml-auto shrink-0 font-mono text-2xs tabular-nums">{format_bytes(result.blob.size)}</span>
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <DownloadButton size="sm" results={() => result} onsave={result.path ? undefined : save_result} />
+              {#if result.path}
+                {@const path = result.path}
+                <Button size="sm" variant="quiet" onclick={() => open_result(path)}>Open</Button>
+                <Button size="sm" variant="quiet" onclick={() => show_result(path)}>Show in folder</Button>
+              {/if}
             </div>
           </div>
         {/if}

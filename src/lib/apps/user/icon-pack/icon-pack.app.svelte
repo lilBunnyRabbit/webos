@@ -2,17 +2,17 @@
   import kernel, { type FilesService, type NotificationsService, type SettingsService } from "$lib/core/api";
   import { to_hex } from "$lib/apps/system/settings/color";
   import { parent_path } from "$lib/core/api/services/files/path";
-  import { Button, EmptyState, IconButton, Input, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { EmptyState, IconButton, Input, Segmented, Slider, Spinner, StatusBar, Switch, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
   import { error_message, format_bytes } from "$lib/core/utils";
   import { has_files } from "$kit/utils/image";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { write_at } from "$lib/core/utils/zip/files";
   import {
     AppWindow as AppWindowIcon,
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
-    FileZip as FileZipIcon,
-    FolderOpen as FolderOpenIcon,
     Warning as WarningIcon,
   } from "phosphor-svelte";
   import { onDestroy, untrack } from "svelte";
@@ -96,17 +96,20 @@
 
   const start_path = $derived(source?.path ? parent_path(source.path) : undefined);
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: ACCEPT, start_path, title: "Make icons from" });
-    if (chosen) load(() => load_at(chosen));
-  }
+  const open = (paths: string[]) => void load(() => load_at(paths[0]));
 
   function take(files: File[]) {
     const file = files.find((item) => item.type.startsWith("image/") || is_svg(item));
     if (file) load(() => load_icon_source(file));
   }
 
-  async function save() {
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!source) return null;
+    const name = pack_name(source.name);
+    return { name, blob: await build_pack(source, $state.snapshot(data.value.options), style) };
+  }
+
+  async function save_as() {
     if (!source) return;
     const target = await win.pick_save({ name: pack_name(source.name), accept: [".zip"], start_path: start_path ?? "/home", title: "Save icon pack as" });
     if (!target) return;
@@ -170,10 +173,10 @@
   ondrop={on_drop}
 >
   <Toolbar>
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open an image" accept={ACCEPT} {start_path} onopen={open} />
     <span class="min-w-16 flex-1 truncate px-1 text-ui font-medium">{source?.name ?? ""}</span>
     {#if source && !loading && !error}
-      <Button variant="primary" size="sm" disabled={saving} onclick={save}><FileZipIcon weight="bold" /> Save pack…</Button>
+      <DownloadButton variant="primary" size="sm" label="Download pack" busy={saving} results={result_file} onsave_as={save_as} />
     {/if}
   </Toolbar>
 
@@ -181,7 +184,7 @@
     <div class="grid h-full place-items-center"><Spinner label="Loading image" /></div>
   {:else if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the image" description={error}>
-      {#snippet actions()}<Button onclick={pick}><FolderOpenIcon weight="bold" /> Open another…</Button>{/snippet}
+      {#snippet actions()}<OpenButton label="Open another" accept={ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !source || !icons}
     <EmptyState
@@ -189,7 +192,7 @@
       title="No icon open"
       description="Makes favicons, app icons and a social card from an SVG or a big image, and zips them with the manifest and head tags. Open one, drop it here or paste it."
     >
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open an SVG or image…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open an SVG or image" accept={ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else}
     <div class="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] @2xl:grid-cols-[17rem_minmax(0,1fr)] @2xl:grid-rows-[minmax(0,1fr)]">

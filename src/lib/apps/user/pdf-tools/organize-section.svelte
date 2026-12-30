@@ -1,7 +1,8 @@
 <script lang="ts">
   import kernel, { ShortcutCategory, type ShortcutsService } from "$lib/core/api";
   import { DropZone, type SourceFile } from "$kit/components/drop-zone";
-  import { Button, IconButton, Separator, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
+  import { IconButton, Separator, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { get_app_context } from "$lib/core/contexts/app";
   import { cn } from "$lib/core/utils";
   import {
@@ -10,19 +11,20 @@
     DotsSixVertical as DotsSixVerticalIcon,
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
-    FolderOpen as FolderOpenIcon,
     Trash as TrashIcon,
   } from "phosphor-svelte";
   import { untrack, type Snippet } from "svelte";
   import { initial_pages, insert_blank, is_unchanged, move_page, move_to_slot, remove_page, rotate_page, type PageItem } from "./pages";
   import { organize_pdf } from "./pdf";
-  import { PDF_ACCEPT, write_at } from "./pdf-files";
+  import { PDF_ACCEPT, pdf_file, write_at } from "./pdf-files";
   import PdfPlaceholder from "./pdf-placeholder.svelte";
   import { PdfSlot } from "./pdf-slot.svelte";
   import PdfThumb from "./pdf-thumb.svelte";
   import { ReorderHandler } from "./reorder.handler.svelte";
   import { ThumbCache } from "./thumbs.svelte";
+  import { is_temporary_path } from "$lib/core/api/services/files/hierarchy";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { report_error } from "$kit/utils/report-error";
 
   const {
@@ -44,9 +46,14 @@
   let grid = $state<HTMLElement | null>(null);
 
   const loaded = $derived(slot.loaded);
-  const dirty = $derived(!!loaded && !is_unchanged(pages, loaded.count));
+  /** The pages as last downloaded: the person has them, so closing the window needn't ask. */
+  let downloaded = $state.raw<PageItem[] | null>(null);
+  const changed = $derived(!!loaded && !is_unchanged(pages, loaded.count));
+  const dirty = $derived(changed && pages !== downloaded);
   const selected_index = $derived(pages.findIndex((page) => page.id === selected));
-  const can_save_in_place = $derived(!!loaded?.source.path);
+  /** Where Save writes: the opened file, unless that's only the temporary copy of a file from the device. */
+  const save_path = $derived(loaded?.source.path && !is_temporary_path(loaded.source.path) ? loaded.source.path : null);
+  const start_path = $derived(loaded?.source.path ? parent_path(loaded.source.path) : undefined);
 
   const reorder = new ReorderHandler("x", (from, slot_index) => {
     pages = move_to_slot(pages, from, slot_index);
@@ -59,6 +66,7 @@
     untrack(() => {
       cache = next;
       pages = initial_pages(current.count);
+      downloaded = null;
       selected = null;
     });
     return () => next.destroy();
@@ -83,9 +91,13 @@
     await slot.open(source);
   }
 
-  async function pick() {
-    const path = await win.pick_file({ accept: PDF_ACCEPT, title: "Organize a PDF", start_path: loaded?.source.path ? parent_path(loaded.source.path) : undefined });
-    if (path) await open(path);
+  async function result_file(): Promise<DownloadFile | null> {
+    if (!loaded) return null;
+    const { bytes, source } = loaded;
+    const current = pages;
+    const file = pdf_file(source.name, await organize_pdf(bytes, current, source.name));
+    downloaded = current;
+    return file;
   }
 
   async function write(path: string): Promise<boolean> {
@@ -110,13 +122,13 @@
     const path = await win.pick_save({
       name: loaded.source.name,
       accept: PDF_ACCEPT,
-      start_path: loaded.source.path ? parent_path(loaded.source.path) : "/home",
+      start_path: start_path ?? "/home",
     });
     return path ? write(path) : false;
   }
 
   function save(): Promise<boolean> {
-    return loaded?.source.path ? write(loaded.source.path) : save_as();
+    return save_path ? write(save_path) : save_as();
   }
 
   $effect(() => ondirty(dirty, save));
@@ -208,7 +220,7 @@
 <DropZone label="Drop a PDF to organize it" accept={PDF_ACCEPT} {active} class="grid h-full grid-rows-[auto_1fr_auto]" ondrop={(sources) => void open(sources[0])}>
   <Toolbar>
     {@render picker()}
-    <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+    <OpenButton icon_only size="sm" label="Open a PDF" accept={PDF_ACCEPT} {start_path} onopen={(paths) => open(paths[0])} />
     {#if loaded}
       <span class="hidden min-w-0 flex-1 truncate px-1 text-ui font-medium @lg:block" title={loaded.source.path ?? loaded.source.name}>{loaded.source.name}</span>
       <span class="flex-1 @lg:hidden"></span>
@@ -217,10 +229,10 @@
       <IconButton label="Insert a blank page (B)" size="sm" onclick={add_blank}><FilePlusIcon weight="bold" /></IconButton>
       <IconButton label="Delete page (Delete)" size="sm" disabled={!selected} onclick={remove}><TrashIcon weight="bold" /></IconButton>
       <Separator vertical class="hidden @md:block" />
-      {#if can_save_in_place}
-        <Button size="sm" class="hidden @md:inline-flex" onclick={save_as} disabled={saving}>Save as…</Button>
+      {#if save_path}
+        <IconButton label="Save over the original (Ctrl+S)" size="sm" onclick={save} disabled={saving || !changed}><FloppyDiskIcon weight="bold" /></IconButton>
       {/if}
-      <Button variant="primary" size="sm" onclick={save} disabled={saving || (!dirty && can_save_in_place)}><FloppyDiskIcon weight="bold" /> {can_save_in_place ? "Save" : "Save as…"}</Button>
+      <DownloadButton variant="primary" size="sm" class="ml-auto" busy={saving} results={result_file} onsave_as={async () => void (await save_as())} />
     {/if}
   </Toolbar>
 
@@ -230,9 +242,9 @@
         {slot}
         tool="organize"
         title="Put pages in order"
-        description="Reorder, rotate and delete pages, or add blank ones, then save the PDF."
-        steps={["Open a PDF", "Drag, rotate or delete pages", "Save it"]}
-        onopen={pick}
+        description="Reorder, rotate and delete pages, or add blank ones, then download the PDF."
+        steps={["Open a PDF", "Drag, rotate or delete pages", "Download it"]}
+        onopen={(paths) => open(paths[0])}
       />
     {:else}
       <div

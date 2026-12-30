@@ -31,7 +31,8 @@ import { canvas_blob, open_document, render_page } from "./render";
 import { Section } from "./sections";
 import { error_message, format_bytes, parse_bytes } from "$lib/core/utils";
 import { DEFAULT_PDF, parse_page, test_pdf_name, type Orientation, type TestPdfOptions } from "./test-pdf";
-import { documents_folder, generate_test_pdf } from "./test-pdf-job";
+import { results_folder } from "$lib/core/utils/results-folder";
+import { generate_test_pdf } from "./test-pdf-job";
 
 const APP_ID = "pdf-tools";
 const IMAGE_MARGIN = 36;
@@ -371,7 +372,7 @@ export async function testpdf({ args, session, signal, elevated }: CommandContex
   const name = test_pdf_name(options, target);
   const path =
     args.to === undefined
-      ? await free_path(await checked(documents_folder()), name)
+      ? await free_path(await checked(results_folder(null, "Documents")), name)
       : await output_path(session, args.to, parent_path(resolve_path(session.cwd, args.to)), name, elevated);
   assert_writable(path, elevated);
   const result = await checked(generate_test_pdf(APP_ID, options, target, path, signal));

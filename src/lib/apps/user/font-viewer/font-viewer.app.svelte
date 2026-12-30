@@ -2,13 +2,13 @@
   import kernel, { FontRole, type DialogsService, type FilesService, type NotificationsService, type SettingsService } from "$lib/core/api";
   import { get_app_context } from "$lib/core/contexts/app";
   import { paste_files } from "$kit/utils/paste";
+  import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { Button, EmptyState, IconButton, Input, Section, Select, Slider, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { cn, error_message, format_bytes } from "$lib/core/utils";
   import { split_collection } from "$lib/core/utils/font-collection";
   import {
     ArrowCounterClockwise as ArrowCounterClockwiseIcon,
     Code as CodeIcon,
-    FolderOpen as FolderOpenIcon,
     TextAa as TextAaIcon,
     TextT as TextTIcon,
     Warning as WarningIcon,
@@ -24,8 +24,7 @@
   }
 
   interface LoadedFont {
-    name: string;
-    size: number;
+    file: File;
     /** What "Use as app font" copies: the path it was opened from, or the dropped file. */
     source: string | File;
     collection: boolean;
@@ -56,7 +55,7 @@
   const text = $derived(sample.trim() ? sample : DEFAULT_SAMPLE);
   const axes = $derived(current?.info.axes ?? []);
   const variation = $derived(variation_settings(axis_values));
-  const title = $derived(font && current ? (current.info.full_name ?? [current.info.family, current.info.style].filter(Boolean).join(" ")) || font.name : null);
+  const title = $derived(font && current ? (current.info.full_name ?? [current.info.family, current.info.style].filter(Boolean).join(" ")) || font.file.name : null);
   const instance_options = $derived([{ value: "", label: "Custom" }, ...(current?.info.instances ?? []).map((item, index) => ({ value: String(index), label: item.name }))]);
   const face_options = $derived((font?.faces ?? []).map((item, index) => ({ value: String(index), label: item.info.style ?? `Face ${index + 1}` })));
 
@@ -92,7 +91,7 @@
       const faces = await Promise.all(parts.map((part) => load_face(part, file.name)));
       if (token !== load_token) return;
       for (const item of faces) document.fonts.add(item.face);
-      font = { name: file.name, size: file.size, source, collection, faces };
+      font = { file, source, collection, faces };
       select_face(0);
       root?.focus({ preventScroll: true });
     } catch (reason) {
@@ -119,10 +118,7 @@
     }
   }
 
-  async function pick() {
-    const chosen = await win.pick_file({ accept: FONT_ACCEPT, title: "Open in Font Viewer" });
-    if (chosen) await open_path(chosen);
-  }
+  const open = (paths: string[]) => void open_path(paths[0]);
 
   const initial_path = untrack(() => path);
   if (initial_path) void open_path(initial_path);
@@ -133,7 +129,7 @@
     return () => loaded.faces.forEach((item) => document.fonts.delete(item.face));
   });
 
-  $effect(() => win.set_title(font?.name ?? null));
+  $effect(() => win.set_title(font?.file.name ?? null));
 
   async function use_as_app_font(event: MouseEvent) {
     const loaded = font;
@@ -149,7 +145,7 @@
     if (choice !== FontRole.SANS && choice !== FontRole.MONO) return;
     try {
       await settings.use_font(choice, loaded.source);
-      const name = loaded.faces[0].info.family ?? loaded.name;
+      const name = loaded.faces[0].info.family ?? loaded.file.name;
       notifications.notify(app_id, { title: `${name} is now the ${choice === FontRole.SANS ? "UI" : "code"} font`, message: "Change it in Settings › Text & interface." });
     } catch (reason) {
       report_error(app_id, "Couldn't use it as the app font", reason);
@@ -197,29 +193,30 @@
 >
   {#if error}
     <EmptyState icon={WarningIcon} tone="error" title="Couldn't open the font" description={error}>
-      {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a font…</Button>{/snippet}
+      {#snippet actions()}<OpenButton variant="primary" label="Open a font" accept={FONT_ACCEPT} onopen={open} />{/snippet}
     </EmptyState>
   {:else if !font}
     {#if !loading}
       <EmptyState icon={TextAaIcon} title="No font open" description="Open a TTF, OTF, TTC, WOFF or WOFF2 font to preview it. You can also drop or paste one here.">
-        {#snippet actions()}<Button variant="primary" onclick={pick}><FolderOpenIcon weight="bold" /> Open a font…</Button>{/snippet}
+        {#snippet actions()}<OpenButton variant="primary" label="Open a font" accept={FONT_ACCEPT} onopen={open} />{/snippet}
       </EmptyState>
     {/if}
   {:else if current}
     <div class="grid h-full grid-rows-[auto_1fr_auto]">
       <Toolbar>
-        <IconButton label="Open…" size="sm" onclick={pick}><FolderOpenIcon weight="bold" /></IconButton>
+        <OpenButton icon_only size="sm" label="Open a font" accept={FONT_ACCEPT} onopen={open} />
         {#if font.faces.length > 1}
           <Select size="sm" class="w-36 shrink-0" aria-label="Face" options={face_options} value={String(face_index)} onchange={(event) => select_face(Number(event.currentTarget.value))} />
         {/if}
-        <Input size="sm" class="min-w-0 flex-1" placeholder={DEFAULT_SAMPLE} aria-label="Sample text" bind:value={sample} />
-        <div class="flex items-center gap-2">
-          <Slider size="sm" class="w-24 @md:w-36" aria-label="Size" min={8} max={160} step={1} bind:value={size} />
+        <Input size="sm" class="min-w-36 flex-1" placeholder={DEFAULT_SAMPLE} aria-label="Sample text" bind:value={sample} />
+        <div class="flex flex-1 items-center gap-2 @md:flex-none">
+          <Slider size="sm" class="min-w-24 flex-1 @md:w-36 @md:flex-none" aria-label="Size" min={8} max={160} step={1} bind:value={size} />
           <span class="w-12 font-mono text-2xs text-foreground/80 tabular-nums">{size}px</span>
         </div>
         <Button size="sm" variant="quiet" class="shrink-0" title="Use as app font" onclick={use_as_app_font}>
           <TextTIcon weight="bold" /><span class="hidden @lg:inline">Use as app font</span>
         </Button>
+        <DownloadButton icon_only size="sm" results={() => font && { name: font.file.name, blob: font.file }} />
       </Toolbar>
 
       <div class="min-h-0 overflow-auto">
@@ -298,7 +295,7 @@
         <span>{font.collection ? `${FontFormat.COLLECTION} · ${font.faces.length} faces` : current.info.format}</span>
         {#if current.info.glyphs}<span>{current.info.glyphs} glyphs</span>{/if}
         {#if axes.length}<span class="hidden @sm:block">{axes.map((axis) => axis.tag).join(" ")}</span>{/if}
-        <span class="ml-auto">{format_bytes(font.size)}</span>
+        <span class="ml-auto">{format_bytes(font.file.size)}</span>
       </StatusBar>
     </div>
   {/if}

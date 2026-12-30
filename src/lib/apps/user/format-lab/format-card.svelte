@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { DownloadButton } from "$lib/core/components/device";
   import { Badge, Button, Slider, Spinner, Switch } from "$lib/core/components/ui";
   import { format_bytes } from "$lib/core/utils";
+  import type { DownloadFile } from "$lib/core/utils/download";
   import { CODECS, type CodecFormat } from "$kit/utils/codecs/formats";
-  import { DownloadSimple as DownloadSimpleIcon, Eye as EyeIcon } from "phosphor-svelte";
+  import { Eye as EyeIcon } from "phosphor-svelte";
   import type { LabResult } from "./encode-job";
   import { share_of } from "./heatmap";
   import type { FormatSettings } from "./settings";
@@ -17,10 +19,12 @@
     source_size: number;
     shown: boolean;
     onshow: () => void;
-    onsave: () => void;
+    download: () => DownloadFile | null;
+    onsave: () => Promise<void>;
+    onsave_as: () => Promise<void>;
   }
 
-  let { format, settings = $bindable(), result, stale, busy, error, source_size, shown, onshow, onsave }: Props = $props();
+  let { format, settings = $bindable(), result, stale, busy, error, source_size, shown, onshow, download, onsave, onsave_as }: Props = $props();
 
   const info = $derived(CODECS[format]);
   const id = $props.id();
@@ -47,9 +51,7 @@
       <Button size="sm" variant="quiet" pressed={shown} disabled={!result} onclick={onshow} class="pointer-coarse:h-11">
         <EyeIcon weight="bold" /> Show
       </Button>
-      <Button size="sm" disabled={!result || stale} onclick={onsave} class="pointer-coarse:h-11">
-        <DownloadSimpleIcon weight="bold" /> Save
-      </Button>
+      <DownloadButton size="sm" disabled={!result || stale} results={download} {onsave} {onsave_as} />
     </div>
   </header>
 

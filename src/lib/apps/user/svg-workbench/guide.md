@@ -1,12 +1,12 @@
 ## Getting an SVG in
 
-Open a .svg file, drop one on the window, or paste SVG markup. It's optimised right away, and the status bar shows the size before and after.
+Open a .svg file from your device (the arrow has your WebOS files), drop one on the window, or paste SVG markup. It's optimised right away, and the status bar shows the size before and after.
 
 ## Optimising
 
 - The options panel sets the number precision and what SVGO may change: merge paths, keep IDs, remove width and height or the title, pretty output. On a narrow window, pick **Options** from the view menu.
-- **Save** writes a copy named *name.min.svg* next to the original. The replace button overwrites the original instead, after asking.
-- An SVG you pasted or dropped asks where to save.
+- **Download** gives you the result as *name.min.svg*. The arrow beside it saves it into WebOS files: next to an SVG that came from there, in Pictures for any other.
+- For an SVG from WebOS files, the replace button overwrites the original, after asking.
 
 ## Checking the result
 
@@ -17,7 +17,7 @@ Open a .svg file, drop one on the window, or paste SVG markup. It's optimised ri
 
 ## PNGs and components
 
-- **PNG** saves one PNG per ticked size (the longest side), next to the SVG. Add any other size up to 8192.
-- **Component** turns the SVG into a Svelte component with size and colour props. Copy it or save it as a .svelte file.
+- **PNG** makes one PNG per ticked size (the longest side); several download as one zip. Add any other size up to 8192.
+- **Component** turns the SVG into a Svelte component with size and colour props. Copy it or download it as a .svelte file.
 
 The Terminal has the same tools: `svg optimize`, `svg png` and `svg component`.

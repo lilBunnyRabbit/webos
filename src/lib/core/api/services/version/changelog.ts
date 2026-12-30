@@ -5,6 +5,33 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.27.0",
+    date: "2026-12-30",
+    title: "Every tool, straight to your device",
+    changes: [
+      {
+        kind: NEW,
+        apps: ["pdf-tools", "format-lab", "metadata", "icon-pack", "svg-workbench", "qr-studio", "doc-scan"],
+        text: "PDF Tools, Format Lab, Metadata, Icon Pack, SVG Workbench, QR Studio and Doc Scan open files straight from your device and download results in one click, several as one zip; the arrow beside each button has your WebOS files.",
+      },
+      {
+        kind: NEW,
+        apps: ["video-tools", "birdseye"],
+        text: "Video Tools and Birdseye download what they make, and downloading or saving it again doesn't make it twice.",
+      },
+      {
+        kind: IMPROVED,
+        apps: ["gif-player", "font-viewer", "qr-reader", "markdown-pdf"],
+        text: "GIF Player, Font Viewer, QR Reader and Markdown to PDF open files straight from your device, and all but QR Reader can download the open file.",
+      },
+      {
+        kind: FIXED,
+        apps: ["format-lab", "metadata", "svg-workbench", "video-tools", "birdseye", "pdf-tools"],
+        text: "Results made from a file opened from your device are no longer saved in a temporary folder that empties itself.",
+      },
+    ],
+  },
+  {
     version: "4.26.0",
     date: "2026-12-30",
     title: "Straight to your device",
