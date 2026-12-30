@@ -5,7 +5,7 @@ import { FilesService } from "$lib/core/api/services/files/service.svelte";
 import { NotificationsService } from "$lib/core/api/services/notifications/service.svelte";
 import type { CommandContext, Value } from "$lib/core/api/services/shell/type";
 import { TasksService } from "$lib/core/api/services/tasks/service.svelte";
-import { download } from "./download";
+import { download, download_to_device } from "./download";
 import { prepare } from "./request";
 import { empty_request } from "./http-file";
 import { http, wget, type HttpArgs } from "./shell";
@@ -63,19 +63,38 @@ test("streams the body into the folder under the given name, never over an exist
   const first = await download("api-client", get(url), { folder: "/home", name: "data.bin" });
   const second = await download("api-client", get(url), { folder: "/home", name: "data.bin" });
 
-  expect(first).toEqual({ ok: true, path: "/home/data.bin", name: "data.bin", size: bytes.length });
+  expect(first).toEqual({ ok: true, path: "/home/data.bin", size: bytes.length });
   expect(second).toMatchObject({ ok: true, path: "/home/data (1).bin" });
   expect(new Uint8Array(await (await files.get_file("/home/data.bin"))!.arrayBuffer())).toEqual(bytes);
   expect((await files.list(await files.get_directory("/tmp"))).filter((item) => item.name.endsWith(".part"))).toEqual([]);
 });
 
-test("without a folder the body stays in /tmp under its real name, for the browser's downloads", async () => {
-  const result = await download("api-client", get(served("hello")), { folder: null, name: "hello.txt" });
+test("a download to the device sends the whole body and leaves no file behind", async () => {
+  const sent: string[] = [];
+  const on_click = (event: MouseEvent) => {
+    if (!(event.target instanceof HTMLAnchorElement)) return;
+    event.preventDefault();
+    sent.push(event.target.href, event.target.download);
+  };
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    this.addEventListener("click", on_click);
+    this.dispatchEvent(new MouseEvent("click", { cancelable: true }));
+  };
+  const bytes = new Uint8Array(20_000_000).map((_, index) => index % 251);
+  try {
+    await download_to_device("api-client", get(served(bytes, "application/json")));
+  } finally {
+    HTMLAnchorElement.prototype.click = click;
+  }
 
-  expect(result).toMatchObject({ ok: true, name: "hello.txt", size: 5 });
-  if (!result.ok) return;
-  expect(result.path.startsWith("/tmp/")).toBe(true);
-  expect(await (await files.get_file(result.path))!.text()).toBe("hello");
+  const [url, name] = sent;
+  expect(sent).toHaveLength(2);
+  expect(name).toMatch(/\.json$/);
+  const received = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  expect(received.length).toBe(bytes.length);
+  expect(received.findIndex((byte, index) => byte !== bytes[index])).toBe(-1);
+  expect(await files.list(await files.get_directory("/tmp"))).toEqual([]);
 });
 
 test("a cancelled download leaves nothing behind", async () => {

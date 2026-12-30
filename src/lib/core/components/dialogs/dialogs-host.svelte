@@ -97,7 +97,12 @@
     style:position-try-fallbacks={!docked && entry.anchored ? "flip-block, flip-inline, flip-block flip-inline" : undefined}
     {@attach docked && swipe_dismiss({ on_dismiss: () => entry.resolve(null), dismissible: entry.dismissible || entry.swipe_cancels })}
   >
-    <entry.component {...entry.props} {...sheet && { sheet: true }} resolve={entry.resolve} />
-    {#if docked && (entry.dismissible || entry.swipe_cancels)}<Grabber class="absolute inset-x-0 top-1.5" />{/if}
+    <!-- A long menu scrolls inside its sheet; the strip keeps the grabber clear of the rows passing under it. -->
+    <div class={sheet ? "max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-t-2xl" : "contents"}>
+      <entry.component {...entry.props} {...sheet && { sheet: true }} resolve={entry.resolve} />
+    </div>
+    {#if docked && (entry.dismissible || entry.swipe_cancels)}
+      <div class={["absolute inset-x-0 top-0 pt-1.5", sheet && "h-5 rounded-t-2xl bg-background-lighter"]}><Grabber /></div>
+    {/if}
   </dialog>
 {/each}

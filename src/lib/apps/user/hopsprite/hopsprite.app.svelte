@@ -52,7 +52,7 @@
   import HopspriteWells from "./hopsprite-wells.svelte";
   import { read_path, sprite_name_for, write_text, type Opened } from "./io";
   import { below } from "./menu";
-  import { create_sprite, Direction, type Point } from "./model";
+  import { create_sprite, Direction, type Point, type Sprite } from "./model";
   import { DEFAULT_PRESET, preset_by_id } from "./palettes";
   import { create_prefs, MAX_BRUSH, SIDE, STRIP, type Panel } from "./prefs";
   import { frame_sequence, full_range, PlayMode } from "./sequence";
@@ -220,11 +220,20 @@
 
   const export_name = (request: ExportRequest) => `${file_stem(file_name) || "sprite"}.${request.format}`;
 
-  /** Renders the export; `target` also writes it there, `null` leaves it for a download. */
-  async function render_export(request: ExportRequest, target: string | null): Promise<Blob | null> {
+  interface Shown {
+    snapshot: Sprite;
+    frame: number;
+  }
+
+  /** What's on screen when Export is pressed: playback moves the frame on, so it's read before any picker. */
+  function hold(): Shown {
     editor.drop();
     playing = false;
-    const snapshot = editor.sprite;
+    return { snapshot: editor.sprite, frame: editor.frame };
+  }
+
+  /** Renders the export; `target` also writes it there, `null` leaves it for a download. */
+  async function render_export(request: ExportRequest, { snapshot, frame }: Shown, target: string | null): Promise<Blob | null> {
     const name = target ? base_name(target) : export_name(request);
     const gif = request.format === "gif";
     if (request.kind === "animation") {
@@ -235,8 +244,8 @@
       if (blob) report_animation(order);
       return blob;
     }
-    if (gif) return sprite_gif(app_id, { name, target }, snapshot, { scale: request.scale, order: [editor.frame], loop: false });
-    const blob = frame_blob(snapshot, editor.frame, request.scale);
+    if (gif) return sprite_gif(app_id, { name, target }, snapshot, { scale: request.scale, order: [frame], loop: false });
+    const blob = frame_blob(snapshot, frame, request.scale);
     if (target) {
       await write_text(target, blob);
       notifications.notify(app_id, { title: "Frame exported", message: target, actions: [{ label: "Open", on_click: () => void apps.open(target) }] });
@@ -246,11 +255,12 @@
 
   async function export_result(request: ExportRequest): Promise<DownloadFile | null> {
     const name = export_name(request);
-    const blob = await render_export(request, null);
+    const blob = await render_export(request, hold(), null);
     return blob && { name, blob };
   }
 
   async function save_export(request: ExportRequest) {
+    const shown = hold();
     const gif = request.format === "gif";
     const extension = `.${request.format}`;
     const path = await win.pick_save({
@@ -261,7 +271,7 @@
     });
     if (!path) return;
     try {
-      await render_export(request, path.toLowerCase().endsWith(extension) ? path : `${path}${extension}`);
+      await render_export(request, shown, path.toLowerCase().endsWith(extension) ? path : `${path}${extension}`);
     } catch (reason) {
       report_error(app_id, "Couldn't export the sprite", reason);
     }

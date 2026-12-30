@@ -227,7 +227,12 @@
       }
       if (added.length === 0) await load(picked[0]);
       else if (picked.length === 1) await load(`${prefs.value.folder}/${added[0]}`);
-      else notifications.notify(APP_ID, { title: `Imported ${added.length} ${added.length === 1 ? "recipe" : "recipes"}`, message: tilde_path(prefs.value.folder) });
+      else {
+        load_error = null;
+        text = saved_text;
+        view = View.LIBRARY;
+        notifications.notify(APP_ID, { title: `Imported ${added.length} ${added.length === 1 ? "recipe" : "recipes"}`, message: tilde_path(prefs.value.folder) });
+      }
     } catch (reason) {
       report_error(APP_ID, "Couldn't import the recipes", reason);
     }

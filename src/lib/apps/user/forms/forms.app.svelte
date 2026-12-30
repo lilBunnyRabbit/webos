@@ -12,7 +12,7 @@
   import { DownloadButton, OpenButton } from "$lib/core/components/device";
   import { base_name, parent_path } from "$lib/core/api/services/files/path";
   import { Language, load_language, token_highlight, token_theme } from "$kit/components/code";
-  import { Button, EmptyState, IconButton, Segmented, Select, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
+  import { Button, EmptyState, IconButton, Segmented, Separator, Spinner, StatusBar, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message } from "$lib/core/utils";
   import type { DownloadFile } from "$lib/core/utils/download";
@@ -571,16 +571,15 @@
 <svelte:document onpaste={on_paste} />
 
 <div bind:this={root} class="grid h-full grid-rows-[auto_auto_1fr_auto]">
-  <Toolbar class="gap-1 @md:gap-1.5">
+  <Toolbar>
     <IconButton label="New form" size="sm" onclick={() => start(NEW_FORM)}><FilePlusIcon weight="bold" /></IconButton>
     <OpenButton icon_only size="sm" variant="quiet" label="Open a form" accept={OPENS} start_path={data.value.folder} onopen={open_picked} />
     <IconButton label="Save" size="sm" disabled={!ready} onclick={save}><FloppyDiskIcon weight="bold" /></IconButton>
     <IconButton label="Save as…" size="sm" disabled={!ready} onclick={save_as}><FloppyDiskBackIcon weight="bold" /></IconButton>
     <DownloadButton icon_only size="sm" variant="quiet" label={showing_answers ? "Download answers" : "Download form"} disabled={!ready} results={download_file} />
     <Separator vertical class="hidden @md:block" />
-    <Segmented size="sm" label="View" bind:value={view.value} options={VIEW_OPTIONS} class="ml-auto hidden @md:inline-flex" />
-    <Select size="sm" aria-label="View" bind:value={view.value} options={VIEW_OPTIONS} class="ml-auto w-22 @md:hidden" />
-    <Button size="sm" variant={share_open ? "primary" : "secondary"} disabled={!ready} aria-pressed={share_open} aria-label="Share link" title="Share link" onclick={() => void toggle_share()}>
+    <Segmented size="sm" label="View" bind:value={view.value} options={VIEW_OPTIONS} class="order-last flex w-full *:flex-1 @md:order-none @md:ml-auto @md:inline-flex @md:w-auto @md:*:flex-none" />
+    <Button size="sm" variant={share_open ? "primary" : "secondary"} disabled={!ready} aria-pressed={share_open} aria-label="Share link" title="Share link" class="ml-auto @md:ml-0" onclick={() => void toggle_share()}>
       <LinkSimpleIcon weight="bold" /><span class="hidden @md:inline">Share</span>
     </Button>
   </Toolbar>

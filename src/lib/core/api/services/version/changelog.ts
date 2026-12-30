@@ -42,6 +42,10 @@ export const CHANGELOG: Release[] = [
         apps: ["brackets", "color-tools", "recipe-box", "nonogram", "forms"],
         text: "Edits to a file opened from your device through the file picker are no longer lost after a restart in Brackets, Color Tools, Recipe Box, Nonogram and Forms.",
       },
+      {
+        kind: FIXED,
+        text: "Long menus no longer run off the top of a small phone screen: they scroll.",
+      },
     ],
   },
   {

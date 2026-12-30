@@ -46,7 +46,7 @@ Kept per window in `storage.window("state")` (`state.ts`, each field with its ow
 ## Data
 
 - **Window state:** section, current colour, slider model, contrast background, severity and source, hue space, steps end and count, the open palette's path. Saved with the session.
-- **`.palette`**, in `/home/Documents` by default (any folder works through Open…), associated with Color Tools so it opens from File Explorer and Open with:
+- **`.palette`**, in `/home/Documents` by default (any folder works through the Open button's arrow, From WebOS files…), associated with Color Tools so it opens from File Explorer and Open with:
 
   ```json
   { "version": 1, "name": "Sea", "colors": [{ "name": "deep", "css": "oklch(0.4 0.1 220)" }] }

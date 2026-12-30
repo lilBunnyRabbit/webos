@@ -7,7 +7,6 @@
   import { Button, EmptyState, IconButton, Input, Segmented, Select, Spinner, Toolbar } from "$lib/core/components/ui";
   import { confirm_discard, get_app_context } from "$lib/core/contexts/app";
   import { cn, error_message } from "$lib/core/utils";
-  import type { DownloadFile } from "$lib/core/utils/download";
   import {
     FilePlus as FilePlusIcon,
     FloppyDisk as FloppyDiskIcon,
@@ -19,7 +18,7 @@
   } from "phosphor-svelte";
   import { untrack } from "svelte";
   import { CodeView } from "$kit/components/code";
-  import { download, downloads_folder } from "./download";
+  import { download, download_to_device, downloads_folder } from "./download";
   import { empty_request, parse_http, serialize_http, type HttpDocument, type HttpRequest, type Pair } from "./http-file";
   import { APP_ID, HTTP_FILES, METHODS } from "./methods";
   import PairsEditor from "./pairs-editor.svelte";
@@ -227,12 +226,11 @@
     controller = null;
   }
 
-  async function request_file(): Promise<DownloadFile | null> {
+  // Its task sends the file itself, so the button gets nothing to send.
+  async function send_to_device(): Promise<null> {
     const request = prepared();
-    if (!request) return null;
-    const result = await download(APP_ID, request, { folder: null });
-    const blob = result.ok ? await files.get_file(result.path) : null;
-    return result.ok && blob ? { name: result.name, blob } : null;
+    if (request) await download_to_device(APP_ID, request);
+    return null;
   }
 
   async function save_request() {
@@ -383,7 +381,7 @@
                 {:else}
                   <Button size="sm" variant="primary" onclick={send_request}><PaperPlaneTiltIcon />Send</Button>
                 {/if}
-                <DownloadButton icon_only size="sm" label="Download the response" results={request_file} onsave={save_request} />
+                <DownloadButton icon_only size="sm" label="Download the response" results={send_to_device} onsave={save_request} />
               </div>
             </div>
 
