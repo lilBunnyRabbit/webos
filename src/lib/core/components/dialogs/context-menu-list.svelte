@@ -135,7 +135,7 @@
           "flex h-8 pointer-coarse:h-11 items-center gap-2.5 rounded-lg px-2 text-left transition-colors outline-none disabled:opacity-38",
           item.danger ? "text-error hover:bg-error/12 focus:bg-error/12" : "hover:bg-foreground/8 focus:bg-foreground/10"
         )}
-        onpointerenter={() => (open_index = null)}
+        onpointerenter={() => !sheet && (open_index = null)}
         onclick={() => onselect(item.id)}
       >
         {#if item.icon}
