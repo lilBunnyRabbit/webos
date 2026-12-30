@@ -46,13 +46,13 @@
   let grid = $state<HTMLElement | null>(null);
 
   const loaded = $derived(slot.loaded);
-  /** The pages as last downloaded: the person has them, so closing the window needn't ask. */
-  let downloaded = $state.raw<PageItem[] | null>(null);
-  const changed = $derived(!!loaded && !is_unchanged(pages, loaded.count));
-  const dirty = $derived(changed && pages !== downloaded);
-  const selected_index = $derived(pages.findIndex((page) => page.id === selected));
   /** Where Save writes: the opened file, unless that's only the temporary copy of a file from the device. */
   const save_path = $derived(loaded?.source.path && !is_temporary_path(loaded.source.path) ? loaded.source.path : null);
+  /** The pages as last downloaded: closing needn't ask about a device file then. A WebOS file still lacks the changes. */
+  let downloaded = $state.raw<PageItem[] | null>(null);
+  const changed = $derived(!!loaded && !is_unchanged(pages, loaded.count));
+  const dirty = $derived(changed && (save_path !== null || pages !== downloaded));
+  const selected_index = $derived(pages.findIndex((page) => page.id === selected));
   const start_path = $derived(loaded?.source.path ? parent_path(loaded.source.path) : undefined);
 
   const reorder = new ReorderHandler("x", (from, slot_index) => {

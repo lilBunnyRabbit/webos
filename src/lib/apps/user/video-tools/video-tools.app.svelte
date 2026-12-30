@@ -310,11 +310,13 @@
   async function make(in_memory: boolean): Promise<ClipResult | null> {
     if (!loaded || running) return null;
     video?.pause();
-    clear_result();
     const made = { output, key: result_key, source: loaded.source };
     const outcome = await export_clip({ app_id, source: made.source, range: { from, to }, settings: settings(), in_memory, on_job: (next) => (job = next) });
     if (!outcome.ok) return null;
-    if (loaded?.source === made.source) result = { ...outcome.result, ...made, url: URL.createObjectURL(outcome.result.blob) };
+    if (loaded?.source === made.source) {
+      clear_result();
+      result = { ...outcome.result, ...made, url: URL.createObjectURL(outcome.result.blob) };
+    }
     return outcome.result;
   }
 

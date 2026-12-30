@@ -243,7 +243,6 @@
   async function make(in_memory: boolean): Promise<ExportResult | null> {
     if (!loaded || running) return null;
     video?.pause();
-    result = null;
     const source = loaded;
     const settings = render_settings();
     const made = await export_locked({

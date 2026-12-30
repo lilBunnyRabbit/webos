@@ -28,3 +28,19 @@ test("one result downloads as it is, several as one zip that keeps files of the 
   expect(await sent[0].blob.text()).toBe("one");
   expect((await read_zip(sent[1].blob)).entries.map((entry) => entry.name)).toEqual(["a.txt", "a (1).txt"]);
 });
+
+test("a file saved over since it was opened fails instead of downloading nothing", async () => {
+  const sent = catch_downloads();
+  const root = await navigator.storage.getDirectory();
+  const handle = await root.getFileHandle("stale.txt", { create: true });
+  const write = async (text: string) => {
+    const writable = await handle.createWritable();
+    await writable.write(text);
+    await writable.close();
+  };
+  await write("one");
+  const opened = await handle.getFile();
+  await write("longer than one");
+  await expect(download_files([{ name: "stale.txt", blob: opened }], "all.zip")).rejects.toThrow("Open it again");
+  expect(sent).toEqual([]);
+});

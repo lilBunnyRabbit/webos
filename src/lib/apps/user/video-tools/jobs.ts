@@ -359,6 +359,18 @@ function done_message(result: ClipResult): string {
 const TITLES: Record<Output, string> = { clip: "Trimming", gif: "Making a GIF of", audio: "Extracting the sound of" };
 const NOUNS: Record<Output, string> = { clip: "Clip", gif: "GIF", audio: "Sound" };
 
+/** Outside the job, so the notification history holds a saved video's path and not its bytes. */
+function saved_actions(path: string) {
+  const download = async () => {
+    const file = await files().get_file(path);
+    if (file) download_blob(file, file.name);
+  };
+  return [
+    { label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) },
+    { label: "Download", on_click: () => void download() },
+  ];
+}
+
 export async function export_clip(run: ClipRun): Promise<ClipOutcome> {
   const { settings } = run;
   let result: ClipResult | null = null;
@@ -407,10 +419,7 @@ export async function export_clip(run: ClipRun): Promise<ClipOutcome> {
         return {
           title: `${NOUNS[settings.output]} ${path === null ? "ready" : "saved"}`,
           message: done_message(result!),
-          actions: [
-            ...(path === null ? [] : [{ label: "Open", on_click: () => void kernel.service<AppsService>("apps").open(path) }]),
-            { label: path === null ? "Download again" : "Download", on_click: () => download_blob(blob, name) },
-          ],
+          actions: path === null ? [{ label: "Download again", on_click: () => download_blob(blob, name) }] : saved_actions(path),
         };
       },
       failed: (error, cancelled) => ({

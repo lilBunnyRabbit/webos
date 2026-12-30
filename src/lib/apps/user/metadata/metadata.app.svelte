@@ -75,7 +75,9 @@
 
   $effect(() => win.set_title(file?.name ?? null));
 
-  async function strip(from: File) {
+  /** Read again at save time: another app may have saved over the file since it was opened, which makes `file` unreadable. */
+  async function strip(opened: File) {
+    const from = (source && (await files.get_file(source).catch(() => null))) || opened;
     return strip_metadata(new Uint8Array(await from.arrayBuffer()), { keep_orientation });
   }
 

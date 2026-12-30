@@ -218,7 +218,13 @@
     if (chosen && (await discard_ok())) await load(chosen);
   }
 
-  const open_device = async () => open(await import_device_files(ACCEPT));
+  async function open_device() {
+    try {
+      await open(await import_device_files(ACCEPT));
+    } catch (reason) {
+      report_error(app_id, "Couldn't read the file", reason);
+    }
+  }
 
   async function write(target: string): Promise<boolean> {
     try {

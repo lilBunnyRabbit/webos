@@ -28,6 +28,13 @@ export function download_blob(blob: Blob, name: string): void {
 export async function download_files(files: DownloadFile[], zip_name: string, options: DownloadOptions = {}): Promise<boolean> {
   if (files.length === 0) return false;
   if (files.length === 1) {
+    // A file saved over or deleted since it was opened can't be read, and the browser would drop the download silently.
+    await files[0].blob
+      .slice(0, 1)
+      .arrayBuffer()
+      .catch(() => {
+        throw new Error(`${files[0].name} changed or was deleted after it was opened. Open it again.`);
+      });
     download_blob(files[0].blob, files[0].name);
     return true;
   }
