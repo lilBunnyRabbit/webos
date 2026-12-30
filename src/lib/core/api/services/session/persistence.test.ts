@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SnapZone, WindowFlag, type WindowSnapshot } from "../windows/type";
-import { parse_session, serialize_session, shows_mount } from "./persistence";
+import { parse_session, serialize_session, lost_on_reload } from "./persistence";
 
 const snapshot: WindowSnapshot = {
   app_id: "settings",
@@ -44,11 +44,13 @@ describe("session file", () => {
   });
 });
 
-describe("shows_mount", () => {
-  test("a path prop under /mnt, alone or in a list", () => {
-    expect(shows_mount({ path: "/mnt/Photos/a.png" })).toBe(true);
-    expect(shows_mount({ paths: ["/home/a.txt", "/mnt/Notes/b.md"] })).toBe(true);
-    expect(shows_mount({ path: "/home/mnt/a.png", section: "mnt" })).toBe(false);
-    expect(shows_mount(undefined)).toBe(false);
+describe("lost_on_reload", () => {
+  test("a path prop under /mnt, alone or in a list, or a staged save to the device", () => {
+    expect(lost_on_reload({ path: "/mnt/Photos/a.png" })).toBe(true);
+    expect(lost_on_reload({ paths: ["/home/a.txt", "/mnt/Notes/b.md"] })).toBe(true);
+    expect(lost_on_reload({ path: "/tmp/to-device/1a2b3c4d/a.txt" })).toBe(true);
+    expect(lost_on_reload({ path: "/tmp/device/1a2b3c4d/a.txt" })).toBe(false);
+    expect(lost_on_reload({ path: "/home/mnt/a.png", section: "mnt" })).toBe(false);
+    expect(lost_on_reload(undefined)).toBe(false);
   });
 });

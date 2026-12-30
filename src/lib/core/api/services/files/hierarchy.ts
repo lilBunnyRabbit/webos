@@ -40,7 +40,7 @@ export function is_system_path(path: string): boolean {
   return SYSTEM_DIRECTORIES.some((dir) => path === dir || path.startsWith(`${dir}/`));
 }
 
-/** In `/tmp`, emptied at every boot: nothing the user should keep goes there (ADR-104). */
+/** In `/tmp`, which `empty_tmp` clears at boot: nothing the user should keep goes there (ADR-104). */
 export function is_temporary_path(path: string): boolean {
   return path === PATHS.tmp || path.startsWith(`${PATHS.tmp}/`);
 }
@@ -102,9 +102,9 @@ async function empty_directory(dir: FileSystemDirectoryHandle): Promise<void> {
   await Promise.all(items.map((item) => dir.removeEntry(item.name, { recursive: true })));
 }
 
-/** Creates the layout, migrates a pre-hierarchy root once, and empties /tmp. Runs in FilesService.init(). */
+/** Creates the layout and migrates a pre-hierarchy root once. Runs in FilesService.init(). */
 export async function ensure_hierarchy(root: FileSystemDirectoryHandle): Promise<void> {
-  const [home, etc, tmp] = await Promise.all([
+  const [home, etc] = await Promise.all([
     ensure_directory(root, PATHS.home),
     ensure_directory(root, PATHS.etc),
     ensure_directory(root, PATHS.tmp),
@@ -126,6 +126,31 @@ export async function ensure_hierarchy(root: FileSystemDirectoryHandle): Promise
     ensure_directory(root, PATHS.documents),
     ensure_directory(root, PATHS.downloads),
     ensure_directory(root, PATHS.templates),
-    empty_directory(tmp),
   ]);
+}
+
+/** Every open tab holds this shared, for as long as it lives. */
+export const TMP_LOCK = "webos.files.tmp";
+let holding: Promise<void> | null = null;
+
+function hold_tmp(): Promise<void> {
+  return (holding ??= new Promise((granted, failed) => {
+    navigator.locks
+      .request(TMP_LOCK, { mode: "shared" }, () => {
+        granted();
+        return new Promise<never>(() => {});
+      })
+      .catch(failed);
+  }));
+}
+
+/**
+ * Empties /tmp unless another tab is open: that tab may have a device file from it open (ADR-104). Resolves once this
+ * tab holds the lock too, so nothing it puts there can be cleared by a tab that starts later.
+ */
+export async function empty_tmp(root: FileSystemDirectoryHandle): Promise<void> {
+  await navigator.locks.request(TMP_LOCK, { ifAvailable: true }, async (lock) => {
+    if (lock) await empty_directory(await ensure_directory(root, PATHS.tmp));
+  });
+  await hold_tmp();
 }

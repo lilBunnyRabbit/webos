@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PATHS } from "../files/hierarchy";
+import { is_device_save_path, PATHS } from "../files/hierarchy";
 import { SnapZone, WindowFlag, type WindowFrames, type WindowSnapshot } from "../windows/type";
 
 export const SESSION_PATH = `${PATHS.var_lib}/session/session.json`;
@@ -44,10 +44,13 @@ export function parse_session(text: string): SessionFile {
   }
 }
 
-/** A path prop under /mnt: after a reload the mount is locked until a click reconnects it, so the window isn't saved (ADR-044). */
-export function shows_mount(props: Record<string, unknown> | undefined): boolean {
-  const is_mount_path = (value: unknown) => typeof value === "string" && value.startsWith(`${PATHS.mnt}/`);
-  return Object.values(props ?? {}).some((value) => (Array.isArray(value) ? value.some(is_mount_path) : is_mount_path(value)));
+/**
+ * A path prop that means nothing after a reload, so the window isn't saved: under /mnt, locked until a click reconnects it
+ * (ADR-044), or a staged save to the device, whose link to the real file is gone (ADR-095).
+ */
+export function lost_on_reload(props: Record<string, unknown> | undefined): boolean {
+  const is_lost = (value: unknown) => typeof value === "string" && (value.startsWith(`${PATHS.mnt}/`) || is_device_save_path(value));
+  return Object.values(props ?? {}).some((value) => (Array.isArray(value) ? value.some(is_lost) : is_lost(value)));
 }
 
 export function serialize_session({ windows, frames }: SessionFile): string {

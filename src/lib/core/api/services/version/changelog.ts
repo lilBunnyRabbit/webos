@@ -7,7 +7,7 @@ export const CHANGELOG: Release[] = [
   {
     version: "4.27.0",
     date: "2026-12-30",
-    title: "Every tool, straight to your device",
+    title: "PDF, video and picture tools, straight to your device",
     changes: [
       {
         kind: NEW,
@@ -28,6 +28,10 @@ export const CHANGELOG: Release[] = [
         kind: FIXED,
         apps: ["format-lab", "metadata", "svg-workbench", "video-tools", "birdseye", "pdf-tools"],
         text: "Results made from a file opened from your device are no longer saved in a temporary folder that empties itself.",
+      },
+      {
+        kind: FIXED,
+        text: "A file opened from your device keeps working when you open WebOS in a second tab.",
       },
     ],
   },

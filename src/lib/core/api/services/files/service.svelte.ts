@@ -12,7 +12,7 @@ import { MountState } from "./type";
 import { untrack } from "svelte";
 import { createSubscriber, SvelteMap } from "svelte/reactivity";
 import * as opfs from "./opfs";
-import { ensure_hierarchy, mount_point_of, PATHS, TO_DEVICE_PATH } from "./hierarchy";
+import { empty_tmp, ensure_hierarchy, mount_point_of, PATHS, TO_DEVICE_PATH } from "./hierarchy";
 import * as mounts_store from "./mounts-store";
 import { join_path, split_path } from "./path";
 import { download_blob } from "$lib/core/utils/download";
@@ -47,14 +47,16 @@ export class FilesService implements IFilesService {
   // folder it passes; making the cell lets clear(), which bumps only existing cells, invalidate the listing.
   private sizes: Promise<SizeCache> | null = null;
 
-  // Folder in /tmp/to-device → where its file goes. Memory only: /tmp is emptied at boot, so a stale folder can't outlive it.
+  // Folder in /tmp/to-device → where its file goes. Memory only: the session doesn't restore a window on one of these.
   private device_saves = new Map<string, DeviceSave>();
 
   mounts = $state.raw<Mount[]>([]);
   readonly can_mount = opfs.can_pick_folders;
 
   async init(): Promise<void> {
-    await ensure_hierarchy(await this.get_root());
+    const root = await this.get_root();
+    await ensure_hierarchy(root);
+    await empty_tmp(root);
     try {
       const stored = await mounts_store.load_mounts();
       this.mounts = await Promise.all(stored.map(async ({ name, handle }) => this.mount_entry(name, handle)));

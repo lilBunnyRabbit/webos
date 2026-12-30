@@ -11,7 +11,7 @@ const LOW_WATER = 1024 * 1024;
 /** How often the receiver confirms progress: whichever comes first. */
 const ACK_BYTES = 256 * 1024;
 const ACK_MS = 250;
-/** Half-received files. /tmp is emptied at boot, so a resume survives a lost connection but not a reload. */
+/** Half-received files. /tmp is emptied when the first tab starts, so a resume survives a lost connection but shouldn't count on a reload. */
 const PARTS_FOLDER = "p2p-transfer";
 
 type MessageOf<T extends Message["type"]> = Extract<Message, { type: T }>;

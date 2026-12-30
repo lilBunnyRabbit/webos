@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { ensure_hierarchy, PATHS } from "./hierarchy";
+import { empty_tmp, ensure_hierarchy, PATHS } from "./hierarchy";
 import { clear_opfs, get_directory_at, get_root } from "./opfs";
 import { split_path } from "./path";
 
@@ -17,4 +17,14 @@ test("builds every home folder, Templates included, and leaves a user's own Temp
   }
   const templates = await get_directory_at(root, split_path(PATHS.templates));
   await expect(templates!.getFileHandle("cv.warren")).resolves.toBeDefined();
+});
+
+test("a tab that starts later leaves the files in /tmp alone", async () => {
+  const root = await get_root();
+  await ensure_hierarchy(root);
+  await empty_tmp(root);
+  const tmp = await root.getDirectoryHandle("tmp");
+  await tmp.getFileHandle("photo.jpg", { create: true });
+  await empty_tmp(root);
+  await expect(tmp.getFileHandle("photo.jpg")).resolves.toBeDefined();
 });

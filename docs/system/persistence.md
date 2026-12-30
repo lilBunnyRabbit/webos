@@ -161,7 +161,7 @@ interface StorageHandle {
 | Theme, saved themes, taskbar position and pins, Open-with defaults, wallpaper, live wallpaper options, app fonts, speech voice and speed | Yes | `/etc/settings.json`, the image in `/var/lib/wallpaper/`, the font files in `/etc/fonts/` |
 | App data stored via `storage` | Yes | `/var/lib/apps/{id}/`; `app.{id}.*` until the next boot moves it there |
 | Files and folders | Yes | OPFS. Lasts longer if `persist()` was granted. The browser may evict it otherwise. |
-| `/tmp` contents | **No** | Emptied at every boot, `/tmp/device/` included |
+| `/tmp` contents | **No** | Emptied at boot when no other tab is open, `/tmp/device/` included |
 | Mounted folders | Yes, locked | The handle survives in IndexedDB; access must be granted again with Reconnect (a click). The folder's files are on the disk, not in WebOS |
 | Directory revisions | **No** | In-memory `SvelteMap` in FilesService |
 | Open windows: app, props, bounds, z-order, maximized/minimized, snap zone | Yes, if the user picks Restore | `/var/lib/session/session.json`, offered by a dialog at boot. Apps with manifest `restore: false` are left out. Window ids, `created_at` and the `debug` flag aren't kept; bounds are clamped to the current container |

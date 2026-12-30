@@ -9,7 +9,7 @@ Saves the open windows and the remembered window frames to `/var/lib/session/ses
 | File | Contents |
 |------|----------|
 | `type.ts` | `SessionService` interface, `SessionStatus` const enum |
-| `persistence.ts` | `SESSION_PATH`, `SESSION_FLAGS`, `SessionFile`, `parse_session()`, `serialize_session()`, zod schema (v1 and v2), `shows_mount()`, `remove_legacy_view_keys()` (drops old per-app view keys from localStorage, run at init) |
+| `persistence.ts` | `SESSION_PATH`, `SESSION_FLAGS`, `SessionFile`, `parse_session()`, `serialize_session()`, zod schema (v1 and v2), `lost_on_reload()`, `remove_legacy_view_keys()` (drops old per-app view keys from localStorage, run at init) |
 | `shell.ts` | `win reopen`, see [Shell](#shell) |
 | `service.svelte.ts` | The class |
 | `solo.svelte.ts` | `SoloSessionService`, registered instead in solo mode (see [Solo mode](#solo-mode)) |
@@ -89,7 +89,7 @@ interface WindowSnapshot {
 
 - `windows.sorted_list` by `order` ascending, so oldest-first in z-order and the last entry ends up on top after restore.
 - Drops windows whose manifest has `restore: false`. No app sets it today.
-- Drops windows with a `/mnt/…` path in their props, alone or in an array (`shows_mount`): after a reload the mount is locked until a click reconnects it, so the window couldn't open its file (ADR-044).
+- Drops windows with a `/mnt/…` path in their props, alone or in an array (`lost_on_reload`): after a reload the mount is locked until a click reconnects it, so the window couldn't open its file (ADR-044). A `/tmp/to-device/…` path is dropped too: its link to the file on the device is in memory only (ADR-095).
 - Per window: `app_id`, `$state.snapshot(props)`, a copy of `bounds` (the restored geometry, even for maximized or snapped windows), flags filtered to `SESSION_FLAGS` (`debug` is dropped), `snap_zone`, and `$state.snapshot(app.state)` when it has keys. A `storage.window()` change therefore rewrites the file.
 - It tracks everything it reads, so any bounds, flag, snap or z-order change rewrites the file. Bounds only change on pointer release, so dragging doesn't write per frame. Focusing a window does write (its `order` changes).
 - Writes `windows.frames` alongside, so a close (which records a frame) rewrites the file.

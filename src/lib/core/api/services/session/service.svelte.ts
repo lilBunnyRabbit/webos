@@ -14,7 +14,7 @@ import { WindowFlag } from "../windows/type";
 import RestoreSessionDialog from "$lib/core/components/dialogs/restore-session-dialog.svelte";
 import { LatestWriter } from "../files/latest-writer";
 import { current_records, current_target } from "../apps/replaces";
-import { SESSION_PATH, parse_session, remove_legacy_view_keys, serialize_session, shows_mount, type SessionFile } from "./persistence";
+import { SESSION_PATH, parse_session, remove_legacy_view_keys, serialize_session, lost_on_reload, type SessionFile } from "./persistence";
 import { SessionStatus, type SessionService as ISessionService } from "./type";
 import { session_shell } from "./shell";
 import { snapshot_window } from "./snapshot.svelte";
@@ -180,7 +180,7 @@ export class SessionService implements ISessionService {
   private snapshot(): [WindowId, WindowSnapshot][] {
     return this.windows_service
       .sorted_list(([, a], [, b]) => a.order - b.order)
-      .filter(([, instance]) => instance.app.manifest.restore !== false && !shows_mount(instance.app.props))
+      .filter(([, instance]) => instance.app.manifest.restore !== false && !lost_on_reload(instance.app.props))
       .map(([id, instance]) => [id, snapshot_window(instance)]);
   }
 }

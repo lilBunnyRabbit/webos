@@ -27,7 +27,7 @@ export function accepts(picker: PickerMode, item: FileSystemItem): boolean {
   return picker.accept.some((entry) => association_tier(entry, { name: item.name, type: item.type ?? "" }) > 0);
 }
 
-/** Where "This device…" puts what it picks; emptied with the rest of /tmp at every boot (ADR-044). */
+/** Where "This device…" puts what it picks; emptied with the rest of /tmp when the first tab starts (ADR-044, ADR-104). */
 export const DEVICE_PATH = `${PATHS.tmp}/device`;
 
 /**
