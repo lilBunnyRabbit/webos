@@ -1,0 +1,31 @@
+# ADR-104: Device-first files
+**Date:** 2026-12-30
+**Status:** Accepted
+
+## Context
+Converting one JPG to PNG meant saving into WebOS, opening File Explorer, finding the file and choosing Save to disk. Opening had the same detour: the WebOS picker first, then a small "This device…" button in its footer ([brainstorm](../brainstorm/2026-12-30_device-first-files.md)).
+
+- ADR-044 removed the per-app "From device…" buttons, so about 80 Open buttons lead to the WebOS picker.
+- ADR-095 put the device in the save picker only. Tools that never show that picker (Image Tools › Convert, Squash and Fit, Video Tools, Birdseye, Metadata) write straight into WebOS files.
+- "This device…" copies the file into `/tmp/device`, and those tools save next to the original. Their result lands in `/tmp/device` too, which is emptied at the next boot.
+
+## Decision
+1. **`OpenButton`**, a split button in core components. The main part opens the browser's file chooser at once. The arrow opens a menu with "From WebOS files…" and "Paste…". It resolves paths through the existing `import_device_files`, `pick_file` and `pasted_paths`, so an app keeps the one loader it has. `pick_file` and `WindowHandle` don't change.
+2. **`DownloadButton`**, its pair. The main part puts the result in the browser's downloads with no dialog. The arrow opens a menu with "Save to WebOS files…", which runs the app's existing save. Several results download as one zip.
+3. **Scope.** Tools and viewers use both. Document apps (Text Editor, Warren, Wireframe, Paint and the like) keep Save on the WebOS document and gain a direct Download and a direct "From device".
+4. **No results in `/tmp`.** A tool that saves next to its source uses its fallback folder (Pictures, Videos, Documents) when the source is under `/tmp`.
+5. **Shell.** FilesService contributes `download <path>…` (takes piped `file` values; several files or a folder become one zip) and `upload [folder]` (the device's chooser, copies into the folder, yields the new `file`s; default is the current folder).
+
+This reverses "one Open button per app, WebOS files first" from ADR-044. Its mounts and picker sources stay, and so does ADR-095's "This device…" in Save as.
+
+## Alternatives Considered
+- **Two plain buttons side by side.** Nothing hidden, but toolbars are tight at phone width.
+- **A source sheet inside `pick_file`.** No app changes, but every open costs an extra click.
+- **The native Save dialog on Download.** Chooses the folder each time, one more step than asked for. It stays available under Save as › This device….
+- **`from: "device"` on `pick_file`.** Changes the public window API for something a component can do with what exists.
+
+## Consequences
+- Opening a file that is already in WebOS takes one more click. Drop, paste, "Open with" and file associations are unchanged.
+- A device file is still copied into `/tmp/device`. Apps that hold big files in memory (Archive, Hex Viewer, P2P Transfer, Dev Tools › Hash) keep doing that.
+- Browsers may ask once before a page downloads several files in a row; one zip avoids it.
+- New tools use `OpenButton` and `DownloadButton` instead of drawing their own.
