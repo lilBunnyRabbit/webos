@@ -22,8 +22,8 @@ Nearest apps: Time Since (`src/lib/apps/user/time-since/`) counts up from the la
 - The app says nothing rather than show a pattern that could be chance.
 
 ## Action items
-- [ ] Shared kit chart (`refactor:`)
-- [ ] Frequency (`feat:`)
+- [x] Shared kit chart (`refactor:`)
+- [x] Frequency (`feat:`), [page](../apps/frequency.md)
 - Push once built, reviewed and checked (owner: "push when done").
 
 ## Next session topics

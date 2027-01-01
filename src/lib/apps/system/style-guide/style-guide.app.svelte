@@ -515,7 +515,7 @@
       {:else if section.value === "kit"}
         <Section
           title="Charts"
-          description="Bars and lines in a theme colour, from $kit: several lines with a legend, a dashed level, and breaks where a lone point is a dot. Throne Log and Fuel Log use them."
+          description="Bars and lines in a theme colour, from $kit: several lines with a legend, a dashed level, and breaks where a lone point is a dot. Throne Log, Fuel Log and Frequency use them."
         >
           <div class="grid gap-6 p-4 @3xl:grid-cols-2">
             <BarChart values={CHART_BARS} titles={CHART_BARS.map((value, i) => `Bar ${i + 1}: ${value}`)} ticks={CHART_TICKS} color="secondary" label="Sample bars" />

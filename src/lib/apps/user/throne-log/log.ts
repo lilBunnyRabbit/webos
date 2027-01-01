@@ -95,7 +95,7 @@ export interface VisitDraft {
 
 export const DEFAULT_EMOJI = "🙂";
 
-export function next_color(profiles: Profile[]): ProfileColor {
+export function next_color(profiles: Pick<Profile, "color">[]): ProfileColor {
   const used = new Set(profiles.map((profile) => profile.color));
   return PROFILE_COLORS.find((color) => !used.has(color)) ?? PROFILE_COLORS[profiles.length % PROFILE_COLORS.length];
 }

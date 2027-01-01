@@ -1,6 +1,6 @@
 # ADR-105: Frequency and its patterns
 **Date:** 2027-01-01
-**Status:** Accepted
+**Status:** Implemented
 
 ## Context
 Frequency logs when things happen and looks for links between them ([brainstorm](../brainstorm/2027-01-01_frequency.md)). With 10 things there are hundreds of possible links, so some look strong by chance alone. Habits also have fixed times: coffee in the morning and a headache in the afternoon always sit "4 h apart", with no link between them.
@@ -33,3 +33,15 @@ Frequency logs when things happen and looks for links between them ([brainstorm]
 - Real but weak links stay hidden until there is enough data.
 - Two things that both slowly rise over months can still show as linked: shuffling days doesn't remove a trend.
 - Forgotten single logs count as 0 when something else was logged that day.
+
+## Revision 2027-01-01 (build)
+Filled in while building, the decision unchanged ([how it works](../apps/frequency.md#patterns)):
+
+- **Same day, which thing splits the days.** The pair has no direction and the test does, so the thing whose median splits the days more evenly splits them.
+- **Best band.** The band with the most hits above what shuffles give on average, not the highest share: the 4–8 h band would win on its length alone.
+- **Hours data.** The 14 shared tracked days hold for the hours test too, next to the 10 B entries.
+- **Left out of the tests.** A day test whose B never changes, and an hours test without an entry of A: neither can find anything.
+- **Shuffles.** A test stops once 20 shuffles were at least as strong as the data; otherwise it runs 50 shuffles per planned test, at least 1,999.
+- **Where it runs.** In a worker: a year of 10 things takes 0.6–1 s.
+
+Found while building, not changed: a thing done on more than half of the days and never twice a day has no day above its median, so it can't split days.

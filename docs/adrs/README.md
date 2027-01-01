@@ -138,7 +138,7 @@ What are the implications of this decision?
 | [102](./102-wireframe.md) | Wireframe | 2026-11-09 | Implemented |
 | [103](./103-lucky-rabbit.md) | Lucky Rabbit | 2026-12-12 | Implemented |
 | [104](./104-device-first-files.md) | Device-first files | 2026-12-30 | Implemented |
-| [105](./105-frequency-patterns.md) | Frequency and its patterns | 2027-01-01 | Accepted |
+| [105](./105-frequency-patterns.md) | Frequency and its patterns | 2027-01-01 | Implemented |
 
 All ADR snippets use the snake_case naming from [CONVENTIONS.md](../CONVENTIONS.md). The one exception is the `version.json` wire format in ADR-004.
 
