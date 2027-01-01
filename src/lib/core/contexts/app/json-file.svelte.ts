@@ -63,7 +63,7 @@ class JsonFileCell<T> {
         untrack(() => void this.load());
       });
       $effect(() => {
-        const text = serialize($state.snapshot(this.value));
+        const text = serialize(this.value);
         if (!this.ready || text === this.last) return;
         this.last = text;
         this.written = [...this.written.slice(-(RECENT_WRITES - 1)), text];
@@ -148,7 +148,7 @@ class JsonFileCell<T> {
 
   dispose(): void {
     // A change made right before the last holder lets go would otherwise die with the save effect.
-    const text = serialize($state.snapshot(this.value));
+    const text = serialize(this.value);
     if (this.ready && text !== this.last) this.writer.write(text);
     // A new holder of this path reads the disk: the save can't wait for its delay.
     if (this.writer.busy) {

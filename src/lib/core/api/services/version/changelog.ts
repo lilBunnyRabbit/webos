@@ -5,6 +5,17 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.30.1",
+    date: "2027-01-01",
+    title: "Quicker saving",
+    changes: [
+      {
+        kind: IMPROVED,
+        text: "Apps that hold a lot of entries, like Frequency or Fuel Log, respond faster when you add or change one.",
+      },
+    ],
+  },
+  {
     version: "4.30.0",
     date: "2027-01-01",
     title: "Frequency",
