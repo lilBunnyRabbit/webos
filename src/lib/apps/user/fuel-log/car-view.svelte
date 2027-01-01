@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Button, Section } from "$lib/core/components/ui";
   import { ClockCounterClockwise, GasPump, Plus, Question } from "phosphor-svelte";
-  import BarChart from "./bar-chart.svelte";
-  import LineChart from "./line-chart.svelte";
+  import { BarChart, LineChart, type ChartTick } from "$kit/components/chart";
   import {
     consumption_by_month_of_year,
     consumption_per_month,
@@ -96,10 +95,10 @@
     return difference > 0 ? { text: `${amount} above average`, tone: "text-error" } : { text: `${amount} below average`, tone: "text-success" };
   }
 
-  function index_ticks(count: number, text: (i: number) => string) {
+  function index_ticks(count: number, text: (i: number) => string): ChartTick[] {
     if (count === 0) return [];
     const at = count > 4 ? [0, Math.floor((count - 1) / 2), count - 1] : [0, count - 1];
-    return [...new Set(at)].map((i) => ({ at: i, text: text(i) }));
+    return [...new Set(at)].map((i) => ({ at: i, text: text(i), align: i === 0 ? "start" : i === count - 1 ? "end" : "center" }));
   }
 </script>
 
@@ -132,8 +131,16 @@
       <div class="p-3">
         {#if intervals.length > 1}
           <LineChart
-            values={intervals.map((interval) => interval.l_per_100)}
-            breaks={intervals.map((interval) => interval.after_gap)}
+            series={[
+              {
+                id: "consumption",
+                name: "Litres per 100 km",
+                color: "primary",
+                values: intervals.map((interval) => interval.l_per_100),
+                breaks: intervals.map((interval) => interval.after_gap),
+              },
+            ]}
+            from_zero={false}
             titles={intervals.map((interval) => `${format_day(interval.to.at, now)}: ${format_consumption(interval.l_per_100)} L/100 km over ${format_km(interval.km)}`)}
             ticks={index_ticks(intervals.length, (i) => format_day(intervals[i].to.at, now))}
             level={stats.average === null ? null : { value: stats.average, label: `Average ${format_consumption(stats.average)}` }}
@@ -183,7 +190,8 @@
         <div class="p-3">
           {#if priced.length > 1}
             <LineChart
-              values={priced.map((fill) => per_litre_of(fill)!)}
+              series={[{ id: "price", name: "Price per litre", color: "primary", values: priced.map((fill) => per_litre_of(fill)!) }]}
+              from_zero={false}
               titles={priced.map((fill) => `${format_day(fill.at, now)}: ${format_unit_price(per_litre_of(fill)!, currency)}${fill.station ? ` at ${fill.station}` : ""}`)}
               ticks={index_ticks(priced.length, (i) => format_day(priced[i].at, now))}
               format={(value) => format_unit_price(value, currency)}

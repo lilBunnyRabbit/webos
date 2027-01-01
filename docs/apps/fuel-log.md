@@ -7,7 +7,7 @@ A log of fill-ups per car for anyone whose car doesn't show its consumption. Eac
 
 ## How it works
 
-Pure logic is in `log.ts` (Node-tested in `log.test.ts`); the window is `fuel-log.app.svelte` with `car-view.svelte` (dashboard and list), `fill-form.svelte`, `line-chart.svelte` and `bar-chart.svelte`.
+Pure logic is in `log.ts` (Node-tested in `log.test.ts`); the window is `fuel-log.app.svelte` with `car-view.svelte` (dashboard and list) and `fill-form.svelte`. The charts are the app kit's (`$kit/components/chart`).
 
 ### Order
 
@@ -79,7 +79,7 @@ Saving a fill whose car or fill was deleted in another window meanwhile writes n
 
 Bars start at zero, so a month 0.3 L/100 km above another is a short step; the exact value is in each bar's tooltip.
 
-Line points are evenly spaced by index, not by date; the ticks name the first and last date (and the middle one from five points on, so a long first date has room), the first left-aligned and the last right-aligned so neither runs past the card. The SVGs stretch with the card (`preserveAspectRatio="none"`, non-scaling strokes) and labels live in HTML, the way Throne Log draws its charts; the components are Fuel Log's own (a level line, a range that isn't zero-based, formatted labels).
+Line points are evenly spaced by index, not by date; the ticks name the first and last date (and the middle one from five points on, so a long first date has room), the first left-aligned and the last right-aligned so neither runs past the card. The SVGs stretch with the card (`preserveAspectRatio="none"`, non-scaling strokes) and labels live in HTML: they're the kit's `LineChart` (with `level`, `breaks` and `from_zero={false}`) and `BarChart` ([components](../design/components.md#app-kit)).
 
 ### Fill cards
 

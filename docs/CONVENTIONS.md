@@ -36,6 +36,7 @@ src/lib/
 │   └── utils/                    # cn, ov, format_bytes, Flags, Order, geometry types, zip, markdown (markdown-lite parser, no HTML), worker (`spawn`, `serve`; background jobs use it)
 ├── kit/                          # $kit, the app kit (ADR-048): helpers only apps use
 │   ├── components/code/          # shared CodeMirror setup, CodeView
+│   ├── components/chart/         # BarChart, LineChart: small stretched SVG charts with HTML labels
 │   ├── components/swipe-compare/ # SwipeCompare: wipe divider, zoom, pan, pinch
 │   ├── components/crop-frame/    # CropFrame: draggable crop over a picture, crop geometry
 │   ├── components/quad-frame/    # QuadFrame: four draggable corners over a picture

@@ -2,7 +2,7 @@
   import { Button, Section } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { ClockCounterClockwise, NotePencil, Play, Plus, Stop, X } from "phosphor-svelte";
-  import BarChart from "./bar-chart.svelte";
+  import { BarChart } from "$kit/components/chart";
   import { INK, SWATCH, TINT } from "./colors";
   import { LOCATION_ICONS, LOCATION_LABELS, RATING_ICONS } from "./icons";
   import {

@@ -31,26 +31,6 @@ export const INK: Record<ProfileColor, string> = {
   warning: "text-warning",
 };
 
-export const STROKE: Record<ProfileColor, string> = {
-  primary: "stroke-primary",
-  secondary: "stroke-secondary",
-  tertiary: "stroke-tertiary",
-  accent: "stroke-accent",
-  info: "stroke-info",
-  success: "stroke-success",
-  warning: "stroke-warning",
-};
-
-export const FILL: Record<ProfileColor, string> = {
-  primary: "fill-primary",
-  secondary: "fill-secondary",
-  tertiary: "fill-tertiary",
-  accent: "fill-accent",
-  info: "fill-info",
-  success: "fill-success",
-  warning: "fill-warning",
-};
-
 export const COLOR_NAMES: Record<ProfileColor, string> = {
   primary: "Brand",
   secondary: "Secondary",

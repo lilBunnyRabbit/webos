@@ -57,6 +57,7 @@
   import { swipe_dismiss } from "$lib/core/utils/swipe-dismiss";
   import { ai_icon } from "$kit/components/ai-icon";
   import { AiGate } from "$kit/components/ai-gate";
+  import { BarChart, LineChart, type ChartSeries, type ChartTick } from "$kit/components/chart";
   import { CropFrame } from "$kit/components/crop-frame";
   import { DrawPresetEditor } from "$kit/components/draw-presets";
   import { DropZone, type SourceFile } from "$kit/components/drop-zone";
@@ -168,6 +169,15 @@
   let pad_pick = $state<string | null>(null);
   let preset_draft = $state<DrawPresetDraft>({ ...new_draft(), name: "Eurojackpot" });
   let preset_saved = $state("");
+  const CHART_BARS = [3, 1, 4, 2, 0, 3, 5, 2, 4, 6, 3, 2];
+  const CHART_SERIES: ChartSeries[] = [
+    { id: "a", name: "First", color: "primary", values: [3, 4, 2, 5, 4, 6, 3, 4, 5, 3, 4, 2], breaks: Array.from({ length: 12 }, (_, i) => i === 5 || i === 6) },
+    { id: "b", name: "Second", color: "info", values: [1, 2, 1, 3, 2, 3, 1, 2, 2, 1, 2, 1] },
+  ];
+  const CHART_TICKS: ChartTick[] = [
+    { at: 0, text: "First", align: "start" },
+    { at: 11, text: "Last", align: "end" },
+  ];
   const PAD_SPOKES: Spoke[] = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"].map((label, i) => ({
     id: label,
     label,
@@ -503,6 +513,15 @@
           </div>
         </Section>
       {:else if section.value === "kit"}
+        <Section
+          title="Charts"
+          description="Bars and lines in a theme colour, from $kit: several lines with a legend, a dashed level, and breaks where a lone point is a dot. Throne Log and Fuel Log use them."
+        >
+          <div class="grid gap-6 p-4 @3xl:grid-cols-2">
+            <BarChart values={CHART_BARS} titles={CHART_BARS.map((value, i) => `Bar ${i + 1}: ${value}`)} ticks={CHART_TICKS} color="secondary" label="Sample bars" />
+            <LineChart series={CHART_SERIES} level={{ value: 3.5, label: "Average 3.5" }} ticks={CHART_TICKS} label="Sample lines" />
+          </div>
+        </Section>
         <Section
           title="Swipe compare"
           description="Two versions of a picture under one divider, from $kit: drag or use the slider to wipe, pinch or Ctrl+scroll to zoom, drag to pan when zoomed in."
