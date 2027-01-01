@@ -109,6 +109,8 @@
     shown: WidgetSize;
     from: WidgetSize;
     size: WidgetSize;
+    /** The screens as shown when it started. The saved ones could take a shrunk widget back to an earlier screen, away from the finger. */
+    pages: DesktopItem[][];
   }
   let resize = $state.raw<Resize | null>(null);
 
@@ -116,7 +118,7 @@
     pages.map((page) => page.map((item) => (item.name === name && item.kind === "widget" ? { ...item, size: next } : item)));
   const pack = (pages: DesktopItem[][]) => pack_pages(pages, grid.columns, grid.rows);
 
-  const settled = $derived(size.width === 0 ? [] : pack(resize ? with_size(desktop.pages(), resize.name, resize.size) : desktop.pages()));
+  const settled = $derived(size.width === 0 ? [] : pack(resize ? with_size(resize.pages, resize.name, resize.size) : desktop.pages()));
   const screens = $derived.by(() => {
     if (drag?.moving) {
       const { others, item, to } = drag;
@@ -124,6 +126,7 @@
     }
     return editing ? [...settled, []] : settled;
   });
+  const shown_pages = () => settled.map((slots) => slots.map(({ item }) => item));
   const names = (): HomePages => settled.map((slots) => slots.map(({ item }) => item.name));
 
   const slots = $derived.by(() => {
@@ -153,6 +156,8 @@
     const step = () => {
       const progress = duration === 0 ? 1 : clamp((performance.now() - begin) / duration, 0, 1);
       element.scrollLeft = from + distance * (1 - (1 - progress) ** 3);
+      // The scroll event comes a frame later, and a dragged item would trail the screens by that frame.
+      scroll_left = element.scrollLeft;
       if (progress < 1) {
         slide_frame = requestAnimationFrame(step);
         return;
@@ -343,8 +348,7 @@
   const limits_of = (item: Widget) => apps.get(item.app_id)?.widget_size;
 
   /** `wanted` within the app's range and the screen, and no bigger than what keeps the widget on the screen it's on. */
-  function fit_size(item: Widget, wanted: WidgetSize): WidgetSize {
-    const pages = desktop.pages();
+  function fit_size(item: Widget, wanted: WidgetSize, pages: DesktopItem[][]): WidgetSize {
     const home = (next: WidgetSize) => pack(with_size(pages, item.name, next)).findIndex((page) => page.some((slot) => slot.item.name === item.name));
     const from = home(item.size);
     const next = clamp_widget_size({ w: Math.min(wanted.w, Math.max(grid.columns, item.size.w)), h: Math.min(wanted.h, Math.max(grid.rows, item.size.h)) }, limits_of(item));
@@ -356,7 +360,7 @@
   function resize_start(event: PointerEvent, item: Widget, shown: WidgetSize) {
     if (!event.isPrimary) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    resize = { name: item.name, start: at(event), shown, from: item.size, size: item.size };
+    resize = { name: item.name, start: at(event), shown, from: item.size, size: item.size, pages: shown_pages() };
   }
 
   function resize_move(event: PointerEvent, item: Widget) {
@@ -364,7 +368,7 @@
     const dx = Math.round((event.clientX - resize.start.x) / grid.cell.width);
     const dy = Math.round((event.clientY - resize.start.y) / grid.cell.height);
     const wanted = { w: dx === 0 ? resize.from.w : resize.shown.w + dx, h: dy === 0 ? resize.from.h : resize.shown.h + dy };
-    const next = fit_size({ ...item, size: resize.from }, wanted);
+    const next = fit_size({ ...item, size: resize.from }, wanted, resize.pages);
     if (next.w === resize.size.w && next.h === resize.size.h) return;
     navigator.vibrate?.(4);
     resize = { ...resize, size: next };
@@ -373,8 +377,13 @@
   function resize_end() {
     const finished = resize;
     if (!finished) return;
-    if (finished.size.w !== finished.from.w || finished.size.h !== finished.from.h) void desktop.resize_widget(finished.name, finished.size);
     resize = null;
+    if (finished.size.w !== finished.from.w || finished.size.h !== finished.from.h) void resize_to(finished.name, finished.size);
+  }
+
+  /** Smaller, it may fit on the screen before, where it was saved: the home goes along. */
+  async function resize_to(name: string, next: WidgetSize) {
+    if (await desktop.resize_widget(name, next)) slide_to_entry(name);
   }
 
   function resize_key(event: KeyboardEvent, item: Widget, shown: WidgetSize) {
@@ -382,7 +391,7 @@
     const h = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (w === 0 && h === 0) return;
     event.preventDefault();
-    void desktop.resize_widget(item.name, fit_size(item, { w: w === 0 ? item.size.w : shown.w + w, h: h === 0 ? item.size.h : shown.h + h }));
+    void resize_to(item.name, fit_size(item, { w: w === 0 ? item.size.w : shown.w + w, h: h === 0 ? item.size.h : shown.h + h }, shown_pages()));
   }
 </script>
 

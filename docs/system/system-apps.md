@@ -185,7 +185,7 @@ Every write goes straight to service state. Persistence is the settings service'
 | backup | activity (`idle`/`creating`/`restoring`), last backup name and size | table of area, folder and size (`sizes()` on open) |
 | desktop | grid size, icon count, cell size | occupancy map of the grid; table of cell, entry name, kind (`shortcut`/`file`/`directory`) and target (the shortcut's app name, `{id} (missing)` for an unregistered app, `—` otherwise); empty text "Desktop folder is empty." |
 
-On mobile the `windows` and `desktop` keys hold the mobile classes, which ship their own `mobile-inspector.svelte`: windows shows running count and the app on screen, detailed a table of recent order, app, id and flags; desktop shows home and dock counts, detailed a table of place, entry and kind.
+On mobile the `windows` and `desktop` keys hold the mobile classes, which ship their own `mobile-inspector.svelte`: windows shows running count and the app on screen, detailed a table of recent order, app, id and flags; desktop shows entry and saved screen counts, detailed a table of screen, entry and kind.
 
 Inspector building blocks (`components/inspector/`) follow the kit's type scale: `text-ui` values, `text-2xs` labels at 80%, and tables in a `rounded-lg` hairline ring with overline-style headers.
 
