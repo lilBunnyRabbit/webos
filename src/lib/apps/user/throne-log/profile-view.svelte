@@ -3,7 +3,8 @@
   import { cn } from "$lib/core/utils";
   import { ClockCounterClockwise, NotePencil, Play, Plus, Stop, X } from "phosphor-svelte";
   import { BarChart } from "$kit/components/chart";
-  import { INK, SWATCH, TINT } from "./colors";
+  import { SWATCH, TINT } from "$kit/components/badge-picker";
+  import { INK } from "./colors";
   import { LOCATION_ICONS, LOCATION_LABELS, RATING_ICONS } from "./icons";
   import {
     BRISTOL_TYPES,

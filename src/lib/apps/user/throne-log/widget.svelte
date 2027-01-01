@@ -5,7 +5,8 @@
   import { cn } from "$lib/core/utils";
   import { Ticker } from "$lib/core/utils/ticker.svelte";
   import { Play, Stop } from "phosphor-svelte";
-  import { INK, TINT } from "./colors";
+  import { TINT } from "$kit/components/badge-picker";
+  import { INK } from "./colors";
   import { APP_ID, clock_time, EMPTY_FILE, format_clock, LOG_FILE, LogFileSchema, is_overlong, running_of, start_timer, stats_of, stop_timer, visits_of } from "./log";
 
   let { props, size }: WidgetProps = $props();

@@ -3,7 +3,8 @@
   import { cn } from "$lib/core/utils";
   import { Play, Stop } from "phosphor-svelte";
   import { LineChart } from "$kit/components/chart";
-  import { INK, TINT } from "./colors";
+  import { TINT } from "$kit/components/badge-picker";
+  import { INK } from "./colors";
   import { day_ticks, format_clock, format_duration, HOUR_TICKS, per_day, per_hour, rolling_per_day, running_of, stats_of, visits_of, type LogFile, type Profile } from "./log";
 
   interface Props {

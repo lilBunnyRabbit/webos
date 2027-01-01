@@ -1,9 +1,8 @@
 <script lang="ts">
   import { Button, Input } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
-  import { Check, Trash } from "phosphor-svelte";
-  import { COLOR_NAMES, SWATCH, TINT } from "../throne-log/colors";
-  import { PROFILE_COLORS } from "../throne-log/log";
+  import { Trash } from "phosphor-svelte";
+  import { BadgePicker, TINT } from "$kit/components/badge-picker";
   import { DEFAULT_EMOJI, type ThingDraft } from "./log";
 
   interface Props {
@@ -42,52 +41,7 @@
     {#if tried && missing}<span class="text-2xs text-error" role="alert">Give it a name.</span>{/if}
   </label>
 
-  <fieldset>
-    <legend class={cn(overline, "mb-3")}>Emoji</legend>
-    <div class="flex flex-wrap gap-1">
-      {#each EMOJIS as emoji (emoji)}
-        <button
-          type="button"
-          class="grid size-10 place-items-center rounded-md text-xl hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-cottontail aria-pressed:bg-primary/15 aria-pressed:ring-1 aria-pressed:ring-primary/50 pointer-coarse:size-11"
-          aria-pressed={draft.emoji === emoji}
-          aria-label={emoji}
-          onclick={() => (draft.emoji = emoji)}
-        >
-          {emoji}
-        </button>
-      {/each}
-      <Input
-        value={EMOJIS.includes(draft.emoji) ? "" : draft.emoji}
-        oninput={(event) => (draft.emoji = event.currentTarget.value.trim() || DEFAULT_EMOJI)}
-        aria-label="Any emoji"
-        placeholder="Other"
-        maxlength={8}
-        class="w-20 self-center text-center"
-      />
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend class={cn(overline, "mb-3")}>Colour</legend>
-    <div class="flex flex-wrap gap-2">
-      {#each PROFILE_COLORS as color (color)}
-        <button
-          type="button"
-          class={cn(
-            "grid size-8 place-items-center rounded-full ring-offset-2 ring-offset-background hover:opacity-85 focus-visible:outline-2 focus-visible:outline-cottontail pointer-coarse:size-10",
-            SWATCH[color],
-            draft.color === color && "ring-2 ring-foreground"
-          )}
-          aria-label={COLOR_NAMES[color]}
-          title={COLOR_NAMES[color]}
-          aria-pressed={draft.color === color}
-          onclick={() => (draft.color = color)}
-        >
-          {#if draft.color === color}<Check weight="bold" class="size-4 text-background" />{/if}
-        </button>
-      {/each}
-    </div>
-  </fieldset>
+  <BadgePicker bind:emoji={draft.emoji} bind:color={draft.color} emojis={EMOJIS} fallback={DEFAULT_EMOJI} />
 
   <div class="flex flex-wrap items-center gap-2">
     {#if !is_new}<Button variant="quiet" onclick={ondelete}><Trash />Delete</Button>{/if}

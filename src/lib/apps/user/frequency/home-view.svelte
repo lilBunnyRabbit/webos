@@ -2,7 +2,7 @@
   import { IconButton } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { CaretRight, Plus } from "phosphor-svelte";
-  import { TINT } from "../throne-log/colors";
+  import { TINT } from "$kit/components/badge-picker";
   import { clock_time, format_ago } from "../throne-log/log";
   import { today_count, type Entry, type Thing } from "./log";
 

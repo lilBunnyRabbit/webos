@@ -1,26 +1,6 @@
 import type { ProfileColor } from "./log";
 
 // Full class names: Tailwind only compiles classes it finds written out.
-export const SWATCH: Record<ProfileColor, string> = {
-  primary: "bg-primary",
-  secondary: "bg-secondary",
-  tertiary: "bg-tertiary",
-  accent: "bg-accent",
-  info: "bg-info",
-  success: "bg-success",
-  warning: "bg-warning",
-};
-
-export const TINT: Record<ProfileColor, string> = {
-  primary: "bg-primary/15",
-  secondary: "bg-secondary/15",
-  tertiary: "bg-tertiary/15",
-  accent: "bg-accent/15",
-  info: "bg-info/15",
-  success: "bg-success/15",
-  warning: "bg-warning/15",
-};
-
 export const INK: Record<ProfileColor, string> = {
   primary: "text-primary",
   secondary: "text-secondary",
@@ -29,14 +9,4 @@ export const INK: Record<ProfileColor, string> = {
   info: "text-info",
   success: "text-success",
   warning: "text-warning",
-};
-
-export const COLOR_NAMES: Record<ProfileColor, string> = {
-  primary: "Brand",
-  secondary: "Secondary",
-  tertiary: "Tertiary",
-  accent: "Accent",
-  info: "Blue",
-  success: "Green",
-  warning: "Amber",
 };

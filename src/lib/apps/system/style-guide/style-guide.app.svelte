@@ -57,7 +57,8 @@
   import { swipe_dismiss } from "$lib/core/utils/swipe-dismiss";
   import { ai_icon } from "$kit/components/ai-icon";
   import { AiGate } from "$kit/components/ai-gate";
-  import { BarChart, LineChart, type ChartSeries, type ChartTick } from "$kit/components/chart";
+  import { BadgePicker, TINT } from "$kit/components/badge-picker";
+  import { BarChart, LineChart, type ChartColor, type ChartSeries, type ChartTick } from "$kit/components/chart";
   import { CropFrame } from "$kit/components/crop-frame";
   import { DrawPresetEditor } from "$kit/components/draw-presets";
   import { DropZone, type SourceFile } from "$kit/components/drop-zone";
@@ -169,6 +170,8 @@
   let pad_pick = $state<string | null>(null);
   let preset_draft = $state<DrawPresetDraft>({ ...new_draft(), name: "Eurojackpot" });
   let preset_saved = $state("");
+  const BADGE_EMOJIS = ["🐰", "☕", "🍽️", "🏃", "💧"];
+  const badge = $state<{ emoji: string; color: ChartColor }>({ emoji: BADGE_EMOJIS[0], color: "primary" });
   const CHART_BARS = [3, 1, 4, 2, 0, 3, 5, 2, 4, 6, 3, 2];
   const CHART_SERIES: ChartSeries[] = [
     { id: "a", name: "First", color: "primary", values: [3, 4, 2, 5, 4, 6, 3, 4, 5, 3, 4, 2], breaks: Array.from({ length: 12 }, (_, i) => i === 5 || i === 6) },
@@ -513,6 +516,12 @@
           </div>
         </Section>
       {:else if section.value === "kit"}
+        <Section title="Badge picker" description="An emoji on a tinted disc, for something the user names, from $kit. Throne Log's profiles and Frequency's things use it.">
+          <div class="grid gap-5 p-4">
+            <span class={["grid size-12 place-items-center rounded-full text-2xl", TINT[badge.color]]} aria-hidden="true">{badge.emoji}</span>
+            <BadgePicker bind:emoji={badge.emoji} bind:color={badge.color} emojis={BADGE_EMOJIS} fallback={BADGE_EMOJIS[0]} />
+          </div>
+        </Section>
         <Section
           title="Charts"
           description="Bars and lines in a theme colour, from $kit: several lines with a legend, a dashed level, and breaks where a lone point is a dot. Throne Log, Fuel Log and Frequency use them."

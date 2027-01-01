@@ -7,7 +7,7 @@
   import { DotsThree, PencilSimple, Plus, Sticker, Toilet, Trash, UsersThree, Warning } from "phosphor-svelte";
   import { untrack } from "svelte";
   import { z } from "zod";
-  import { SWATCH } from "./colors";
+  import { SWATCH } from "$kit/components/badge-picker";
   import CompareView from "./compare-view.svelte";
   import {
     add_profile,

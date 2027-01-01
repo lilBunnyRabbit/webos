@@ -3,7 +3,7 @@
   import { cn } from "$lib/core/utils";
   import { BarChart } from "$kit/components/chart";
   import { CaretRight, ClockCounterClockwise, Plus } from "phosphor-svelte";
-  import { TINT } from "../throne-log/colors";
+  import { TINT } from "$kit/components/badge-picker";
   import { clock_time, day_ticks, format_ago, HOUR_TICKS } from "../throne-log/log";
   import { date_of, format_average, format_day, format_times, history_of, per_day, per_hour, stats_of, type Entry, type Thing } from "./log";
 

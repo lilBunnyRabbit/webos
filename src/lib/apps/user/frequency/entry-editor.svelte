@@ -2,7 +2,7 @@
   import { Button, Input, Textarea } from "$lib/core/components/ui";
   import { cn } from "$lib/core/utils";
   import { Trash } from "phosphor-svelte";
-  import { TINT } from "../throne-log/colors";
+  import { TINT } from "$kit/components/badge-picker";
   import { from_datetime_local, to_datetime_local } from "../throne-log/log";
   import { entry_error, type EntryDraft, type Thing } from "./log";
 
