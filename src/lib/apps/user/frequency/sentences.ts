@@ -17,21 +17,27 @@ export function describe_pattern(pattern: Pattern, name_of: NameOf): PatternText
   return pattern.kind === PatternKind.HOURS ? describe_hours(pattern, name_of) : describe_days(pattern, name_of);
 }
 
-function describe_days({ kind, a, b, usual, high_average, high_days, other_average, other_days }: DayPattern, name_of: NameOf): PatternText {
+/** Averages of rare things can round to the same number, which would contradict the sentence. */
+function format_averages(high: number, other: number): [string, string] {
+  const [first, second] = [format_average(high), format_average(other)];
+  return first === second ? [high.toFixed(2), other.toFixed(2)] : [first, second];
+}
+
+function describe_days({ kind, a, b, at_least, high_average, high_days, other_average, other_days }: DayPattern, name_of: NameOf): PatternText {
   const [first, second] = [name_of(a), name_of(b)];
   const rises = high_average > other_average;
   const change = rises ? "more often" : "less often";
-  // With a usual count of 0, a day above it is any day it was logged at all.
-  const much = usual === 0 ? first : `more ${first} than usual`;
+  const much = at_least === 1 ? first : `${first} ${at_least} or more times`;
   const same_day = kind === PatternKind.SAME_DAY;
   let sentence = `${second} comes ${change} the day after ${much}.`;
   if (same_day) sentence = `${second} comes ${change} on days with ${much}.`;
   else if (a === b) sentence = `After a day with ${much}, ${first} comes ${change} the next day${rises ? " too" : ""}.`;
+  const [high, other] = format_averages(high_average, other_average);
   return {
     sentence,
     numbers: [
-      { label: `${second} ${same_day ? `on days with ${much}` : `the day after ${much}`}`, value: `${format_average(high_average)} a day` },
-      { label: `${second} ${same_day ? "on other days" : "after other days"}`, value: `${format_average(other_average)} a day` },
+      { label: `${second} ${same_day ? `on days with ${much}` : `the day after ${much}`}`, value: `${high} a day` },
+      { label: `${second} ${same_day ? "on other days" : "after other days"}`, value: `${other} a day` },
     ],
     basis: `${high_days} days against ${other_days} other days.`,
   };

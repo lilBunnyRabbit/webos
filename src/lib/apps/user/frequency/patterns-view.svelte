@@ -7,7 +7,7 @@
   import { HourglassMedium, MagnifyingGlass, Warning } from "phosphor-svelte";
   import { untrack } from "svelte";
   import { z } from "zod";
-  import { TINT } from "../throne-log/colors";
+  import { TINT } from "$kit/components/badge-picker";
   import { PROFILE_COLORS } from "../throne-log/log";
   import { find } from "./find";
   import { format_day, next_day, per_day, tracked_counts, type Entry, type Thing } from "./log";
@@ -116,15 +116,14 @@
     if (!status) return [];
     if (status.tests) return ["No pattern between these two so far."];
     if (status.days < MIN_DAYS) return [`They share ${status.days} tracked ${status.days === 1 ? "day" : "days"}. Patterns need at least ${days_text(status.need)}.`];
-    if (status.need) return [`Their counts are too even to compare. Patterns need at least ${days_text(status.need)} that differ from the usual.`];
-    return ["Their counts never change, so there's nothing to compare."];
+    if (status.need) return ["Not enough to compare yet. Patterns need days with more and days with less of each, and days in a row."];
+    return ["One of the two has the same count every day, so there's nothing to compare."];
   });
 
   const early = $derived.by(() => {
     if (!report || report.tests) return null;
-    if (report.days < MIN_DAYS) return `You've tracked ${report.days} of the ${MIN_DAYS} days it takes. At least ${days_text(report.need)} to go, and today counts once it's over.`;
-    if (report.need) return `Your counts are nearly the same every day. Patterns need at least ${days_text(report.need)} that differ from the usual.`;
-    return "Your counts are the same every day, so there's nothing to compare.";
+    if (report.days < MIN_DAYS) return `You've tracked ${report.days} of the ${MIN_DAYS} days it takes. Today counts once it's over.`;
+    return "There's nothing to compare yet. Patterns need days with more and days with less of a thing, and days in a row.";
   });
 </script>
 
@@ -197,7 +196,7 @@
         {/if}
         {#if verdict.length}
           <ul class="grid gap-1.5 text-ui">
-            {#each verdict as line (line)}<li>{line}</li>{/each}
+            {#each verdict as line, i (i)}<li>{line}</li>{/each}
           </ul>
         {/if}
       </div>

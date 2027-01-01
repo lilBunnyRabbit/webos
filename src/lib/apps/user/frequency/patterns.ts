@@ -50,8 +50,8 @@ interface Found {
 
 export interface DayPattern extends Found {
   kind: typeof PatternKind.SAME_DAY | typeof PatternKind.NEXT_DAY;
-  /** A's usual count: the high days have more. */
-  usual: number;
+  /** The high days have A at least this many times. */
+  at_least: number;
   high_average: number;
   high_days: number;
   other_average: number;
@@ -146,7 +146,7 @@ interface DayTest {
   b: string;
   x: number[];
   y: number[];
-  usual: number;
+  at_least: number;
   high: number;
 }
 
@@ -162,7 +162,11 @@ type Test = DayTest | HoursTest;
 
 function day_test(kind: DayTest["kind"], a: string, b: string, x: number[], y: number[]): DayTest {
   const usual = median(x);
-  return { kind, a, b, x, y, usual, high: x.filter((count) => count > usual).length };
+  const days_with = (count: number) => x.filter((value) => value >= count).length;
+  const more = Math.floor(usual) + 1;
+  // A habit of most days, never twice, has no days above its median: there, a usual day is compared with one below it.
+  const at_least = usual > 0 && days_with(more) < MIN_GROUP ? Math.ceil(usual) : more;
+  return { kind, a, b, x, y, at_least, high: days_with(at_least) };
 }
 
 /** How many more days the test needs at least: enough of them, and enough in each of the two groups. */
@@ -175,13 +179,13 @@ const smaller_group = (test: DayTest) => Math.min(test.high, test.x.length - tes
 const varies = (values: number[]) => values.some((value) => value !== values[0]);
 
 /** Two-sided: how often shuffled days split B's counts at least as far apart as A's high days do. */
-function day_chance({ x, y, usual }: DayTest, rng: Rng, shuffles: number): number {
+function day_chance({ x, y, at_least }: DayTest, rng: Rng, shuffles: number): number {
   const n = x.length;
   const total = y.reduce((sum, count) => sum + count, 0);
   let high = 0;
   let in_high = 0;
   for (let i = 0; i < n; i++) {
-    if (x[i] <= usual) continue;
+    if (x[i] < at_least) continue;
     high++;
     in_high += y[i];
   }
@@ -332,6 +336,7 @@ function plan_tests({ days, series }: Calendar) {
   const tests: Test[] = [];
   const pairs: PairStatus[] = [];
   let need = Infinity;
+  const totals = days.map((_, day) => series.reduce((sum, { counts }) => sum + counts[day], 0));
 
   // Returns what the test still needs, and plans it once that's nothing.
   function plan_day(test: DayTest): number {
@@ -350,6 +355,18 @@ function plan_tests({ days, series }: Calendar) {
     }
     return plan_day(day_test(PatternKind.NEXT_DAY, a.id, b.id, x, y));
   }
+  // A day with only B logged is tracked because of B alone. Keeping it would make every other thing look like it
+  // drives B away: a day without them is then always a day with B.
+  function same_day(a: Series, b: Series): DayTest {
+    const x: number[] = [];
+    const y: number[] = [];
+    for (let day = Math.max(a.from, b.from); day < days.length; day++) {
+      if (totals[day] === b.counts[day]) continue;
+      x.push(a.counts[day]);
+      y.push(b.counts[day]);
+    }
+    return day_test(PatternKind.SAME_DAY, a.id, b.id, x, y);
+  }
   function plan_hours(a: Series, b: Series) {
     const from = Math.max(a.from, b.from);
     const sum = (counts: number[]) => counts.slice(from).reduce((total, count) => total + count, 0);
@@ -363,15 +380,14 @@ function plan_tests({ days, series }: Calendar) {
     for (const b of series.slice(i + 1)) {
       const before = tests.length;
       const from = Math.max(a.from, b.from);
-      const [x, y] = [a.counts.slice(from), b.counts.slice(from)];
       // Same day has no direction, so the thing that splits the days most evenly is the one that splits them.
-      const split_a = day_test(PatternKind.SAME_DAY, a.id, b.id, x, y);
-      const split_b = day_test(PatternKind.SAME_DAY, b.id, a.id, y, x);
+      const split_a = same_day(a, b);
+      const split_b = same_day(b, a);
       const missing = Math.min(plan_day(smaller_group(split_b) > smaller_group(split_a) ? split_b : split_a), plan_next(a, b), plan_next(b, a));
       plan_hours(a, b);
       plan_hours(b, a);
       const planned = tests.length - before;
-      pairs.push({ a: a.id, b: b.id, tests: planned, days: x.length, need: planned ? 0 : missing });
+      pairs.push({ a: a.id, b: b.id, tests: planned, days: days.length - from, need: planned ? 0 : missing });
     }
   });
   return { tests, pairs, need: tests.length || need === Infinity ? 0 : need };
@@ -396,16 +412,16 @@ export function find_patterns(input: PatternInput): PatternReport {
       const rng = create_rng(seed_of(`${test.kind}:${test.a.id}:${test.b.id}`));
       return { kind: test.kind, ...hours_chance(test, calendar.days, reach, rng, shuffles) };
     }
-    const { kind, a, b, x, y, usual, high } = test;
+    const { kind, a, b, x, y, at_least, high } = test;
     return {
       kind,
       a,
       b,
-      usual,
+      at_least,
       p: day_chance(test, create_rng(seed_of(`${kind}:${a}:${b}`)), shuffles),
-      high_average: average(y.filter((_, i) => x[i] > usual)),
+      high_average: average(y.filter((_, i) => x[i] >= at_least)),
       high_days: high,
-      other_average: average(y.filter((_, i) => x[i] <= usual)),
+      other_average: average(y.filter((_, i) => x[i] < at_least)),
       other_days: x.length - high,
     };
   });

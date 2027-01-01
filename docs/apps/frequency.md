@@ -17,7 +17,7 @@ Counts how often things happen and finds what goes together. You make a list of 
 | `home-view.svelte`, `thing-view.svelte`, `patterns-view.svelte` | The three pages |
 | `thing-editor.svelte`, `entry-editor.svelte` | The two forms |
 
-Colours, their names and the clock and date helpers come from Throne Log (`../throne-log/colors`, `../throne-log/log`), the charts from `$kit/components/chart`.
+The clock and date helpers and the colour list come from Throne Log (`../throne-log/log`), the emoji and colour picker from `$kit/components/badge-picker`, the charts from `$kit/components/chart`.
 
 ### Logging
 
@@ -31,17 +31,19 @@ A tracked day is a local calendar day with an entry of any thing. A thing counts
 
 ### Patterns
 
-`find_patterns` (`patterns.ts:385`) reads the entries into counts and clock times per tracked day, plans every test that has enough data, runs them and keeps what passes.
+`find_patterns` (`patterns.ts`) reads the entries into counts and clock times per tracked day, plans every test that has enough data, runs them and keeps what passes.
 
 | Kind | Tests | Strength | Enough data |
 |------|-------|----------|-------------|
-| Same day | One per pair | The difference between B's average on days with more A than usual (above A's median) and on the other days | 14 shared tracked days, 5 in each group |
+| Same day | One per pair | The difference between B's average on A's high days and on the other days | 14 shared tracked days that had something else than B logged, 5 in each group |
 | Next day | Both directions, and each thing with itself | The same, with B from the day after. Only pairs of days next to each other in the calendar, both tracked | 14 such pairs, 5 in each group |
 | Within hours | Both directions | B's entries with an A 0–1, 1–2, 2–4 or 4–8 h before, above what shuffles give on average; the band where that's largest | 14 shared tracked days, 10 B entries, any A entry |
 
+- **High days.** Days with A above its median. When fewer than 5 days are, the days at the median or above instead: a habit of most days that never happens twice then splits into days with it and days without. It looks at A alone, never at the link, so it can't favour a result. The sentence names the count ("on days with Coffee 3 or more times").
 - **Who splits a same-day pair.** The pair has no direction, so A is the thing whose median splits the days more evenly. That looks at each thing alone, never at the link, so it can't favour a result.
+- **Days with only B.** They're left out of the same-day test. Such a day is tracked because of B alone, so with few things every day without A would be a day with B, and unrelated things would look like they drive each other away (up to 98% of random logs showed a false link before). Two things that each happen at most once a day, with nothing else tracked, therefore have no same-day test.
 - **Nothing to find.** A day test whose B never changes is not run: it couldn't find anything and would only make the others harder to pass.
-- **Chance.** Day tests deal B's counts out to the days again at random and are two-sided (`day_chance`, `patterns.ts:178`). The hours test keeps B where it is and lets whole days of A trade places with their clock times kept (`hours_chance`, `patterns.ts:241`), yesterday's late entries included when yesterday was tracked. A fixed routine has the same hits in every shuffle, so it's never a link.
+- **Chance.** Day tests deal B's counts out to the days again at random and are two-sided (`day_chance`). The hours test keeps B where it is and lets whole days of A trade places with their clock times kept (`hours_chance`), yesterday's late entries included when yesterday was tracked. A fixed routine has the same hits in every shuffle, so it's never a link.
 - **Four bands, one test.** Every shuffle also gets its best band. The average hits per band are worked out exactly (`band_odds`) instead of from the shuffles, so a test can stop early.
 - **Stopping early.** A test ends once 20 shuffles were at least as strong as the data (Besag and Clifford's sequential p-value, valid wherever it stops). Most unlinked pairs end within a few hundred shuffles; only the promising ones run to the end: 50 shuffles per planned test, at least 1,999. That many lets one clear link pass alone however many things there are.
 - **Many pairs.** Benjamini–Hochberg at 10% over all tests that ran.
@@ -49,7 +51,7 @@ A tracked day is a local calendar day with an entry of any thing. A thing counts
 
 Clock times are minutes of the local day. An A in the same minute as B counts as before it, in both directions.
 
-**Measured.** False alarms: 200 random logs without any link, per size: a pattern showed in 8% (60 days, 4 things), 6.5% (30 days, 3 things) and 8.5% (120 days, 4 things) of them, under the 10% aimed for.
+**Measured.** False alarms: 200 random logs without any link for each of ten kinds (2 to 4 things, 30 to 120 days, daily and rare): a pattern showed in 0–10% of them, against the 10% aimed for. A log with five things and one of them daily (400 logs, 75 days): 4%.
 
 | Log | Tests | Time |
 |-----|-------|------|
@@ -83,7 +85,7 @@ None of its own.
 
 ## Limits
 
-- "More than usual" means above the median. A thing done on more than half of the days and never twice a day has no such days, so it can't split days: its next-day links to other things aren't tested, and same-day ones only if the other thing can split them.
+- A thing with the same count on nearly every day can't split days, so its day links aren't tested, except same-day ones the other thing can split.
 - Two things that both slowly rise over months can show as linked: shuffling days doesn't remove a trend.
 - A thing forgotten on a day when something else was logged counts as 0.
 - Clock times are read in the browser's current time zone, so entries made in another one move.

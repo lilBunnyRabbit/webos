@@ -43,14 +43,34 @@ test("finds a planted next-day link, with the averages behind it", () => {
     })
   );
   const next = report.patterns.find((pattern) => pattern.kind === PatternKind.NEXT_DAY && pattern.a === "screen");
-  expect(next).toMatchObject({ b: "nap", usual: 0, other_average: 0 });
+  expect(next).toMatchObject({ b: "nap", at_least: 1, other_average: 0 });
   expect(next?.kind === PatternKind.NEXT_DAY && next.high_average).toBeGreaterThan(0.6);
+});
+
+test("a habit of most days, never twice, splits days into did and didn't", () => {
+  const rng = create_rng(4);
+  let ran = true;
+  const report = find_patterns(
+    log(90, () => {
+      const sore = !ran && rng() < 0.85 ? [900] : [];
+      ran = rng() < 0.7;
+      return { run: ran ? [420] : [], sore, water: some(rng, 3) };
+    })
+  );
+  const next = report.patterns.find((pattern) => pattern.kind === PatternKind.NEXT_DAY && pattern.a === "run" && pattern.b === "sore");
+  expect(next).toMatchObject({ at_least: 1, high_average: 0 });
 });
 
 test("pure noise stays quiet", () => {
   const rng = create_rng(1);
   const report = find_patterns(log(120, () => ({ a: some(rng, 2), b: some(rng, 3), c: some(rng, 1), d: some(rng, 4) })));
   expect(report.tests).toBeGreaterThan(20);
+  expect(report.patterns).toEqual([]);
+});
+
+test("two rare things stay quiet: a day without one always has the other, as empty days are left out", () => {
+  const rng = create_rng(2);
+  const report = find_patterns(log(60, () => ({ a: rng() < 0.4 ? [600] : [], b: rng() < 0.4 ? [900] : [] })));
   expect(report.patterns).toEqual([]);
 });
 

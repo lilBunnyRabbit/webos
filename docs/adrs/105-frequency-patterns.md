@@ -43,5 +43,5 @@ Filled in while building, the decision unchanged ([how it works](../apps/frequen
 - **Left out of the tests.** A day test whose B never changes, and an hours test without an entry of A: neither can find anything.
 - **Shuffles.** A test stops once 20 shuffles were at least as strong as the data; otherwise it runs 50 shuffles per planned test, at least 1,999.
 - **Where it runs.** In a worker: a year of 10 things takes 0.6–1 s.
-
-Found while building, not changed: a thing done on more than half of the days and never twice a day has no day above its median, so it can't split days.
+- **Days with only B.** A same-day test leaves out the days on which B was the only thing logged. Leaving out empty days means such a day is tracked because of B alone, which made unrelated things look negatively linked.
+- **High days.** A thing done on more than half of the days and never twice a day has no day above its median. When fewer than 5 days are above it, the days at the median or above are compared with the days below. Sentences name the count instead of saying "more than usual".
