@@ -15,7 +15,7 @@ The desktop is the folder `/home/Desktop`. Every visible entry in it is an icon.
 | `helper.ts` | `DesktopHelper.arrange()`, `fit()`, `resolve_moves()`, `resize_target()` and `sort_moves()`, all pure; `display_name()` (a shortcut's or widget's label, else the entry name), `snap_cells()`, `item_span()`, `grid_items()`, `ResizeTarget`, `DesktopMove`, `DesktopSort`. `index.ts` exports `DesktopHelper` and `DesktopSort` for the desktop's Sort by |
 | `layout.ts` | `LAYOUT_DIRECTORY_NAME` (`desktop`), `LAYOUT_DIRECTORY` (`/var/lib/desktop`), `LAYOUT_FILE` (`layout.json`), `LAYOUT_PATH`, `parse_layout()`, `serialize_layout()`, `Positions`, `take_v0_pins()` |
 | `additions.ts` | Default widgets: `default_widgets()`, `pending_widgets()`, `ADDITIONS_FILE` (`additions.json`), `ADDITIONS_PATH`, `parse_additions()`, `serialize_additions()` |
-| `home-layout.ts` | Mobile home model: `HOME_LAYOUT_FILE` (`home-layout.json`), `HOME_LAYOUT_PATH`, `HomeLayout`, `parse_home_layout()` (with the dock migration), `serialize_home_layout()`, `arrange_home()` |
+| `home-layout.ts` | Mobile home model: `HOME_LAYOUT_FILE` (`home-layout.json`), `HOME_LAYOUT_PATH`, `HomePages`, `HomeSlot`, `parse_home_layout()` (with the version 1 migration), `serialize_home_layout()`, `clean_pages()`, `arrange_pages()`, `fill_page()`, `pack_pages()` |
 | `inspector.svelte`, `mobile-inspector.svelte` | Kernel app inspectors for each implementation |
 
 Shortcut files themselves (`.desktop`) are an apps concept: `services/apps/shortcut.ts`, see [apps.md](apps.md#shortcuts-desktop-files).
@@ -26,7 +26,7 @@ Same split as [windows](windows.md#public-api) (ADR-016, owner 2026-10-12, [brai
 
 - **`DesktopService`**, the platform-neutral base. Items are addressed by **entry name**: `items()`, `names()`, `remove_item(name)`, `rename_item(name, new_name)`, `create_folder`, `pin`, `pin_widget`, `set_widget_style`, `open`. Shared callers type against it: the start menu (`pin`) and `desktop-actions.ts` (rename, delete, properties, menus).
 - **`GridDesktopService`** adds the desktop shell's grid: `container`, `set_container`, `list()`, `has_item_in_position`, `move_items(moves)`, `resize_target`, `resize_widget`. The desktop shell (`desktop.svelte`) and this inspector use it.
-- **`MobileDesktopService`**: the mobile home: one ordered list. See [Mobile home](#mobile-home).
+- **`MobileDesktopService`**: the mobile home: screens of entries. See [Mobile home](#mobile-home).
 
 Both implementations own a `DesktopFolder` (composition, not a base class). It holds `entries`, the revision watch, reload, seeding trigger, and the file operations. The owner passes `read_layout`, `seed` and `loaded` callbacks, so each layout file stays with its service.
 
@@ -83,7 +83,7 @@ Three layers of state turn the folder into a grid:
 | `create_folder` | `(name) => Promise<void>` | Creates a folder in `/home/Desktop` |
 | `names` | `() => string[]` | Entry names on the desktop, for name validation |
 | `pin` | `(app_id, props?) => Promise<string \| null>` | Writes `{manifest.name}.desktop` (`{ app_id, props }`) into `/home/Desktop`, auto-renamed on a clash (`Settings (1).desktop`). Returns the file name, or `null` for an unknown app id. No position is saved: the icon takes the first free cell. |
-| `pin_widget` | `(app_id, { label, props?, size? }) => Promise<string \| null>` | Writes `{label}.widget` into `/home/Desktop` (`/ \ :` in the label become spaces), auto-renamed on a clash. `size` defaults to the manifest's `widget_size.default` (2×2 without one) and is clamped into its range (`initial_widget_size`). `null` when the app has no `widget`. No position is saved: it takes the first place it fits. The entry is in `items()` as soon as the promise resolves, before the reload the write triggers, so a caller checking for an existing widget right after (pinning twice from the shell) sees it. Same on mobile, where it lands at the end of the home |
+| `pin_widget` | `(app_id, { label, props?, size? }) => Promise<string \| null>` | Writes `{label}.widget` into `/home/Desktop` (`/ \ :` in the label become spaces), auto-renamed on a clash. `size` defaults to the manifest's `widget_size.default` (2×2 without one) and is clamped into its range (`initial_widget_size`). `null` when the app has no `widget`. No position is saved: it takes the first place it fits. The entry is in `items()` as soon as the promise resolves, before the reload the write triggers, so a caller checking for an existing widget right after (pinning twice from the shell) sees it. Same on mobile, where it lands at the end of the last screen unless the home places it. `pin()` lists its shortcut at once the same way |
 | `set_widget_style` | `(name, style: WidgetStyle) => Promise<boolean>` | Sets the entry's style in memory at once and writes `style` into its `.widget` file (`DesktopFolder.write_widget_style`, on the same queue as size writes; everything else in the file kept). `false` when `name` isn't a widget. Same on mobile, and both platforms read the same file (ADR-034 revision 2026-10-21) |
 | `open` | `(item, options?: OpenOptions) => void` | `shortcut`, `widget` and `file` → `apps.open("/home/Desktop/{name}", options)`, so a shortcut re-reads its file and a missing target app gets the "Broken shortcut" (or "Broken widget") toast, as in File Explorer; a rejection goes to `console.error`. `directory` → `apps.launch("file-explorer", { path: "/home/Desktop/{name}" })`. |
 | `init` / `destroy` | IService | See Lifecycle |
@@ -180,26 +180,24 @@ Keyboard: with the widget's title strip focused, Shift+→/← grows or shrinks 
 
 ## Mobile home
 
-`MobileDesktopService` (`mobile.svelte.ts`, model in `home-layout.ts`, inspector `mobile-inspector.svelte`) is registered under `desktop` on mobile (ADR-016 revisions 2026-10-12 and 2026-10-25). Same folder, same `DesktopFolder`, its own layout: one ordered list of entries and widgets. No dock and no pages since the list home (2026-10-25, [brainstorm](../../brainstorm/2026-10-25_niagara-home.md)). Rendering is in [shell/mobile.md](../shell/mobile.md#home).
+`MobileDesktopService` (`mobile.svelte.ts`, model in `home-layout.ts`, inspector `mobile-inspector.svelte`) is registered under `desktop` on mobile (ADR-016, [ADR-106](../../adrs/106-mobile-home-pages.md)). Same folder, same `DesktopFolder`, its own layout: screens of entries and widgets in order. No dock. Rendering, measuring and the drag are in [shell/mobile.md](../shell/mobile.md#home).
 
 | Member | Signature | Notes |
 |--------|-----------|-------|
-| `home` | `() => DesktopItem[]` | Every entry in the saved order, then entries the order doesn't know in folder order |
-| `move_item` | `(name, before: string \| null) => void` | Puts the entry just before `before` in the home order (`null` or unknown: the end) |
+| `pages` | `() => DesktopItem[][]` | The saved screens as entries, before any is cut to a screen's size. Entries no screen knows end the last one. No empty screens, none at all without entries |
+| `save_pages` | `(pages: string[][]) => void` | Entry names per screen. Drops gone and repeated names and empty screens, applies at once, writes in the background through `LatestWriter` |
 | `set_widget_style` | `(name, style) => Promise<boolean>` | Same as the desktop's: writes `style` through `DesktopFolder.write_widget_style`; `false` when `name` isn't a widget |
-| `resize_widget` | `(name, size) => Promise<boolean>` | Clamps `size` into the app's `widget_size` and writes it through `DesktopFolder.write_widget_size` (in memory at once, the file queued), the same `.widget` file the desktop reads. `false` when `name` isn't a widget or its app has no `widget_size`. No grid, so nothing to collide with |
-| `rename_item` | `(name, new_name)` | Swaps the name in the order and saves before renaming, so the entry keeps its place |
+| `resize_widget` | `(name, size) => Promise<boolean>` | Clamps `size` into the app's `widget_size` and writes it through `DesktopFolder.write_widget_size` (in memory at once, the file queued), the same `.widget` file the desktop reads. `false` when `name` isn't a widget or its app has no `widget_size` |
+| `rename_item` | `(name, new_name)` | Saves both names at the entry's place before renaming, so it never leaves its screen; the old one drops at the next save |
 | base members | | Forward to `DesktopFolder` |
 
-A widget shows full width, `size.h` rows of 104px tall. The home's resize handle changes only `h`; `w` keeps whatever the desktop set ([shell/mobile.md](../shell/mobile.md#home)).
+**Layout file** `/var/lib/desktop/home-layout.json`: `{ "version": 2, "pages": [["Settings.desktop", …], …] }`. zod-validated; anything invalid is no saved screens (folder order), not an error.
 
-**Layout file** `/var/lib/desktop/home-layout.json`: `{ "version": 1, "order": ["Settings.desktop", …] }`. zod-validated; anything invalid is an empty layout (folder order), not an error. Every change rebuilds the order from what's shown, so stale names drop out, assigns the state at once and writes in the background (`[MobileDesktopService] Failed to save the home layout`).
+**Migration** (ADR-106): a version 1 file (`{ version: 1, order, dock? }`) becomes one screen holding `order`, then `dock` from the grid home before 2026-10-25, duplicates dropped. `parse_home_layout()` reports `migrated` and the service writes the file back once, right after the first load.
 
-**Dock migration** (2026-10-25): a file from the grid home still has `"dock": [...]`. `parse_home_layout()` appends those names to the end of the order (duplicates dropped) and reports `migrated`; the service then writes the file back without `dock`, once, right after the first load. The old dock items show at the end of the list.
+**Packing** (`pack_pages(pages, columns, rows)`, pure, unit-tested): each screen is filled in order by `fill_page()`, like CSS grid's sparse auto-placement. An entry takes one cell, a widget `min(w, columns) × min(h, rows)`; the cursor only moves forward, so icons fill the cells beside a widget but never a gap before it. From the first item that fits nowhere on, the rest goes to the front of the next screen, or to new ones at the end. Nothing here writes: a smaller or rotated screen shows more screens from the same file. The component saves what it shows when the user changes something.
 
-**Arrange** (`arrange_home(entries, layout)`, pure, unit-tested): the saved order minus stale and duplicate names, then every other entry in folder order.
-
-**Seeding** runs for an empty folder with no `home-layout.json`. If the desktop's `layout.json` exists, the desktop was set up and emptied on purpose, so only an empty home layout is written. Otherwise it writes the `DEFAULT_SHORTCUTS` and saves them as the home order. A folder the desktop already filled isn't seeded: those items show in folder order.
+**Seeding** runs for an empty folder with no `home-layout.json`. If the desktop's `layout.json` exists, the desktop was set up and emptied on purpose, so only an empty home layout is written. Otherwise it writes the `DEFAULT_SHORTCUTS` and saves them as the first screen. A folder the desktop already filled isn't seeded: those items show in folder order.
 
 ## Divergence from ADR
 
@@ -213,7 +211,7 @@ Contributes no commands.
 
 ## Known gaps
 
-- Widgets resize only from the bottom-right corner, growing right and down; there's no resize from the other edges. On the phone they show full width and resize in height only ([shell/mobile.md](../shell/mobile.md#home)).
+- Widgets resize only from the bottom-right corner, growing right and down; there's no resize from the other edges. Same on the phone.
 - The context menu has no Resize item; the keyboard path is Shift+arrows on the title strip.
 - Hidden items (more entries than cells) can't be seen, opened or removed until the grid grows. Nothing tells the user they exist.
 - Unplaced icons aren't stable: adding a file that sorts earlier shifts every unplaced icon after it.

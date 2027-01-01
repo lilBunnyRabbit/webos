@@ -82,17 +82,20 @@ export interface GridDesktopService extends DesktopService {
   resize_widget(name: string, size: WidgetSize): Promise<boolean>;
 }
 
-/** The mobile home (ADR-016): one ordered list of entries and widgets. */
+/** The mobile home (ADR-106): screens of entries and widgets. */
 export interface MobileDesktopService extends DesktopService {
-  /** Every entry in the user's order; entries the saved order doesn't know follow in folder order. */
-  home(): DesktopItem[];
+  /**
+   * The saved screens in order, before any is cut to a screen's size; entries no screen knows end the last one. No empty
+   * screens, and none at all without entries.
+   */
+  pages(): DesktopItem[][];
 
-  /** Moves an entry in the home order to just before `before` (`null`: the end). */
-  move_item(name: string, before: string | null): void;
+  /** Saves entry names per screen. Gone and repeated names and empty screens are dropped; a name left out counts as unknown. */
+  save_pages(pages: string[][]): void;
 
   /**
    * Writes `size`, clamped into the app's `widget_size`, into the `.widget` file. Resolves `false` when `name` isn't a
-   * widget of an app with a `widget_size`. The size is shared with the desktop; the list home shows only its height.
+   * widget of an app with a `widget_size`. The size is shared with the desktop.
    */
   resize_widget(name: string, size: WidgetSize): Promise<boolean>;
 }

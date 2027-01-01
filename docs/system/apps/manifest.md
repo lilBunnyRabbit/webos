@@ -143,7 +143,7 @@ AppsService puts every app's module behind its contribution's `lazy` and tags ea
 
 ### `badge` (ADR-034)
 
-A sync function that `AppBadge` (`core/components/apps/app-badge.svelte`) reads inside a `$derived`. It shows on the desktop tile, the taskbar button, the start menu, the mobile home's rows and the mobile app list. `null` or `0` shows nothing; above 99 it shows `99+`.
+A sync function that `AppBadge` (`core/components/apps/app-badge.svelte`) reads inside a `$derived`. It shows on the desktop tile, the taskbar button, the start menu, the mobile home and the mobile app list. `null` or `0` shows nothing; above 99 it shows `99+`.
 
 Back the count with `createSubscriber` (`svelte/reactivity`). Then the app only does work while an icon is mounted: the first read starts it, and unmounting the last icon stops it.
 

@@ -61,7 +61,7 @@ The reference is part of the code. A change isn't finished until the page that d
 | [shell/window-manager.md](shell/window-manager.md) | Renders all windows |
 | [shell/desktop.md](shell/desktop.md) | Desktop surface and icons |
 | [shell/taskbar.md](shell/taskbar.md) | Taskbar dock, items, tray + notification center, start menu |
-| [shell/mobile.md](shell/mobile.md) | Phone and tablet shell: list home, letter rail and full app list, switcher, nav bar |
+| [shell/mobile.md](shell/mobile.md) | Phone and tablet shell: home screens, app search with the letter rail, switcher, nav bar |
 | [shell/solo.md](shell/solo.md) | Solo shell: one app full page from a `#/solo/` link, Open WebOS bar |
 
 ### Core and app kit utils

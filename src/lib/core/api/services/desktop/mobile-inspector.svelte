@@ -4,18 +4,20 @@
 
   let { service, detailed }: InspectorProps<MobileDesktopService> = $props();
 
-  const home = $derived(service.home());
+  const pages = $derived(service.pages());
+  const entries = $derived(pages.flatMap((page, screen) => page.map((item) => ({ item, screen }))));
 </script>
 
 <InspectorStats>
-  <InspectorStat label="Home" value={home.length} />
+  <InspectorStat label="Entries" value={entries.length} />
+  <InspectorStat label="Saved screens" value={pages.length} />
 </InspectorStats>
 
 {#if detailed}
-  <InspectorTable columns={["Place", "Entry", "Kind"]} empty={home.length === 0} empty_text="Desktop folder is empty.">
-    {#each home as item, index (item.name)}
+  <InspectorTable columns={["Screen", "Entry", "Kind"]} empty={entries.length === 0} empty_text="Desktop folder is empty.">
+    {#each entries as { item, screen } (item.name)}
       <tr>
-        <td>{index + 1}</td>
+        <td>{screen + 1}</td>
         <td class="font-sans">{item.name}</td>
         <td>{item.kind}{#if item.kind === "widget"} {item.size.w}×{item.size.h}{/if}</td>
       </tr>

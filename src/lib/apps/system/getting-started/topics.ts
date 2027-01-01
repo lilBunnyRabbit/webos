@@ -183,10 +183,10 @@ export const TOPICS: Topic[] = [
   {
     id: "home",
     icon: HouseIcon,
-    title: "Home and letters",
-    text: "Slide along the letters on the right to find an app, and let go on one to open it. Hold anything on home to move, restyle or remove it.",
+    title: "Your home screen",
+    text: "Swipe between screens, and tap the search bar to find any app. Hold an icon to move things around, across screens too, or hold an empty spot to add apps and widgets.",
     platforms: MOBILE,
-    action: "Open all apps",
+    action: "Search apps",
     run: () => shell("ui launcher"),
   },
   {

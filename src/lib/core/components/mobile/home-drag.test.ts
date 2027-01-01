@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { autoscroll_step, before_of, clamp_offset, drop_index, shift_of, type Slot } from "./home-drag";
+import { autoscroll_step, clamp_offset, drop_index, shift_of, type Slot } from "./home-drag";
 
 const slots: Slot[] = [
   { top: 0, height: 56 },
@@ -52,11 +52,4 @@ test("autoscroll_step ramps near the edges only", () => {
   expect(autoscroll_step(132, 100, 700)).toBe(-7);
   expect(autoscroll_step(700, 100, 700)).toBe(14);
   expect(autoscroll_step(900, 100, 700)).toBe(14);
-});
-
-test("before_of names the item that follows the landing spot", () => {
-  const names = ["a", "b", "c", "d"];
-  expect(before_of(names, 0, 2)).toBe("d");
-  expect(before_of(names, 0, 3)).toBe(null);
-  expect(before_of(names, 3, 0)).toBe("a");
 });

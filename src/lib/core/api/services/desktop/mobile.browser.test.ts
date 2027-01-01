@@ -24,7 +24,7 @@ function create(get: (id: string) => unknown = () => undefined) {
   return new MobileDesktopService(kernel);
 }
 
-test("a saved dock joins the end of the home order once and leaves the file", async () => {
+test("a version 1 layout becomes one screen in the same order, and the file is written back once", async () => {
   const home = (await files.get_directory("/home/Desktop"))!;
   for (const name of ["a", "b", "c", "d"]) await files.create_directory(home, name);
   const legacy = { version: 1, order: ["c", "b"], dock: ["a", "b"] };
@@ -33,8 +33,8 @@ test("a saved dock joins the end of the home order once and leaves the file", as
   desktop = create();
   await desktop.init();
 
-  expect(desktop.home().map((item) => item.name)).toEqual(["c", "b", "a", "d"]);
-  await vi.waitFor(async () => expect(JSON.parse((await (await files.get_file(HOME_LAYOUT_PATH))!.text()))).toEqual({ version: 1, order: ["c", "b", "a"] }));
+  expect(desktop.pages().map((page) => page.map((item) => item.name))).toEqual([["c", "b", "a", "d"]]);
+  await vi.waitFor(async () => expect(JSON.parse((await (await files.get_file(HOME_LAYOUT_PATH))!.text()))).toEqual({ version: 2, pages: [["c", "b", "a"]] }));
 });
 
 test("resize_widget clamps into the app's widget_size and writes the shared .widget file", async () => {
@@ -46,7 +46,7 @@ test("resize_widget clamps into the app's widget_size and writes the shared .wid
   await vi.waitFor(() => expect(desktop.names()).toContain("folder"));
 
   expect(await desktop.resize_widget(name, { w: 3, h: 9 })).toBe(true);
-  expect(desktop.home().find((item) => item.name === name)).toMatchObject({ size: { w: 3, h: 3 } });
+  expect(desktop.items().find((item) => item.name === name)).toMatchObject({ size: { w: 3, h: 3 } });
   await vi.waitFor(async () => expect(JSON.parse((await (await files.get_file(`/home/Desktop/${name}`))!.text()))).toMatchObject({ app: "notes", w: 3, h: 3 }));
 
   expect(await desktop.resize_widget("folder", { w: 2, h: 2 })).toBe(false);

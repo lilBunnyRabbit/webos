@@ -1,6 +1,14 @@
 # ADR-106: Mobile home in pages
 **Date:** 2027-01-01
-**Status:** Accepted
+**Status:** Implemented 2027-01-01
+
+> **Revision 2027-01-01: build notes.**
+> - In edit mode Add apps, Add widget and Done take the search bar's place. On top they'd cost a row of icons on a small phone or push the icons down under the held finger.
+> - The app search puts its field on top, so results stay clear of the keyboard on iPhone too, where it overlays the page. The home's bar stays at the bottom. The bar has an App Store button, so the store stays one tap away.
+> - The letter rail scrolls the list it sits beside instead of swapping in one letter's apps; sliding left onto an app of the held letter still launches it.
+> - Resizing a widget writes only its `.widget` file, not the screens: what it pushed on comes back when it shrinks.
+> - A screen that only got shorter while a text field has the focus (the phone's keyboard) isn't repacked.
+> - `DesktopFolder.write_shortcut` lists the new entry at once, as `write_widget` did, so it can be placed on a screen right after pinning.
 
 ## Context
 The phone home goes from one vertical list back to screens of icons, with search one tap away ([brainstorm](../brainstorm/2027-01-01_mobile-home.md)). Extends [ADR-016](016-mobile-support.md) and [ADR-022](022-desktop-folder.md): `/home/Desktop` stays the one source of entries, and the phone keeps only their arrangement.

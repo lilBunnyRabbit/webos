@@ -176,6 +176,7 @@ export class DesktopFolder {
     const folder = await this.handle();
     const name = await available_name(folder, `${manifest.name}${SHORTCUT_EXTENSION}`);
     await this.options.files().create_file(folder, name, { content: serialize_shortcut({ app_id, props }) });
+    this.list_now({ kind: "shortcut", name, label: shortcut_label(name), app_id, props });
     return name;
   }
 
@@ -194,13 +195,17 @@ export class DesktopFolder {
     await this.options
       .files()
       .create_file(folder, name, { content: serialize_widget({ app: app_id, props: options.props, w, h }) });
-    // Listed at once, like a resize: a caller checking items() right after (pin twice) must see it before the reload lands.
     const size = clamp_widget_size({ w, h }, manifest.widget_size);
-    this.entries = [
-      ...this.entries.filter((entry) => entry.name !== name),
-      { kind: "widget", name, label: widget_label(name), app_id, props: options.props, size, style: WidgetStyle.CARD },
-    ];
+    this.list_now({ kind: "widget", name, label: widget_label(name), app_id, props: options.props, size, style: WidgetStyle.CARD });
     return name;
+  }
+
+  /**
+   * Listed at once, like a resize: a caller checking `items()` right after (pin twice) or placing the new entry on a home
+   * screen must see it before the reload lands.
+   */
+  private list_now(entry: DesktopItem): void {
+    this.entries = [...this.entries.filter(({ name }) => name !== entry.name), entry];
   }
 
   public write_widget_size(name: string, size: WidgetSize): Promise<void> {

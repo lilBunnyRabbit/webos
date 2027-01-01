@@ -1,18 +1,19 @@
 import type { AppId, AppProps, AppsService, FilesService, Kernel, OpenOptions } from "$lib/core/api";
-import { DEFAULT_SHORTCUTS, DesktopFolder, write_var_lib } from "./folder.svelte";
-import { arrange_home, EMPTY_HOME_LAYOUT, HOME_LAYOUT_FILE, HOME_LAYOUT_PATH, parse_home_layout, serialize_home_layout, type HomeLayout } from "./home-layout";
-import { LAYOUT_DIRECTORY_NAME, LAYOUT_PATH } from "./layout";
+import { DEFAULT_SHORTCUTS, DesktopFolder } from "./folder.svelte";
+import { arrange_pages, clean_pages, HOME_LAYOUT_PATH, parse_home_layout, serialize_home_layout, type HomePages } from "./home-layout";
+import { LAYOUT_PATH } from "./layout";
+import { LatestWriter } from "../files/latest-writer";
 import type { DesktopItem, MobileDesktopService as IMobileDesktopService } from "./type";
 import type { WidgetSize, WidgetStyle } from "../apps/type";
 import { clamp_widget_size } from "../apps/widget";
 
 export class MobileDesktopService implements IMobileDesktopService {
   name = "MobileDesktopService";
-  description = "Home screen: /home/Desktop as one ordered list of entries and widgets";
+  description = "Home screen: /home/Desktop as screens of entries and widgets";
   inspector = () => import("./mobile-inspector.svelte");
 
   to_string(): string {
-    return `MobileDesktopService: ${this.arranged.length} on home`;
+    return `MobileDesktopService: ${this.folder.entries.length} entries on ${this.arranged.length} screens`;
   }
 
   private files_service!: FilesService;
@@ -30,14 +31,15 @@ export class MobileDesktopService implements IMobileDesktopService {
     seed: (folder) => this.seed(folder),
     loaded: (text) => {
       if (text === null) return;
-      const { layout, migrated } = parse_home_layout(text);
-      this.layout = layout;
-      if (migrated) this.save(layout).catch((error) => console.error("[MobileDesktopService] Failed to save the migrated home layout", error));
+      const { pages, migrated } = parse_home_layout(text);
+      this.saved = pages;
+      if (migrated) this.save(pages);
     },
   });
 
-  private layout = $state<HomeLayout>(EMPTY_HOME_LAYOUT);
-  private arranged = $derived(arrange_home(this.folder.entries, this.layout));
+  private saved = $state.raw<HomePages>([]);
+  private arranged = $derived(arrange_pages(this.folder.entries, this.saved));
+  private writer = new LatestWriter(() => this.files_service, HOME_LAYOUT_PATH, "home screens");
 
   async init(): Promise<void> {
     await this.folder.init();
@@ -53,8 +55,8 @@ export class MobileDesktopService implements IMobileDesktopService {
    */
   private async seed(folder: DesktopFolder): Promise<void> {
     if (await this.files_service.get_file(LAYOUT_PATH)) {
-      await this.save(EMPTY_HOME_LAYOUT);
-      return;
+      this.save([]);
+      return this.writer.idle();
     }
 
     const order: string[] = [];
@@ -62,18 +64,12 @@ export class MobileDesktopService implements IMobileDesktopService {
       const name = await folder.write_shortcut(app_id);
       if (name) order.push(name);
     }
-    await this.save({ order });
+    this.save([order]);
+    await this.writer.idle();
   }
 
-  private async save(layout: HomeLayout): Promise<void> {
-    await write_var_lib(this.files_service, LAYOUT_DIRECTORY_NAME, HOME_LAYOUT_FILE, serialize_home_layout(layout));
-  }
-
-  /** Applies at once, writes in the background. Stale names are pruned because the layout is rebuilt from what's shown. */
-  private commit(order: string[]): void {
-    const layout = { order };
-    this.layout = layout;
-    this.save(layout).catch((error) => console.error("[MobileDesktopService] Failed to save the home layout", error));
+  private save(pages: HomePages): void {
+    this.writer.write(serialize_home_layout(pages));
   }
 
   public items(): DesktopItem[] {
@@ -84,17 +80,14 @@ export class MobileDesktopService implements IMobileDesktopService {
     return this.folder.names();
   }
 
-  public home(): DesktopItem[] {
+  public pages(): DesktopItem[][] {
     return this.arranged;
   }
 
-  public move_item(name: string, before: string | null): void {
-    if (!this.folder.get(name) || name === before) return;
-
-    const order = this.arranged.map((entry) => entry.name).filter((entry) => entry !== name);
-    const index = before === null ? -1 : order.indexOf(before);
-    order.splice(index === -1 ? order.length : index, 0, name);
-    this.commit(order);
+  /** Applies at once, writes in the background. */
+  public save_pages(pages: HomePages): void {
+    this.saved = clean_pages(pages, new Set(this.folder.names()));
+    this.save(this.saved);
   }
 
   public async resize_widget(name: string, size: WidgetSize): Promise<boolean> {
@@ -122,11 +115,10 @@ export class MobileDesktopService implements IMobileDesktopService {
   public async rename_item(name: string, new_name: string): Promise<void> {
     if (!this.folder.get(name) || name === new_name) return;
 
-    // Carry the place over to the new name before the rename's reload reads the layout, so the icon doesn't jump.
-    const swap = (names: string[]) => names.map((entry) => (entry === name ? new_name : entry));
-    const layout = { order: swap(this.arranged.map((entry) => entry.name)) };
-    this.layout = layout;
-    await this.save(layout);
+    // Both names hold the place until the rename's reload drops the old one, so the icon never leaves its screen.
+    this.saved = this.arranged.map((page) => page.flatMap((entry) => (entry.name === name ? [name, new_name] : entry.name)));
+    this.save(this.saved);
+    await this.writer.idle();
     await this.folder.rename(name, new_name);
   }
 

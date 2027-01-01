@@ -23,7 +23,7 @@ Model, migration and service changes: [ADR-106](../adrs/106-mobile-home-pages.md
 - Finding an app and keeping an app are the two jobs of a phone home; both were two or more steps away.
 
 ## Action items
-- [ ] Build (one agent, one release)
+- [x] Build (one agent, one release): 4.31.0, build notes in the ADR
 - [ ] Check hold-then-drag and page turning on the owner's phone (Samsung Internet)
 
 ## Next session topics

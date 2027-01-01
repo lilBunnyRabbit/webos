@@ -37,8 +37,3 @@ export function autoscroll_step(y: number, top: number, bottom: number, edge = 6
   if (y > bottom - edge) return Math.round(max * Math.min(1, (y - bottom + edge) / edge));
   return 0;
 }
-
-export function before_of(names: string[], from: number, to: number): string | null {
-  const others = names.filter((_, index) => index !== from);
-  return others[to] ?? null;
-}

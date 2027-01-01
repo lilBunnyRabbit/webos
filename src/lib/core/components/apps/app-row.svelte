@@ -12,11 +12,9 @@
     manifest: AppManifest;
     /** Opens on a long press. Without it the row has none, for a list that runs its own hold (the drawer's favourites). */
     on_menu?: (point: Position) => void;
-    /** The label sits on the wallpaper, so a photo wallpaper gives it a backing. */
-    wallpaper?: boolean;
   }
 
-  let { manifest, on_menu, wallpaper = false, class: class_name, children, ...rest }: Props = $props();
+  let { manifest, on_menu, class: class_name, children, ...rest }: Props = $props();
 </script>
 
 <button
@@ -31,7 +29,7 @@
     <AppBadge app_id={manifest.id} />
   </span>
   <span class="flex min-w-0 flex-col items-start gap-0.5">
-    <span data-wallpaper-label={wallpaper ? "" : undefined} class="max-w-full truncate text-xl tracking-tight">{manifest.name}</span>
+    <span class="max-w-full truncate text-xl tracking-tight">{manifest.name}</span>
     {@render children?.()}
   </span>
 </button>

@@ -1,6 +1,5 @@
 import kernel, {
   is_core_app,
-  NotificationType,
   type AppId,
   type AppManifest,
   type AppsService,
@@ -84,14 +83,16 @@ export interface AppMenuOptions {
   /** The app was picked from a recent list: offers Clear recent. */
   recent?: boolean;
   /** Runs after Open launched the app, so the surface can close. */
-  on_launch?: () => void;
+  on_launch: () => void;
+  /** Adds the app to the home screen: only the home knows which screen is on show. */
+  on_pin: (id: AppId) => void;
 }
 
 /** The long-press menu of an app on the phone: add to home screen, favourite, uninstall; Open and Install when not installed. */
 export async function app_menu(
   manifest: AppManifest,
   anchor: Position,
-  { recent = false, on_launch }: AppMenuOptions = {}
+  { recent = false, on_launch, on_pin }: AppMenuOptions
 ): Promise<void> {
   const desktop = kernel.service<DesktopService>("desktop");
   const pinned = desktop.items().some((item) => item.kind === "shortcut" && item.app_id === manifest.id);
@@ -109,17 +110,10 @@ export async function app_menu(
     { anchor }
   );
   if (apply_favourite(choice, manifest.id)) return;
-  if (choice === "pin") {
-    desktop.pin(manifest.id).catch((reason) =>
-      kernel.service<NotificationsService>("notifications").notify(manifest.id, {
-        type: NotificationType.ERROR,
-        title: `Couldn't add ${manifest.name} to the home screen`,
-        message: String(reason),
-      })
-    );
-  } else if (choice === OPEN_ITEM.id) {
+  if (choice === "pin") on_pin(manifest.id);
+  else if (choice === OPEN_ITEM.id) {
     apps().launch(manifest.id);
-    on_launch?.();
+    on_launch();
   } else if (choice === INSTALL_ITEM.id) apps().install(manifest.id);
   else if (choice === "uninstall") void uninstall_app(manifest.id, anchor);
   else if (choice === CLEAR_RECENT_ITEM.id) apps().clear_recent();

@@ -5,6 +5,25 @@ const { NEW, IMPROVED, FIXED } = ChangeKind;
 /** Hand-written release notes, newest first (ADR-026). The first entry's version equals `package.json`. */
 export const CHANGELOG: Release[] = [
   {
+    version: "4.31.0",
+    date: "2027-01-01",
+    title: "A home screen with pages",
+    changes: [
+      {
+        kind: NEW,
+        text: "The phone's home screen has pages again: swipe between screens of apps and widgets, and hold anything to drag it where you want it, onto another screen too. Everything you had pinned is still there, in the same order.",
+      },
+      {
+        kind: NEW,
+        text: "A search bar sits at the bottom of every home screen on phones: tap it, type a few letters and press Enter to open the best match.",
+      },
+      {
+        kind: NEW,
+        text: "Add several apps to the phone's home screen at once: hold an empty spot and pick Add apps.",
+      },
+    ],
+  },
+  {
     version: "4.30.1",
     date: "2027-01-01",
     title: "Quicker saving",
